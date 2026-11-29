@@ -1048,35 +1048,158 @@
     }
 
   
-    /* === FIX DATE & REFRESH HEADER ALIGNMENT (LEFT/CLEAN STACK, NO RIGHT DRIFT) === */
+    
+
+  
+    /* === PIAI BULLETPROOF TOP-BAR & ZERO-OVERFLOW MOBILE LAYOUT (FINAL OVERRIDE) === */
+    *, *::before, *::after {
+      box-sizing: border-box !important;
+    }
+    html, body {
+      width: 100% !important;
+      max-width: 100vw !important;
+      overflow-x: hidden !important;
+    }
+    .container, .main-wrap, main, .card, .tab-view, .opt-tab-view, .grid-2, .form-grid {
+      max-width: 100% !important;
+      min-width: 0 !important;
+    }
+    .inp-field, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+      max-width: 100% !important;
+      min-width: 0 !important;
+    }
+    /* Desktop Top Bar: Brand + Nav on Left, Date + Sync neatly on Right (or clean wrap on narrow widths) */
+    .global-app-bar {
+      width: 100% !important;
+      max-width: 100vw !important;
+      padding: 8px 14px !important;
+      position: sticky !important;
+      top: 0 !important;
+      z-index: 900 !important;
+      background: #ffffff !important;
+      border-bottom: 1px solid #dbe2ea !important;
+    }
     .global-app-bar-inner {
+      max-width: 1320px !important;
+      width: 100% !important;
+      margin: 0 auto !important;
       display: flex !important;
+      flex-direction: row !important;
       flex-wrap: wrap !important;
       align-items: center !important;
-      justify-content: flex-start !important;
-      gap: 8px 14px !important;
+      justify-content: space-between !important;
+      gap: 8px 12px !important;
     }
     .global-left-brand-and-tabs {
       display: flex !important;
+      flex-direction: row !important;
       flex-wrap: wrap !important;
       align-items: center !important;
       gap: 8px !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
       flex: 1 1 auto !important;
+    }
+    .app-module-tabs {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      gap: 5px !important;
+      max-width: 100% !important;
+      overflow-x: visible !important;
+      padding-bottom: 0 !important;
+    }
+    .app-nav-tab {
+      flex: 0 1 auto !important;
+      padding: 5px 9px !important;
+      font-size: 0.73rem !important;
+      min-height: 30px !important;
+      white-space: nowrap !important;
     }
     .global-top-right {
       display: flex !important;
+      flex-direction: row !important;
       flex-wrap: wrap !important;
       align-items: center !important;
-      justify-content: flex-start !important;
-      gap: 8px !important;
-      margin-left: 0 !important;
+      justify-content: flex-end !important;
+      gap: 6px !important;
+      margin-left: auto !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
     }
     .top-right-row-1 {
       display: flex !important;
+      flex-direction: row !important;
       flex-wrap: wrap !important;
       align-items: center !important;
+      justify-content: flex-end !important;
+      gap: 6px !important;
+      width: auto !important;
+    }
+    .top-right-datetime {
+      width: auto !important;
       justify-content: flex-start !important;
-      gap: 8px !important;
+      font-size: 0.72rem !important;
+    }
+
+    /* Mobile (<= 768px): Everything fits 100% inside 360px-390px with ZERO horizontal overflow */
+    @media (max-width: 768px) {
+      .global-app-bar {
+        padding: 8px 10px !important;
+      }
+      .global-app-bar-inner {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 6px !important;
+      }
+      .global-left-brand-and-tabs {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 6px !important;
+        width: 100% !important;
+      }
+      .global-brand-heading {
+        font-size: 0.92rem !important;
+      }
+      .app-module-tabs {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        justify-content: flex-start !important;
+        gap: 5px !important;
+        width: 100% !important;
+      }
+      .app-nav-tab {
+        padding: 5px 8px !important;
+        font-size: 0.71rem !important;
+        min-height: 30px !important;
+      }
+      .global-top-right {
+        width: 100% !important;
+        margin-left: 0 !important;
+        justify-content: flex-start !important;
+        padding-top: 4px !important;
+        border-top: 1px solid #eef2f6 !important;
+      }
+      .top-right-row-1 {
+        width: 100% !important;
+        justify-content: flex-start !important;
+        gap: 6px !important;
+      }
+      #hedge-recommendations-grid,
+      #seller-recommendations-grid {
+        grid-template-columns: 1fr !important;
+      }
+      .controls-bar {
+        display: grid !important;
+        grid-template-columns: 1fr !important;
+        gap: 8px !important;
+      }
+      .controls-bar > div,
+      .controls-bar select,
+      .controls-bar input {
+        width: 100% !important;
+        min-width: 0 !important;
+      }
     }
 
   </style>
@@ -1088,7 +1211,7 @@
     <div class="global-left-brand-and-tabs">
       <span class="global-brand-heading">🎯 PIAI Options Hub</span>
       <div class="app-module-tabs" role="navigation" aria-label="PIAI Modules">
-        <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_algo.html')">🤖 Algo</button><button type="button" class="app-nav-tab active" onclick="navigateToModule('index_options.html')">🎯 Options</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_selling.html')">💰 ₹5L Selling</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_hedge.html')">🛡️ OTM Hedge</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button><button type="button" class="app-nav-tab" id="nav-tab-admin" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_algo.html')">🤖 Algo</button><button type="button" class="app-nav-tab active" onclick="navigateToModule('index_options.html')">🎯 Options</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_selling.html')">💰 Selling</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_hedge.html')">🛡️ Hedge</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button><button type="button" class="app-nav-tab" id="nav-tab-admin" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
       </div>
     </div>
 
@@ -1472,7 +1595,7 @@
         </div>
       </div>
 
-      <div id="seller-recommendations-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:10px; margin-bottom:10px;"></div>
+      <div id="seller-recommendations-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap:10px; margin-bottom:10px;"></div>
       <div id="seller-action-toast" style="font-size:0.74rem; color:var(--text-muted);"></div>
     </div>
 
@@ -1530,7 +1653,7 @@
         </div>
       </div>
 
-      <div id="hedge-recommendations-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(265px, 1fr)); gap:10px; margin-bottom:12px;"></div>
+      <div id="hedge-recommendations-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(265px, 100%), 1fr)); gap:10px; margin-bottom:12px;"></div>
 
       <div style="background:var(--bg-card-alt, #f8fafc); border:1px solid var(--border, #e2e8f0); border-radius:10px; padding:10px 12px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
@@ -2876,7 +2999,7 @@
     }
 
     container.innerHTML = `
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(265px, 1fr)); gap:10px;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(265px, 100%), 1fr)); gap:10px;">
         ${st.tranches.map(t => {
           const isHit = !t.filled && ltp <= Number(t.target);
           const distPct = ((ltp - Number(t.target)) / Number(t.target)) * 100;
