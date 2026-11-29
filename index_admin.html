@@ -1063,6 +1063,38 @@
       }
     }
 
+  
+    /* === FIX DATE & REFRESH HEADER ALIGNMENT (LEFT/CLEAN STACK, NO RIGHT DRIFT) === */
+    .global-app-bar-inner {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      gap: 8px 14px !important;
+    }
+    .global-left-brand-and-tabs {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      gap: 8px !important;
+      flex: 1 1 auto !important;
+    }
+    .global-top-right {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      gap: 8px !important;
+      margin-left: 0 !important;
+    }
+    .top-right-row-1 {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      gap: 8px !important;
+    }
+
   </style>
 </head>
 <body class="theme-light">
@@ -1072,7 +1104,7 @@
     <div class="global-left-brand-and-tabs">
       <span class="global-brand-heading">⚙️ PIAI Admin Hub</span>
       <div class="app-module-tabs" role="navigation" aria-label="PIAI Modules">
-        <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_algo.html')">🤖 Algo</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html')">🎯 Options</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html#option-selling-income-card')">💰 ₹5L Selling</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html#portfolio-otm-hedge-card')">🛡️ OTM Hedge</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button><button type="button" class="app-nav-tab active" id="nav-tab-admin" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_algo.html')">🤖 Algo</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html')">🎯 Options</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_selling.html')">💰 ₹5L Selling</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_hedge.html')">🛡️ OTM Hedge</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button><button type="button" class="app-nav-tab active" id="nav-tab-admin" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
       </div>
     </div>
 

@@ -1040,6 +1040,45 @@
       }
     }
 
+  
+    /* Keep index_options.html lean: Option Selling & OTM Hedge now live on index_selling.html & index_hedge.html */
+    #option-selling-income-card,
+    #portfolio-otm-hedge-card {
+      display: none !important;
+    }
+
+  
+    /* === FIX DATE & REFRESH HEADER ALIGNMENT (LEFT/CLEAN STACK, NO RIGHT DRIFT) === */
+    .global-app-bar-inner {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      gap: 8px 14px !important;
+    }
+    .global-left-brand-and-tabs {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      gap: 8px !important;
+      flex: 1 1 auto !important;
+    }
+    .global-top-right {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      gap: 8px !important;
+      margin-left: 0 !important;
+    }
+    .top-right-row-1 {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      gap: 8px !important;
+    }
+
   </style>
 </head>
 <body class="theme-light">
@@ -1049,7 +1088,7 @@
     <div class="global-left-brand-and-tabs">
       <span class="global-brand-heading">🎯 PIAI Options Hub</span>
       <div class="app-module-tabs" role="navigation" aria-label="PIAI Modules">
-        <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_algo.html')">🤖 Algo</button><button type="button" class="app-nav-tab active" onclick="navigateToModule('index_options.html')">🎯 Options</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html#option-selling-income-card')">💰 ₹5L Selling</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html#portfolio-otm-hedge-card')">🛡️ OTM Hedge</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button><button type="button" class="app-nav-tab" id="nav-tab-admin" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_algo.html')">🤖 Algo</button><button type="button" class="app-nav-tab active" onclick="navigateToModule('index_options.html')">🎯 Options</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_selling.html')">💰 ₹5L Selling</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_hedge.html')">🛡️ OTM Hedge</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button><button type="button" class="app-nav-tab" id="nav-tab-admin" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
       </div>
     </div>
 
@@ -1244,7 +1283,7 @@
 
   <!-- NAVIGATION TABS -->
   <div class="nav-tabs">
-    <button type="button" class="tab-btn active" id="tabbtn-chain" onclick="switchOptionsTab('chain')">⛓️ 1. Option Chain, ₹5L Selling, OTM Hedge &amp; Payoff</button>
+    <button type="button" class="tab-btn active" id="tabbtn-chain" onclick="switchOptionsTab('chain')">⛓️ 1. Live Option Chain, Greeks &amp; Payoff Simulator</button>
     <button type="button" class="tab-btn" id="tabbtn-scanner" onclick="switchOptionsTab('scanner')">📈 2. GainzAlgo V2 Alpha Scanner &amp; 5m OHLC</button>
     <button type="button" class="tab-btn" id="tabbtn-pine" onclick="switchOptionsTab('pine')">📜 3. GainzAlgo Webhook JSON &amp; Pine Script v5</button>
     <button type="button" class="tab-btn" id="tabbtn-exec" onclick="switchOptionsTab('exec')">🚀 4. DhanHQ v2 F&amp;O Super Order &amp; API Execution</button>
