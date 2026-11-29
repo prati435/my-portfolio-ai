@@ -926,6 +926,120 @@
       margin-right: auto;
     }
 
+  
+    /* === PIAI MOBILE-FRIENDLY & DECLUTTER LAYER === */
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    .piai-popup-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(2px);
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .piai-popup-backdrop.open {
+      display: flex;
+    }
+    .piai-popup-sheet {
+      width: 100%;
+      max-width: 560px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+      padding: 16px 18px;
+    }
+    @media (max-width: 768px) {
+      .global-app-bar {
+        padding: 8px 10px !important;
+      }
+      .global-app-bar-inner {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 6px !important;
+      }
+      .global-left-brand-and-tabs {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 6px !important;
+      }
+      .app-module-tabs {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        gap: 6px !important;
+        padding-bottom: 4px !important;
+        scrollbar-width: none;
+      }
+      .app-module-tabs::-webkit-scrollbar { display: none; }
+      .app-nav-tab {
+        flex: 0 0 auto !important;
+        padding: 6px 11px !important;
+        font-size: 0.74rem !important;
+        white-space: nowrap !important;
+      }
+      .global-top-right {
+        display: flex !important;
+        justify-content: space-between !important;
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+      }
+      .grid-2, .form-grid {
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 8px !important;
+      }
+      .card {
+        padding: 12px !important;
+        margin-bottom: 12px !important;
+      }
+      .card-title {
+        font-size: 0.84rem !important;
+        gap: 6px !important;
+      }
+      .tab-bar {
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 4px !important;
+      }
+      .tab-btn {
+        flex: 0 0 auto !important;
+        padding: 7px 12px !important;
+        font-size: 0.74rem !important;
+      }
+      button, .btn-primary, .btn-emerald, .btn-purple, .btn-secondary, .btn-danger {
+        min-height: 34px;
+      }
+      input:not([type="checkbox"]):not([type="radio"]), select {
+        font-size: 14px !important;
+        min-height: 36px;
+      }
+      .piai-popup-backdrop {
+        align-items: flex-end;
+        padding: 0;
+      }
+      .piai-popup-sheet {
+        max-width: 100%;
+        border-radius: 18px 18px 0 0;
+        max-height: 85vh;
+        padding: 16px 14px 22px 14px;
+      }
+    }
+
   </style>
 </head>
 <body class="theme-light">
@@ -1276,8 +1390,8 @@
         </div>
       </div>
 
-      <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:12px; line-height:1.5;">
-        Designed for <strong>full-time professionals</strong>: instead of risky naked selling, this desk recommends <strong>Defined-Risk Credit Spreads &amp; Iron Condors</strong> (buying protective wings 200–300 pts away) so your <strong>maximum loss is capped</strong>, margin drops ~65%, and <strong>Theta decay</strong> works passively while you work. <em>Note: No option strategy guarantees profit every single day—keep 35–50% cash idle as a MTM buffer.</em>
+      <div style="font-size:0.74rem; color:#475569; margin-bottom:10px;">
+        Defined-risk Iron Condors &amp; Credit Spreads with capped loss, 50% cash buffer, and 2× leg SL.
       </div>
 
       <div class="form-grid" style="margin-bottom:12px;">
@@ -1337,8 +1451,8 @@
         </div>
       </div>
 
-      <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:12px; line-height:1.5;">
-        Acts like <strong>portfolio crash insurance</strong>: suggests <strong>1–2 lots of OTM Put (PE) options with ≥ 30 days to expiry</strong> so time decay (Theta) stays low while Gamma &amp; Vega cushion a -5% to -20% market sell-off.
+      <div style="font-size:0.74rem; color:#475569; margin-bottom:10px;">
+        1–2 lots of ≥30 DTE OTM Puts sized to your equity portfolio to cushion -5% to -20% sell-offs.
       </div>
 
       <div class="form-grid" style="margin-bottom:12px;">
@@ -1545,6 +1659,38 @@
       </div>
       <div id="fno-orderbook-list" style="font-size:0.77rem; color:var(--text-muted);">Click "Refresh Live F&amp;O Order Book" above after connecting your DhanHQ token.</div>
     </div>
+
+    <!-- 🏦 KOTAK NEO STRATEGY BOT & STATIC-IP PYTHON ALGO BRIDGE -->
+    <div class="card" id="kotak-neo-strategy-bridge-card" style="border:2px solid #0284c7; margin-top:14px;">
+      <div class="card-title" style="flex-wrap:wrap; gap:8px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span>🏦 Kotak Neo Strategy Bot &amp; Static-IP Python Algo Bridge</span>
+          <span class="badge badge-emerald">SEBI 2026 Compliant (Limit Orders + Buy-First)</span>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-primary" style="padding:3px 9px; font-size:0.71rem;" onclick="refreshKotakNeoStrategyBridge()">🔄 Sync Active ₹5L Setup</button>
+          <button type="button" class="btn-secondary" style="padding:3px 9px; font-size:0.71rem;" onclick="refreshKotakNeoHedgeBridge(0)">🛡️ Sync Active OTM Hedge</button>
+          <button type="button" class="btn-emerald" style="padding:3px 9px; font-size:0.71rem;" onclick="copyCodeBlock('box-kotak-strategy-bot-blueprint')">📋 Copy Strategy Bot Blueprint</button>
+          <button type="button" class="btn-purple" style="padding:3px 9px; font-size:0.71rem;" onclick="copyCodeBlock('box-kotak-python-algo')">🐍 Copy Kotak Python Algo</button>
+        </div>
+      </div>
+
+      <div style="font-size:0.75rem; color:#334155; margin-bottom:10px; line-height:1.5;">
+        <strong>Two Expert Ways to Execute on Kotak Neo:</strong> (1) <strong>Zero-Code / Zero-Static-IP (Best for Full-Time Job):</strong> Copy the Blueprint below directly into <em>Kotak Neo App/Web → F&amp;O → Strategy Bot</em> with Global MTM Stop-Loss. (2) <strong>Full Python API Automation:</strong> Run the generated <code>neo_api_client</code> script from your whitelisted Static IP (required by SEBI from April 2026 for API orders).
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div style="font-size:0.74rem; font-weight:700; color:#0369a1; margin-bottom:5px;">📋 Path A: Kotak Neo App/Web "Strategy Bot" Blueprint (No Static IP Needed)</div>
+          <div class="code-box" id="box-kotak-strategy-bot-blueprint" style="white-space:pre-wrap; font-size:0.73rem; line-height:1.5; padding:10px; max-height:310px; overflow:auto;"></div>
+        </div>
+        <div>
+          <div style="font-size:0.74rem; font-weight:700; color:#6d28d9; margin-bottom:5px;">🐍 Path B: Kotak Neo v2 Python Algo (Buy-First + 2× SL-L + Global MTM Guard)</div>
+          <div class="code-box" id="box-kotak-python-algo" style="white-space:pre-wrap; font-size:0.72rem; line-height:1.45; padding:10px; max-height:310px; overflow:auto;"></div>
+        </div>
+      </div>
+    </div>
+
   </div>
 
 </div>
@@ -4923,6 +5069,335 @@
     return candidates[0] || { label: `Weekly (+${targetDte} DTE)`, compact: "WEEKLY", dte: targetDte };
   }
 
+
+  // ============================================================================
+  // 🏦 KOTAK NEO STRATEGY BOT & STATIC-IP PYTHON ALGO BRIDGE
+  // ============================================================================
+
+
+  // ============================================================================
+  // 📱 MOBILE-FRIENDLY IN-PLACE STAGE ORDER & KOTAK STRATEGY BOT POP-UP
+  // ============================================================================
+  function closePiaiStagePopup() {
+    const m = document.getElementById("piai-stage-order-modal");
+    if (m) m.classList.remove("open");
+  }
+
+  function openDhanStageOrderPopup(cfg) {
+    const m = document.getElementById("piai-stage-order-modal");
+    const titleEl = document.getElementById("piai-popup-title");
+    const bodyEl = document.getElementById("piai-popup-body");
+    const stEl = document.getElementById("piai-popup-status");
+    if (!m || !bodyEl) return;
+
+    const isSell = cfg.side === "SELL";
+    titleEl.textContent = isSell
+      ? `🚀 Stage DhanHQ SELL Leg + 2× SL (${cfg.symbol})`
+      : `🛡️ Stage DhanHQ BUY Order (${cfg.symbol})`;
+    if (stEl) stEl.textContent = "";
+
+    bodyEl.innerHTML = `
+      <div style="background:${isSell ? '#fef2f2' : '#ecfdf5'}; border:1px solid ${isSell ? '#fecaca' : '#a7f3d0'}; border-radius:10px; padding:9px 11px; font-size:0.75rem; color:#0f172a; margin-bottom:12px; line-height:1.45;">
+        ${cfg.bannerNote || (isSell ? "Execute your protective BUY wing(s) FIRST to unlock ~65% NSE spread margin benefit." : "Protective BUY order — execute this FIRST before any short leg.")}
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+        <div style="grid-column:1/-1;">
+          <label class="inp-label">Option Contract</label>
+          <input type="text" id="pop-exec-sym" class="inp-field" value="${cfg.symbol}" style="width:100%;">
+        </div>
+        <div>
+          <label class="inp-label">Side &amp; Product</label>
+          <input type="text" class="inp-field" value="${cfg.side} · ${cfg.product || 'NRML'}" readonly style="width:100%; background:#f8fafc !important;">
+        </div>
+        <div>
+          <label class="inp-label">Quantity (${cfg.lots} Lot${cfg.lots > 1 ? 's' : ''})</label>
+          <input type="number" id="pop-exec-qty" class="inp-field" value="${cfg.qty}" style="width:100%;">
+        </div>
+        <div>
+          <label class="inp-label">Limit Entry Price (₹)</label>
+          <input type="number" step="0.05" id="pop-exec-price" class="inp-field" value="${Number(cfg.price).toFixed(1)}" style="width:100%;">
+        </div>
+        <div>
+          <label class="inp-label">Stop-Loss Trigger (₹)</label>
+          <input type="number" step="0.05" id="pop-exec-sl" class="inp-field" value="${Number(cfg.sl || 0).toFixed(1)}" style="width:100%;">
+        </div>
+        <div style="grid-column:1/-1;">
+          <label class="inp-label">60% Profit Target Price (₹)</label>
+          <input type="number" step="0.05" id="pop-exec-tgt" class="inp-field" value="${Number(cfg.tgt || 0).toFixed(1)}" style="width:100%;">
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-emerald" style="flex:1;" onclick="syncPopupAndFireDhanOrder('${cfg.side}', '${cfg.mode || (isSell ? 'SUPER' : 'DIRECT')}')">🚀 Send Order to DhanHQ</button>
+        <button type="button" class="btn-primary" style="flex:1;" onclick="syncPopupAndCopyDhanJson('${cfg.side}', '${cfg.mode || (isSell ? 'SUPER' : 'DIRECT')}')">📋 Copy Dhan JSON</button>
+      </div>
+    `;
+    m.classList.add("open");
+  }
+
+  function applyPopupValuesToExecTab(side, mode) {
+    const map = [
+      ["exec-order-mode", mode],
+      ["exec-contract-sym", document.getElementById("pop-exec-sym")?.value],
+      ["exec-side", side],
+      ["exec-product", "MARGIN"],
+      ["exec-qty", document.getElementById("pop-exec-qty")?.value],
+      ["exec-price", document.getElementById("pop-exec-price")?.value],
+      ["exec-sl", document.getElementById("pop-exec-sl")?.value],
+      ["exec-tgt", document.getElementById("pop-exec-tgt")?.value]
+    ];
+    map.forEach(([id, v]) => {
+      const el = document.getElementById(id);
+      if (el && v !== undefined) el.value = v;
+    });
+    if (typeof refreshDhanExecPayloads === "function") refreshDhanExecPayloads();
+  }
+
+  async function syncPopupAndFireDhanOrder(side, mode) {
+    applyPopupValuesToExecTab(side, mode);
+    const stEl = document.getElementById("piai-popup-status");
+    if (stEl) stEl.textContent = "⏳ Sending order payload to DhanHQ v2 API...";
+    if (typeof fireDhanFnoOrder === "function") {
+      await fireDhanFnoOrder();
+      const execMsg = document.getElementById("exec-status-msg");
+      if (stEl && execMsg) stEl.innerHTML = execMsg.innerHTML || "✅ Order submitted — check DhanHQ Order Book.";
+    }
+  }
+
+  function syncPopupAndCopyDhanJson(side, mode) {
+    applyPopupValuesToExecTab(side, mode);
+    if (typeof copyCodeBlock === "function") copyCodeBlock("box-dhan-fno-json");
+    const stEl = document.getElementById("piai-popup-status");
+    if (stEl) stEl.innerHTML = '<span style="color:#047857; font-weight:700;">✅ Copied DhanHQ v2 JSON payload to clipboard!</span>';
+  }
+
+  function openKotakBlueprintPopup(title, blueprintText, pythonCode) {
+    const m = document.getElementById("piai-stage-order-modal");
+    const titleEl = document.getElementById("piai-popup-title");
+    const bodyEl = document.getElementById("piai-popup-body");
+    const stEl = document.getElementById("piai-popup-status");
+    if (!m || !bodyEl) return;
+
+    titleEl.textContent = title;
+    if (stEl) stEl.textContent = "";
+    window._piaiPopupKotakBp = blueprintText;
+    window._piaiPopupKotakPy = pythonCode;
+
+    bodyEl.innerHTML = `
+      <div style="display:flex; gap:6px; margin-bottom:10px;">
+        <button type="button" id="pop-kotak-tab-bp" class="btn-primary" style="flex:1; font-size:0.74rem;" onclick="switchKotakPopupTab('bp')">📋 Strategy Bot (No Code)</button>
+        <button type="button" id="pop-kotak-tab-py" class="btn-secondary" style="flex:1; font-size:0.74rem;" onclick="switchKotakPopupTab('py')">🐍 Python Algo (Static IP)</button>
+      </div>
+      <pre id="pop-kotak-code-view" style="white-space:pre-wrap; font-size:0.73rem; line-height:1.5; padding:10px; border-radius:8px; max-height:46vh; overflow:auto; margin-bottom:10px;"></pre>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-emerald" style="flex:1;" onclick="copyKotakPopupActiveText()">📋 Copy to Clipboard</button>
+      </div>
+    `;
+    document.getElementById("pop-kotak-code-view").textContent = blueprintText;
+    window._piaiPopupKotakTab = "bp";
+    m.classList.add("open");
+  }
+
+  function switchKotakPopupTab(tab) {
+    window._piaiPopupKotakTab = tab;
+    const pre = document.getElementById("pop-kotak-code-view");
+    const bBp = document.getElementById("pop-kotak-tab-bp");
+    const bPy = document.getElementById("pop-kotak-tab-py");
+    if (pre) pre.textContent = tab === "py" ? (window._piaiPopupKotakPy || "") : (window._piaiPopupKotakBp || "");
+    if (bBp) bBp.className = tab === "bp" ? "btn-primary" : "btn-secondary";
+    if (bPy) bPy.className = tab === "py" ? "btn-primary" : "btn-secondary";
+  }
+
+  function copyKotakPopupActiveText() {
+    const txt = window._piaiPopupKotakTab === "py" ? (window._piaiPopupKotakPy || "") : (window._piaiPopupKotakBp || "");
+    const stEl = document.getElementById("piai-popup-status");
+    try {
+      navigator.clipboard.writeText(txt);
+      if (stEl) stEl.innerHTML = '<span style="color:#047857; font-weight:700;">✅ Copied to clipboard!</span>';
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      if (stEl) stEl.innerHTML = '<span style="color:#047857; font-weight:700;">✅ Copied to clipboard!</span>';
+    }
+  }
+
+  function openKotakStrategyBridgeForHedge(tierIdx = 0) {
+    refreshKotakNeoHedgeBridge(tierIdx);
+    const bp = document.getElementById("box-kotak-strategy-bot-blueprint")?.textContent || "";
+    const py = document.getElementById("box-kotak-python-algo")?.textContent || "";
+    openKotakBlueprintPopup("🏦 Kotak Neo: 1+ Month OTM Put Insurance", bp, py);
+  }
+
+  function refreshKotakNeoHedgeBridge(tierIdx = 0) {
+    const bpEl = document.getElementById("box-kotak-strategy-bot-blueprint");
+    const pyEl = document.getElementById("box-kotak-python-algo");
+    if (!bpEl || !pyEl) return;
+
+    const tiers = window._computedOtmHedgeTiers || [];
+    const c = tiers[tierIdx] || tiers[0];
+    if (!c) {
+      bpEl.textContent = "Open Tab 1 (1+ Month OTM Put Insurance Hedge) to compute a hedge first.";
+      pyEl.textContent = "# Compute a 1+ Month OTM Put Hedge in Tab 1 first.";
+      return;
+    }
+
+    const limBuy = +(c.prem * 1.02).toFixed(1);
+    const crashBookTarget = +(c.prem * 2.5).toFixed(1);
+    const estCrashProfit = Math.round((crashBookTarget - c.prem) * c.totalQty);
+
+    const bpLines = [
+      `=== KOTAK NEO STRATEGY BOT: 1+ MONTH OTM PUT INSURANCE (${c.uKey} · ${c.expInfo.label}) ===`,
+      `Tier Selected: ${c.title}`,
+      `1. Open Kotak Neo App/Web -> F&O -> Strategy Bot -> Add Leg:`,
+      `   - Action: BUY (Long Protective Put Insurance)`,
+      `   - Contract: ${c.uKey} ${c.expInfo.compact} ${c.strike} PE (${c.expInfo.dte} DTE)`,
+      `   - Quantity: ${c.totalQty} (${c.lots} Lot${c.lots > 1 ? 's' : ''}) | Product: NRML (Carryforward)`,
+      `   - Entry Order: Limit @ ₹${limBuy} (Est. LTP ₹${c.prem.toFixed(1)}, +2% buffer)`,
+      ``,
+      `2. Insurance Cost & Management Rules:`,
+      `   - Total Insurance Premium (Max Possible Loss): ₹${c.totalCost.toLocaleString("en-IN")} (${c.costPctOfPort}% of portfolio)`,
+      `   - Notional Crash Coverage: ₹${c.notionalCovered.toLocaleString("en-IN")} (${c.coverRatio}% of equity book)`,
+      `   - Stop-Loss: NONE (Do NOT put a tight SL on crash insurance — premium paid IS your capped max risk)`,
+      `   - Optional Crash Profit-Book Target: ₹${crashBookTarget} (+150% spike -> ~+₹${estCrashProfit.toLocaleString("en-IN")} cash cushion to deploy on dips)`,
+      `   - Roll Rule: Roll forward to next monthly expiry when ~15–20 DTE remains to avoid rapid final-week Theta decay.`
+    ];
+    bpEl.textContent = bpLines.join("\n");
+
+    const pyCode = [
+      `# PIAI -> Kotak Neo v2: 1+ Month OTM Put Portfolio Insurance Bot (SEBI 2026 Compliant)`,
+      `# Run from your whitelisted Static IP. Install: pip install neo-api-client`,
+      `from neo_api_client import NeoAPI`,
+      ``,
+      `CONSUMER_KEY = "YOUR_KOTAK_CONSUMER_KEY"`,
+      `MOBILE = "+91XXXXXXXXXX"`,
+      `UCC = "YOUR_UCC"`,
+      `TOTP = input("Enter live 6-digit TOTP: ").strip()`,
+      `MPIN = input("Enter 6-digit MPIN: ").strip()`,
+      ``,
+      `client = NeoAPI(environment="prod", consumer_key=CONSUMER_KEY)`,
+      `client.totp_login(mobile_number=MOBILE, ucc=UCC, totp=TOTP)`,
+      `client.totp_validate(mpin=MPIN)`,
+      ``,
+      `SYMBOL = "${c.uKey}${c.expInfo.compact}${c.strike}PE"`,
+      `QTY = "${c.totalQty}"  # ${c.lots} Lot(s) covering ${c.coverRatio}% notional`,
+      `LIMIT_PRICE = "${limBuy}"  # SEBI 2026 compliant Limit order (+2% buffer over ₹${c.prem.toFixed(1)})`,
+      ``,
+      `# Place Carryforward (NRML) BUY Limit order for 1+ Month OTM Put Insurance`,
+      `resp = client.place_order(`,
+      `    exchange_segment="nse_fo",`,
+      `    product="NRML",`,
+      `    price=LIMIT_PRICE,`,
+      `    order_type="L",`,
+      `    quantity=QTY,`,
+      `    validity="DAY",`,
+      `    trading_symbol=SYMBOL,`,
+      `    transaction_type="B"`,
+      `)`,
+      `print(f"Placed OTM Put Hedge BUY {SYMBOL} ({QTY} qty) @ ₹{LIMIT_PRICE} ->", resp)`,
+      `print("Max Risk Capped at Premium Paid: ₹${c.totalCost.toLocaleString('en-IN')} | Roll when ~15-20 DTE remains.")`
+    ].join("\n");
+    pyEl.textContent = pyCode;
+  }
+
+  function openKotakStrategyBridgeForPlan(planIdx = 0) {
+    refreshKotakNeoStrategyBridge(planIdx);
+    const bp = document.getElementById("box-kotak-strategy-bot-blueprint")?.textContent || "";
+    const py = document.getElementById("box-kotak-python-algo")?.textContent || "";
+    openKotakBlueprintPopup("🏦 Kotak Neo: ₹5L Option Selling Strategy Bot", bp, py);
+  }
+
+  function refreshKotakNeoStrategyBridge(planIdx = 0) {
+    const bpEl = document.getElementById("box-kotak-strategy-bot-blueprint");
+    const pyEl = document.getElementById("box-kotak-python-algo");
+    if (!bpEl || !pyEl) return;
+
+    const plans = window._computedSellerPlans || [];
+    const p = plans[planIdx] || plans[0];
+    if (!p) {
+      bpEl.textContent = "Open Tab 1 (₹5L Option Selling) to compute a strategy first, then click Sync Active ₹5L Setup.";
+      pyEl.textContent = "# Compute a ₹5L Option Selling setup in Tab 1 first.";
+      return;
+    }
+
+    const orderedLegs = [...p.legs].sort((a, b) => (a.side === "BUY" ? -1 : 1));
+    const bookProfitRs = Math.round(p.maxProfitNet * 0.60);
+    const globalSlRs = Math.min(10000, Math.round(p.maxLossCapped * 0.45));
+
+    const bpLines = [
+      `=== KOTAK NEO STRATEGY BOT SETUP (${p.uKey} · ${p.expInfo.label}) ===`,
+      `1. Open Kotak Neo App/Web -> F&O -> Strategy Bot -> Add Legs:`,
+      ...orderedLegs.map((l, i) => {
+        const isSell = l.side === "SELL";
+        const slTrig = isSell ? +(l.prem * 2.0).toFixed(1) : 0;
+        const slLim = isSell ? +(slTrig + 4).toFixed(1) : 0;
+        return `   Step ${i + 1} [${isSell ? 'SELL' : 'BUY FIRST'}]: ${p.uKey} ${p.expInfo.compact} ${l.strike} ${l.optType} | Qty: ${p.totalQty} (${p.lots} lots) | NRML Limit @ ₹${l.prem.toFixed(1)}${isSell ? ` | Leg SL-L: Trig ₹${slTrig} / Lim ₹${slLim}` : ' | Hedge Wing (No SL)'}`;
+      }),
+      ``,
+      `2. Strategy Exit Parameters (Full-Time Job Autopilot):`,
+      `   - Book Profit (Target): +₹${bookProfitRs.toLocaleString("en-IN")} (60% of Max Credit ₹${p.maxProfitNet.toLocaleString("en-IN")})`,
+      `   - Strategy Stop-Loss:   -₹${globalSlRs.toLocaleString("en-IN")} (Protects capital well before capped max loss -₹${p.maxLossCapped.toLocaleString("en-IN")})`,
+      `   - Global Exit (All Strategies): Set Daily MTM Cap at -₹10,000`,
+      `   - Margin Required (Buy-First): ~₹${p.marginReq.toLocaleString("en-IN")} (Keep 50% cash buffer idle)`,
+      `   - Exit Order Rule: Always square off SELL legs FIRST, BUY wings LAST.`
+    ];
+    bpEl.textContent = bpLines.join("\n");
+
+    const pyLegsArr = orderedLegs.map(l => {
+      const isSell = l.side === "SELL";
+      const limPrice = isSell ? Math.max(0.5, +(l.prem * 0.985).toFixed(1)) : +(l.prem * 1.02).toFixed(1);
+      const slTrig = isSell ? +(l.prem * 2.0).toFixed(1) : 0;
+      const slLim = isSell ? +(slTrig + 4).toFixed(1) : 0;
+      return `    {"side": "${isSell ? 'S' : 'B'}", "symbol": "${p.uKey}${p.expInfo.compact}${l.strike}${l.optType}", "qty": "${p.totalQty}", "limit": "${limPrice}", "sl_trig": "${slTrig}", "sl_lim": "${slLim}"}`;
+    }).join(",\n");
+
+    const pyCode = [
+      `# PIAI -> Kotak Neo v2 Strategy Algo (SEBI 2026 Static-IP & Limit-Order Compliant)`,
+      `# Run from your whitelisted Static IP (ISP or VPS). Install: pip install neo-api-client`,
+      `import time`,
+      `from neo_api_client import NeoAPI`,
+      ``,
+      `CONSUMER_KEY = "YOUR_KOTAK_CONSUMER_KEY"`,
+      `MOBILE = "+91XXXXXXXXXX"`,
+      `UCC = "YOUR_UCC"`,
+      `TOTP = input("Enter live 6-digit TOTP: ").strip()`,
+      `MPIN = input("Enter 6-digit MPIN: ").strip()`,
+      ``,
+      `client = NeoAPI(environment="prod", consumer_key=CONSUMER_KEY)`,
+      `client.totp_login(mobile_number=MOBILE, ucc=UCC, totp=TOTP)`,
+      `client.totp_validate(mpin=MPIN)`,
+      ``,
+      `# Ordered BUY-FIRST so NSE grants ~65% spread margin benefit before SELL legs execute`,
+      `LEGS = [`,
+      pyLegsArr,
+      `]`,
+      ``,
+      `for leg in LEGS:`,
+      `    # SEBI 2026: Always use Limit ("L") orders with protection buffer (no naked Market orders)`,
+      `    resp = client.place_order(`,
+      `        exchange_segment="nse_fo", product="NRML", price=leg["limit"],`,
+      `        order_type="L", quantity=leg["qty"], validity="DAY",`,
+      `        trading_symbol=leg["symbol"], transaction_type=leg["side"]`,
+      `    )`,
+      `    print(f"Placed {leg['side']} {leg['symbol']} @ {leg['limit']} ->", resp)`,
+      `    time.sleep(0.4)`,
+      ``,
+      `    # Immediately arm 2x Stop-Loss Limit (SL) protection on every SELL leg`,
+      `    if leg["side"] == "S" and float(leg["sl_trig"]) > 0:`,
+      `        sl_resp = client.place_order(`,
+      `            exchange_segment="nse_fo", product="NRML", price=leg["sl_lim"],`,
+      `            trigger_price=leg["sl_trig"], order_type="SL", quantity=leg["qty"],`,
+      `            validity="DAY", trading_symbol=leg["symbol"], transaction_type="B"`,
+      `        )`,
+      `        print(f"Armed 2x SL-L BUY {leg['symbol']} Trig={leg['sl_trig']} Lim={leg['sl_lim']} ->", sl_resp)`,
+      ``,
+      `print("All Buy-First legs & 2x Stop-Losses armed. Monitor Global MTM Cap: -₹${globalSlRs} / Target: +₹${bookProfitRs}")`
+    ].join("\n");
+    pyEl.textContent = pyCode;
+  }
+
   function renderOptionSellingIncomeEngine() {
     const gridEl = document.getElementById("seller-recommendations-grid");
     if (!gridEl) return;
@@ -5019,6 +5494,7 @@
 
     lastTopSellerPlan = computed[0];
     window._computedSellerPlans = computed;
+    if (typeof refreshKotakNeoStrategyBridge === "function") refreshKotakNeoStrategyBridge(0);
 
     const mBadge = document.getElementById("seller-margin-badge");
     if (mBadge) {
@@ -5075,7 +5551,8 @@
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:4px; border-top:1px dashed var(--border, #e2e8f0);">
           <button type="button" class="btn-primary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadSellerPlanIntoSimulator(${idx})">📐 Simulate Payoff</button>
-          <button type="button" class="btn-emerald" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadSellerPlanIntoDhan(${idx})">🚀 Stage Step 1 (Buy Wing)</button>
+          <button type="button" class="btn-emerald" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadSellerPlanIntoDhan(${idx})">🚀 Stage Dhan (Buy Wing)</button>
+          <button type="button" class="btn-secondary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="openKotakStrategyBridgeForPlan(${idx})">🏦 Kotak Strategy Bot</button>
         </div>
       </div>
     `).join("");
@@ -5130,8 +5607,21 @@
         ? `<span style="color:#0369a1; font-weight:700;">🚀 Staged SELL Leg (${leg.strike} ${leg.optType} @ ₹${leg.prem.toFixed(1)}) in Tab 4 with 3-Leg Super Order SL = ₹${slPrice} (2x) &amp; 60% Profit Target = ₹${tpPrice}. Ensure BUY wing(s) are executed first!</span>`
         : `<span style="color:#047857; font-weight:700;">🛡️ Staged Protective BUY Wing (${leg.strike} ${leg.optType} @ ₹${leg.prem.toFixed(1)}) in Tab 4. Execute BUY wings FIRST to unlock the 65% NSE spread margin benefit!</span>`;
     }
-    if (switchToExec && typeof switchOptionsTab === "function") {
-      switchOptionsTab("exec");
+    if (switchToExec && typeof openDhanStageOrderPopup === "function") {
+      openDhanStageOrderPopup({
+        symbol: `${p.uKey} ${p.expInfo.compact} ${leg.strike} ${leg.optType}`,
+        side: leg.side,
+        product: "NRML",
+        mode: isSell ? "SUPER" : "DIRECT",
+        lots: p.lots,
+        qty: p.totalQty,
+        price: leg.prem,
+        sl: slPrice,
+        tgt: tpPrice,
+        bannerNote: isSell
+          ? `SELL Leg with 2× SL (₹${slPrice}) & 60% Target (₹${tpPrice}). Ensure protective BUY wing(s) are already filled first!`
+          : `Protective BUY Wing — execute FIRST to unlock ~65% NSE spread margin benefit.`
+      });
     }
   }
 
@@ -5326,7 +5816,8 @@
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:4px; border-top:1px dashed var(--border, #e2e8f0);">
           <button type="button" class="btn-primary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadOtmHedgeIntoSimulator(${idx})">📐 Simulate Payoff</button>
-          <button type="button" class="btn-emerald" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadOtmHedgeIntoDhanBuilder(${idx})">🚀 Stage Dhan Order</button>
+          <button type="button" class="btn-emerald" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadOtmHedgeIntoDhanBuilder(${idx})">🚀 Stage Dhan</button>
+          <button type="button" class="btn-secondary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="openKotakStrategyBridgeForHedge(${idx})">🏦 Kotak Strategy Bot</button>
         </div>
       </div>
     `).join("");
@@ -5403,9 +5894,19 @@
     if (priceEl) priceEl.value = c.prem.toFixed(1);
     if (typeof refreshDhanExecPayloads === "function") refreshDhanExecPayloads();
 
-    const toast = document.getElementById("hedge-action-toast");
-    if (toast) {
-      toast.innerHTML = `<span style="color:var(--emerald); font-weight:700;">🚀 Staged DhanHQ Carryforward (NRML) Order: BUY ${c.totalQty} Qty (${c.lots} Lot${c.lots > 1 ? 's' : ''}) ${c.uKey} ${c.strike} PE (${c.expInfo.label}) @ ₹${c.prem.toFixed(1)}!</span>`;
+    if (typeof openDhanStageOrderPopup === "function") {
+      openDhanStageOrderPopup({
+        symbol: `${c.uKey} ${c.expInfo.compact} ${c.strike} PE`,
+        side: "BUY",
+        product: "NRML",
+        mode: "DIRECT",
+        lots: c.lots,
+        qty: c.totalQty,
+        price: +(c.prem * 1.02).toFixed(1),
+        sl: 0,
+        tgt: +(c.prem * 2.5).toFixed(1),
+        bannerNote: `1+ Month OTM Put Crash Insurance (${c.expInfo.dte} DTE). Max risk is capped at ₹${c.totalCost.toLocaleString("en-IN")} (${c.costPctOfPort}% of portfolio).`
+      });
     }
   }
 
@@ -6659,5 +7160,18 @@ print("Dhan F&O Order Response:", res)`;
   });
 
 </script>
+
+  <!-- 📱 MOBILE-FRIENDLY IN-PLACE STAGE ORDER & KOTAK STRATEGY BOT POP-UP -->
+  <div id="piai-stage-order-modal" class="piai-popup-backdrop" onclick="if(event.target===this) closePiaiStagePopup()">
+    <div class="piai-popup-sheet" role="dialog" aria-modal="true" aria-labelledby="piai-popup-title">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
+        <strong id="piai-popup-title" style="font-size:0.92rem; color:#0f172a;">🚀 Stage Order</strong>
+        <button type="button" class="btn-secondary" style="padding:3px 10px; font-size:0.78rem; min-height:30px;" onclick="closePiaiStagePopup()">✕ Close</button>
+      </div>
+      <div id="piai-popup-body"></div>
+      <div id="piai-popup-status" style="margin-top:10px; font-size:0.75rem; color:#0369a1;"></div>
+    </div>
+  </div>
+
 </body>
 </html>
