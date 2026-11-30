@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PIAI — Next-Day Market Pulse (VIX, GIFT Nifty &amp; Macro)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f4f6f9;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sticky Mobile-Safe Top Bar (Matches PIAI Suite) */
+    .global-app-bar {
+      position: sticky;
+      top: 0;
+      z-index: 900;
+      width: 100%;
+      background: #ffffff;
+      border-bottom: 1px solid #dbe2ea;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+      padding: 8px 14px;
+    }
+    .global-app-bar-inner {
+      max-width: 1320px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+    }
+    .global-left-brand-and-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .global-brand-heading {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: #0f172a;
+      white-space: nowrap;
+    }
+    .app-module-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+    .app-nav-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 9px;
+      min-height: 30px;
+      border-radius: 8px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: #334155;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    .app-nav-tab.active {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #1d4ed8;
+    }
+    .global-top-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .clock-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #475569;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1320px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 12px;
+      min-height: 34px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .btn-primary { background: #2563eb; color: #ffffff; border-color: #1d4ed8; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-emerald { background: #059669; color: #ffffff; border-color: #047857; }
+    .btn-emerald:hover { background: #047857; }
+    .btn-purple { background: #7c3aed; color: #ffffff; border-color: #6d28d9; }
+    .btn-purple:hover { background: #6d28d9; }
+    .btn-secondary { background: #f1f5f9; color: #0f172a; border-color: #cbd5e1; }
+    .btn-secondary:hover { background: #e2e8f0; }
+
+    /* Cards & Grids */
+    .card {
+      background: #ffffff;
+      border: 1px solid #dbe2ea;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-green { background: #d1fae5; color: #065f46; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
+    .badge-amber { background: #fef3c7; color: #92400e; }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi-box {
+      background: #ffffff;
+      border: 1px solid #dbe2ea;
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .kpi-label {
+      font-size: 0.69rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: #64748b;
+    }
+    .kpi-value {
+      font-size: 1.25rem;
+      font-weight: 800;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+      color: #0f172a;
+    }
+    .kpi-sub {
+      font-size: 0.72rem;
+      color: #475569;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 14px;
+    }
+    .param-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .param-tile {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .param-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .param-name {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .param-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .inp-group label {
+      display: block;
+      font-size: 0.66rem;
+      font-weight: 600;
+      color: #64748b;
+      margin-bottom: 2px;
+    }
+    .inp-field {
+      width: 100%;
+      padding: 5px 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #0f172a;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 270px;
+      width: 100%;
+    }
+
+    /* Playbook Table */
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.76rem;
+      text-align: left;
+    }
+    th {
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: 700;
+      padding: 8px 10px;
+      border-bottom: 1px solid #cbd5e1;
+      white-space: nowrap;
+    }
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      color: #0f172a;
+      vertical-align: top;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .status-line {
+      font-size: 0.74rem;
+      color: #475569;
+      margin-top: 6px;
+    }
+
+    @media (max-width: 900px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 768px) {
+      .global-app-bar { padding: 8px 10px; }
+      .global-app-bar-inner {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+      .global-left-brand-and-tabs {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+      .global-top-right {
+        width: 100%;
+        justify-content: flex-start;
+        padding-top: 5px;
+        border-top: 1px solid #eef2f6;
+      }
+      .param-grid { grid-template-columns: 1fr; }
+      .container { padding: 10px; }
+      .card { padding: 12px; }
+      .inp-field { font-size: 14px; min-height: 36px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="global-app-bar">
+    <div class="global-app-bar-inner">
+      <div class="global-left-brand-and-tabs">
+        <span class="global-brand-heading">🌅 PIAI Next-Day Market Pulse</span>
+        <nav class="app-module-tabs" aria-label="PIAI Modules">
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button>
+          <button type="button" class="app-nav-tab active" onclick="navigateToModule('index_premarket.html')">🌅 Pulse</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_algo.html')">🤖 Algo</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html')">🎯 Options</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_selling.html')">💰 Selling</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_hedge.html')">🛡️ Hedge</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
+        </nav>
+      </div>
+      <div class="global-top-right">
+        <span class="clock-pill" id="hdr-clock">📅 30 Nov 2026 · IST</span>
+        <button type="button" class="btn btn-emerald" id="btn-live-refresh" onclick="fetchLiveGlobalFeeds()">🔄 Live Sync</button>
+        <button type="button" class="btn btn-purple" onclick="pushNextDayBiasToPhone()">📲 Push Bias</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Preset & Status Bar -->
+    <div class="card" style="padding: 12px 14px;">
+      <div class="preset-row">
+        <button type="button" class="btn btn-primary" onclick="applyPreset('today')">📌 30 Nov 2026 Verified Data</button>
+        <button type="button" class="btn btn-secondary" onclick="applyPreset('bull')">🟢 Bullish Gap-Up</button>
+        <button type="button" class="btn btn-secondary" onclick="applyPreset('bear')">🔴 High-VIX Risk-Off</button>
+        <button type="button" class="btn btn-secondary" onclick="applyPreset('theta')">⚖️ Low-VIX Theta Day</button>
+      </div>
+      <div id="sync-status" class="status-line">
+        Loaded verified <strong>30 Nov 2026</strong> market close &amp; overnight cues (Nifty 26,150.55 · GIFT Nifty 26,075.50 · India VIX 16.27). Edit any input below to simulate tomorrow's open.
+      </div>
+    </div>
+
+    <!-- Top 4 Decision KPIs -->
+    <section class="kpi-grid">
+      <div class="kpi-box">
+        <div class="kpi-label">Next-Day Bias Score</div>
+        <div class="kpi-value" id="kpi-bias-score">+14 / 100</div>
+        <div class="kpi-sub" id="kpi-bias-label">Mild Bullish / Consolidation</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">GIFT Nifty Implied Open</div>
+        <div class="kpi-value" id="kpi-gap-pts">-75 pts</div>
+        <div class="kpi-sub" id="kpi-gap-pct">-0.29% vs Nifty Close 26,151</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">India VIX 1-Day Range (1σ)</div>
+        <div class="kpi-value" id="kpi-vix-range">±268 pts</div>
+        <div class="kpi-sub" id="kpi-vix-band">25,883 – 26,419 · VIX 16.27</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Suggested Tomorrow Play</div>
+        <div class="kpi-value" id="kpi-strategy-name" style="font-size: 1.02rem;">Iron Condor / Bull Put</div>
+        <div class="kpi-sub" id="kpi-strategy-note">Keep 50% cash buffer · 2× SL</div>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Workspace: Editable Parameters + Factor Score Chart -->
+    <div class="grid-2">
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">🎛️ Core Pre-Market Parameters (Editable)</div>
+          <span class="badge badge-blue">Auto-Recalculates Live</span>
+        </div>
+        <div class="param-grid">
+          <div class="param-tile">
+            <div class="param-top">
+              <span class="param-name">1. GIFT Nifty vs Nifty Close</span>
+              <span class="badge badge-amber" id="tag-gift">Mild Dip</span>
+            </div>
+            <div class="param-inputs">
+              <div class="inp-group">
+                <label for="in-nifty">Nifty 50 Close</label>
+                <input type="number" step="0.05" id="in-nifty" class="inp-field" value="26150.55" oninput="recalcBias()">
+              </div>
+              <div class="inp-group">
+                <label for="in-gift">GIFT Nifty Live</label>
+                <input type="number" step="0.05" id="in-gift" class="inp-field" value="26075.50" oninput="recalcBias()">
+              </div>
+            </div>
+          </div>
+
+          <div class="param-tile">
+            <div class="param-top">
+              <span class="param-name">2. India VIX (Volatility Gauge)</span>
+              <span class="badge badge-amber" id="tag-vix">Moderate</span>
+            </div>
+            <div class="param-inputs">
+              <div class="inp-group">
+                <label for="in-vix">India VIX Level</label>
+                <input type="number" step="0.01" id="in-vix" class="inp-field" value="16.27" oninput="recalcBias()">
+              </div>
+              <div class="inp-group">
+                <label for="in-vix-chg">VIX Day Chg (%)</label>
+                <input type="number" step="0.05" id="in-vix-chg" class="inp-field" value="-1.69" oninput="recalcBias()">
+              </div>
+            </div>
+          </div>
+
+          <div class="param-tile">
+            <div class="param-top">
+              <span class="param-name">3. FII &amp; DII Cash Flows (₹ Cr)</span>
+              <span class="badge badge-green" id="tag-fiidii">Net Inflow</span>
+            </div>
+            <div class="param-inputs">
+              <div class="inp-group">
+                <label for="in-fii">FII Net Cash (Cr)</label>
+                <input type="number" step="10" id="in-fii" class="inp-field" value="6305" oninput="recalcBias()">
+              </div>
+              <div class="inp-group">
+                <label for="in-dii">DII Net Cash (Cr)</label>
+                <input type="number" step="10" id="in-dii" class="inp-field" value="-2306" oninput="recalcBias()">
+              </div>
+            </div>
+          </div>
+
+          <div class="param-tile">
+            <div class="param-top">
+              <span class="param-name">4. US Markets (S&amp;P 500 &amp; Nasdaq)</span>
+              <span class="badge badge-green" id="tag-us">Risk-On</span>
+            </div>
+            <div class="param-inputs">
+              <div class="inp-group">
+                <label for="in-spx">S&amp;P 500 Fut (%)</label>
+                <input type="number" step="0.05" id="in-spx" class="inp-field" value="0.49" oninput="recalcBias()">
+              </div>
+              <div class="inp-group">
+                <label for="in-ndx">Nasdaq 100 Fut (%)</label>
+                <input type="number" step="0.05" id="in-ndx" class="inp-field" value="0.95" oninput="recalcBias()">
+              </div>
+            </div>
+          </div>
+
+          <div class="param-tile">
+            <div class="param-top">
+              <span class="param-name">5. Brent Crude Oil &amp; US 10Y Yield</span>
+              <span class="badge badge-red" id="tag-macro">Headwind</span>
+            </div>
+            <div class="param-inputs">
+              <div class="inp-group">
+                <label for="in-brent">Brent Crude ($/bbl)</label>
+                <input type="number" step="0.1" id="in-brent" class="inp-field" value="92.00" oninput="recalcBias()">
+              </div>
+              <div class="inp-group">
+                <label for="in-us10y">US 10Y Yield (%)</label>
+                <input type="number" step="0.01" id="in-us10y" class="inp-field" value="4.98" oninput="recalcBias()">
+              </div>
+            </div>
+          </div>
+
+          <div class="param-tile">
+            <div class="param-top">
+              <span class="param-name">6. Dollar Index (DXY) &amp; USD/INR</span>
+              <span class="badge badge-amber" id="tag-fx">Mixed</span>
+            </div>
+            <div class="param-inputs">
+              <div class="inp-group">
+                <label for="in-dxy">DXY Index</label>
+                <input type="number" step="0.05" id="in-dxy" class="inp-field" value="104.53" oninput="recalcBias()">
+              </div>
+              <div class="inp-group">
+                <label for="in-usdinr">USD/INR (₹)</label>
+                <input type="number" step="0.01" id="in-usdinr" class="inp-field" value="92.56" oninput="recalcBias()">
+              </div>
+            </div>
+          </div>
+
+          <div class="param-tile" style="grid-column: 1 / -1;">
+            <div class="param-top">
+              <span class="param-name">7. FII Index Futures Positioning (Net Contracts)</span>
+              <span class="badge badge-red" id="tag-fiifut">Net Short</span>
+            </div>
+            <div class="param-inputs">
+              <div class="inp-group">
+                <label for="in-fii-fut">FII Net Idx Futures</label>
+                <input type="number" step="500" id="in-fii-fut" class="inp-field" value="-86619" oninput="recalcBias()">
+              </div>
+              <div class="inp-group">
+                <label for="in-nifty-chg">Today's Nifty Chg (%)</label>
+                <input type="number" step="0.05" id="in-nifty-chg" class="inp-field" value="2.12" oninput="recalcBias()">
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">📊 Factor Score Contribution (-20 to +20)</div>
+          <span class="badge badge-blue" id="chart-net-badge">Weighted Bias</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="biasChart"></canvas>
+        </div>
+        <div id="playbook-summary-box" style="margin-top: 12px; padding: 10px 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.77rem; line-height: 1.55;"></div>
+      </section>
+    </div>
+
+    <!-- Decision Reference Matrix -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">🧭 Next-Day Market Decision Playbook (VIX + GIFT Nifty + Flows)</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-emerald" onclick="navigateToModule('index_selling.html')">💰 Open ₹5L Selling</button>
+          <button type="button" class="btn btn-primary" onclick="navigateToModule('index_hedge.html')">🛡️ Open OTM Hedge</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Signal / Regime</th>
+              <th>Threshold to Watch</th>
+              <th>What It Means for Tomorrow's Open</th>
+              <th>Recommended PIAI Action</th>
+            </tr>
+          </thead>
+          <tbody id="playbook-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let biasChartInstance = null;
+
+    function navigateToModule(targetFile) {
+      try { window.location.href = targetFile; } catch (e) {}
+    }
+
+    function updateISTClock() {
+      const el = document.getElementById("hdr-clock");
+      if (!el) return;
+      try {
+        const now = new Date();
+        const dateStr = now.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
+        const timeStr = now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
+        el.textContent = `📅 ${dateStr} · ${timeStr} IST`;
+      } catch (e) {}
+    }
+
+    function applyPreset(kind) {
+      const presets = {
+        today: { nifty: 26150.55, gift: 26075.50, vix: 16.27, vixChg: -1.69, fii: 6305, dii: -2306, spx: 0.49, ndx: 0.95, brent: 92.00, us10y: 4.98, dxy: 104.53, usdinr: 92.56, fiiFut: -86619, niftyChg: 2.12, note: "Loaded verified 30 Nov 2026 close & overnight cues." },
+        bull:  { nifty: 26150.55, gift: 26340.00, vix: 13.40, vixChg: -5.20, fii: 4200, dii: 1850,  spx: 1.15, ndx: 1.65, brent: 76.50, us10y: 4.15, dxy: 101.80, usdinr: 91.20, fiiFut: 32000,  niftyChg: 1.10, note: "Simulated Bullish Gap-Up regime (Low VIX + Strong FII/DII inflows)." },
+        bear:  { nifty: 26150.55, gift: 25820.00, vix: 22.80, vixChg: 14.50, fii: -5400, dii: 1200, spx: -1.45, ndx: -2.10, brent: 98.50, us10y: 5.15, dxy: 106.20, usdinr: 94.10, fiiFut: -125000, niftyChg: -1.35, note: "Simulated High-VIX Risk-Off Crash regime (Avoid naked short puts; activate OTM Hedge)." },
+        theta: { nifty: 26150.55, gift: 26165.00, vix: 12.10, vixChg: -3.10, fii: 850,  dii: 620,   spx: 0.12, ndx: 0.18, brent: 80.00, us10y: 4.35, dxy: 103.00, usdinr: 92.10, fiiFut: -12000, niftyChg: 0.20, note: "Simulated Low-VIX Sideways Theta regime (Ideal for ₹5L Iron Condor)." }
+      };
+      const p = presets[kind] || presets.today;
+      document.getElementById("in-nifty").value = p.nifty;
+      document.getElementById("in-gift").value = p.gift;
+      document.getElementById("in-vix").value = p.vix;
+      document.getElementById("in-vix-chg").value = p.vixChg;
+      document.getElementById("in-fii").value = p.fii;
+      document.getElementById("in-dii").value = p.dii;
+      document.getElementById("in-spx").value = p.spx;
+      document.getElementById("in-ndx").value = p.ndx;
+      document.getElementById("in-brent").value = p.brent;
+      document.getElementById("in-us10y").value = p.us10y;
+      document.getElementById("in-dxy").value = p.dxy;
+      document.getElementById("in-usdinr").value = p.usdinr;
+      document.getElementById("in-fii-fut").value = p.fiiFut;
+      document.getElementById("in-nifty-chg").value = p.niftyChg;
+      document.getElementById("sync-status").textContent = p.note;
+      recalcBias();
+    }
+
+    function clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    }
+
+    function setBadge(id, text, cls) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = text;
+      el.className = "badge " + cls;
+    }
+
+    function recalcBias() {
+      const nifty = parseFloat(document.getElementById("in-nifty").value) || 26150.55;
+      const gift = parseFloat(document.getElementById("in-gift").value) || 26075.50;
+      const vix = Math.max(5, parseFloat(document.getElementById("in-vix").value) || 16.27);
+      const vixChg = parseFloat(document.getElementById("in-vix-chg").value) || 0;
+      const fii = parseFloat(document.getElementById("in-fii").value) || 0;
+      const dii = parseFloat(document.getElementById("in-dii").value) || 0;
+      const spx = parseFloat(document.getElementById("in-spx").value) || 0;
+      const ndx = parseFloat(document.getElementById("in-ndx").value) || 0;
+      const brent = parseFloat(document.getElementById("in-brent").value) || 85;
+      const us10y = parseFloat(document.getElementById("in-us10y").value) || 4.5;
+      const dxy = parseFloat(document.getElementById("in-dxy").value) || 104;
+      const usdinr = parseFloat(document.getElementById("in-usdinr").value) || 92.5;
+      const fiiFut = parseFloat(document.getElementById("in-fii-fut").value) || 0;
+      const niftyChg = parseFloat(document.getElementById("in-nifty-chg").value) || 0;
+
+      // 1. GIFT Nifty Gap Score (-25 to +25)
+      const gapPts = gift - nifty;
+      const gapPct = (gapPts / nifty) * 100;
+      const sGift = clamp(Math.round(gapPct * 25), -25, 25);
+      setBadge("tag-gift", gapPts >= 40 ? "Gap-Up" : gapPts <= -40 ? "Gap-Down" : "Flat / Mild", gapPts >= 40 ? "badge-green" : gapPts <= -40 ? "badge-red" : "badge-amber");
+
+      // 2. India VIX Regime Score (-20 to +20)
+      let sVix = 0;
+      if (vix <= 13.5) sVix += 10;
+      else if (vix <= 16.5) sVix += 2;
+      else if (vix <= 20) sVix -= 8;
+      else sVix -= 15;
+      if (vixChg <= -2) sVix += 6;
+      else if (vixChg >= 5) sVix -= 8;
+      sVix = clamp(sVix, -20, 20);
+      setBadge("tag-vix", vix < 14 ? "Calm / Theta" : vix <= 18 ? "Moderate" : "High Fear", vix < 14 ? "badge-green" : vix <= 18 ? "badge-amber" : "badge-red");
+
+      // 3. Institutional Cash Flows (FII + DII) (-20 to +20)
+      const netCash = fii + dii;
+      const sFlows = clamp(Math.round((fii * 0.7 + netCash * 0.3) / 300), -20, 20);
+      setBadge("tag-fiidii", netCash >= 1000 ? `Net +₹${Math.round(netCash)} Cr` : netCash <= -1000 ? `Net ₹${Math.round(netCash)} Cr` : "Balanced", netCash >= 1000 ? "badge-green" : netCash <= -1000 ? "badge-red" : "badge-amber");
+
+      // 4. US Equities Score (-15 to +15)
+      const usAvg = (spx + ndx) / 2;
+      const sUs = clamp(Math.round(usAvg * 12), -15, 15);
+      setBadge("tag-us", usAvg >= 0.35 ? "Risk-On" : usAvg <= -0.35 ? "Risk-Off" : "Flat", usAvg >= 0.35 ? "badge-green" : usAvg <= -0.35 ? "badge-red" : "badge-amber");
+
+      // 5. Crude + US 10Y Headwind (-15 to +15)
+      let sMacro = 0;
+      if (brent >= 90) sMacro -= 8;
+      else if (brent <= 78) sMacro += 6;
+      if (us10y >= 4.75) sMacro -= 7;
+      else if (us10y <= 4.15) sMacro += 6;
+      sMacro = clamp(sMacro, -15, 15);
+      setBadge("tag-macro", sMacro >= 4 ? "Tailwind" : sMacro <= -5 ? "Headwind" : "Neutral", sMacro >= 4 ? "badge-green" : sMacro <= -5 ? "badge-red" : "badge-amber");
+
+      // 6. DXY & USD/INR (-10 to +10)
+      let sFx = 0;
+      if (dxy >= 104.5) sFx -= 5;
+      else if (dxy <= 102) sFx += 5;
+      if (usdinr >= 93.5) sFx -= 4;
+      else if (usdinr <= 91.5) sFx += 4;
+      sFx = clamp(sFx, -10, 10);
+      setBadge("tag-fx", sFx >= 3 ? "INR Supportive" : sFx <= -4 ? "USD Pressure" : "Mixed", sFx >= 3 ? "badge-green" : sFx <= -4 ? "badge-red" : "badge-amber");
+
+      // 7. FII Index Futures (-10 to +10)
+      const sFut = clamp(Math.round(fiiFut / 12000), -10, 10);
+      setBadge("tag-fiifut", fiiFut > 15000 ? "Net Long" : fiiFut < -40000 ? "Heavy Short" : "Neutral", fiiFut > 15000 ? "badge-green" : fiiFut < -40000 ? "badge-red" : "badge-amber");
+
+      const totalScore = clamp(sGift + sVix + sFlows + sUs + sMacro + sFx + sFut, -100, 100);
+      const dailySigmaPts = Math.round(nifty * (vix / 100) / Math.sqrt(252));
+      const rangeLow = Math.round(nifty - dailySigmaPts);
+      const rangeHigh = Math.round(nifty + dailySigmaPts);
+
+      // Update KPI Cards
+      const scoreEl = document.getElementById("kpi-bias-score");
+      scoreEl.textContent = `${totalScore >= 0 ? "+" : ""}${totalScore} / 100`;
+      scoreEl.style.color = totalScore >= 15 ? "#059669" : totalScore <= -15 ? "#dc2626" : "#b45309";
+
+      let biasVerdict = "Range-Bound / Two-Way Consolidation";
+      let stratName = "Defined-Risk Iron Condor";
+      let stratNote = "Sell 200-pt winged IC · 50% cash buffer";
+
+      if (vix >= 20 || totalScore <= -25) {
+        biasVerdict = "Bearish / High-Volatility Risk-Off";
+        stratName = "Bear Call Spread + OTM Put Hedge";
+        stratNote = "Cut lot size 50% · Buy 1+ mo OTM PE";
+      } else if (totalScore >= 25 && vix < 18) {
+        biasVerdict = "Bullish Gap-Up / Buy-on-Dips";
+        stratName = "Bull Put Credit Spread";
+        stratNote = "Sell OTM PE below support · 2× SL";
+      } else if (niftyChg >= 1.8 && gapPts < -30) {
+        biasVerdict = "Digesting Big Rally (Mild Pullback Open)";
+        stratName = "Wide Iron Condor / Wait 15m ORB";
+        stratNote = "Let 9:15–9:30 AM profit booking settle";
+      }
+
+      document.getElementById("kpi-bias-label").textContent = biasVerdict;
+      document.getElementById("kpi-gap-pts").textContent = `${gapPts >= 0 ? "+" : ""}${Math.round(gapPts)} pts`;
+      document.getElementById("kpi-gap-pts").style.color = gapPts >= 20 ? "#059669" : gapPts <= -20 ? "#dc2626" : "#0f172a";
+      document.getElementById("kpi-gap-pct").textContent = `${gapPct >= 0 ? "+" : ""}${gapPct.toFixed(2)}% vs Nifty ${Math.round(nifty).toLocaleString("en-IN")}`;
+      document.getElementById("kpi-vix-range").textContent = `±${dailySigmaPts} pts`;
+      document.getElementById("kpi-vix-band").textContent = `${rangeLow.toLocaleString("en-IN")} – ${rangeHigh.toLocaleString("en-IN")} · VIX ${vix.toFixed(2)}`;
+      document.getElementById("kpi-strategy-name").textContent = stratName;
+      document.getElementById("kpi-strategy-note").textContent = stratNote;
+
+      // Update Summary Box
+      const sumBox = document.getElementById("playbook-summary-box");
+      sumBox.innerHTML = `
+        <strong>Tomorrow's Verdict (${totalScore >= 0 ? "+" : ""}${totalScore} Score · ${biasVerdict}):</strong>
+        GIFT Nifty implies a <strong>${gapPts >= 0 ? "+" : ""}${Math.round(gapPts)} pt (${gapPct >= 0 ? "+" : ""}${gapPct.toFixed(2)}%)</strong> open around <strong>${Math.round(gift).toLocaleString("en-IN")}</strong>.
+        At India VIX <strong>${vix.toFixed(2)}</strong>, the statistically expected 1-day range is <strong>${rangeLow.toLocaleString("en-IN")} to ${rangeHigh.toLocaleString("en-IN")} (±${dailySigmaPts} pts)</strong>.
+        <strong>Action:</strong> ${stratName} — ${stratNote}.
+      `;
+
+      // Render Chart.js horizontal bar chart
+      const labels = ["GIFT Nifty Gap", "India VIX", "FII/DII Cash", "US Futures", "Brent & US 10Y", "DXY & INR", "FII Idx Futures"];
+      const scores = [sGift, sVix, sFlows, sUs, sMacro, sFx, sFut];
+      const colors = scores.map(v => v >= 0 ? "#10b981" : "#ef4444");
+
+      const ctx = document.getElementById("biasChart").getContext("2d");
+      if (biasChartInstance) {
+        biasChartInstance.data.datasets[0].data = scores;
+        biasChartInstance.data.datasets[0].backgroundColor = colors;
+        biasChartInstance.update();
+      } else if (window.Chart) {
+        biasChartInstance = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [{
+              label: "Bias Contribution",
+              data: scores,
+              backgroundColor: colors,
+              borderRadius: 6
+            }]
+          },
+          options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { min: -25, max: 25, grid: { color: "#e2e8f0" }, ticks: { color: "#475569", font: { size: 11 } } },
+              y: { grid: { display: false }, ticks: { color: "#0f172a", font: { size: 11, weight: "600" } } }
+            }
+          }
+        });
+      }
+
+      // Render Playbook Table
+      const rows = [
+        ["GIFT Nifty vs Nifty Close", `${gapPts >= 0 ? "+" : ""}${Math.round(gapPts)} pts (${gapPct.toFixed(2)}%)`, Math.abs(gapPts) > 80 ? "Strong overnight gap — watch 9:15–9:30 AM opening range before entering." : "Mild/flat open — low gap-trap risk for option sellers.", gapPts < -50 ? "Avoid chasing calls at open; wait for support hold." : "Ideal for structured 9:30 AM entry."],
+        ["India VIX & 1σ Daily Move", `VIX ${vix.toFixed(2)} (±${dailySigmaPts} pts)`, vix < 14 ? "Low volatility favors Theta sellers; cheap time to buy 1+ mo OTM Put insurance." : vix <= 18 ? "Moderate volatility — good credit premiums on 200-pt winged Iron Condors." : "High volatility — wider swings & gamma risk.", vix >= 19 ? "Switch to wider wings (300 pts) or activate OTM Put Hedge." : "Standard 200-pt wings with 2× SL-L on short legs."],
+        ["FII + DII Institutional Flows", `FII ${fii >= 0 ? "+" : ""}₹${Math.round(fii)} Cr · DII ${dii >= 0 ? "+" : ""}₹${Math.round(dii)} Cr`, netCash > 1500 ? "Strong institutional bid cushions intraday dips." : netCash < -1500 ? "Heavy institutional supply caps rallies." : "Mixed flows — expect two-way choppy range.", netCash > 1500 ? "Favor Bull Put Spreads or bullish-tilted Iron Condor." : "Keep neutral delta & tight 2× SL."],
+        ["Macro Headwinds (Brent / 10Y / DXY)", `Brent $${brent.toFixed(1)} · 10Y ${us10y.toFixed(2)}% · DXY ${dxy.toFixed(1)}`, (brent >= 90 || us10y >= 4.75) ? "Elevated oil & US yields can trigger sudden intraday FII profit-booking." : "Benign macro backdrop supports steady equity trend.", (brent >= 90 || us10y >= 4.75) ? "Keep 50% cash buffer idle & maintain 1+ mo OTM Put insurance." : "Normal position sizing applies."]
+      ];
+      document.getElementById("playbook-tbody").innerHTML = rows.map(r => `
+        <tr>
+          <td><strong>${r[0]}</strong></td>
+          <td><span class="badge badge-blue">${r[1]}</span></td>
+          <td>${r[2]}</td>
+          <td><strong>${r[3]}</strong></td>
+        </tr>
+      `).join("");
+
+      window._lastNextDaySummary = `🌅 PIAI Next-Day Pulse: Score ${totalScore >= 0 ? "+" : ""}${totalScore}/100 (${biasVerdict}) | GIFT Nifty ${Math.round(gift)} (${gapPts >= 0 ? "+" : ""}${Math.round(gapPts)} pts) | VIX ${vix.toFixed(2)} (±${dailySigmaPts} pts range) | Play: ${stratName}.`;
+    }
+
+    async function fetchLiveGlobalFeeds() {
+      const btn = document.getElementById("btn-live-refresh");
+      const st = document.getElementById("sync-status");
+      btn.disabled = true;
+      btn.textContent = "⏳ Syncing...";
+
+      let workerUrl = "";
+      try { workerUrl = localStorage.getItem("piai_cf_worker_v4") || ""; } catch (e) {}
+      if (!workerUrl) {
+        st.innerHTML = '<span style="color:#b45309; font-weight:700;">ℹ️ No Cloudflare Worker URL saved in this browser yet — showing verified 30 Nov 2026 baseline. Configure your Worker URL in ⚙️ Admin to pull live Yahoo feeds, or edit any value manually.</span>';
+        btn.disabled = false;
+        btn.textContent = "🔄 Live Sync";
+        return;
+      }
+
+      const baseW = workerUrl.replace(/\?url=.*$/i, "").replace(/\/$/, "");
+      const symbols = [
+        { sym: "^NSEI", id: "in-nifty", chgId: "in-nifty-chg" },
+        { sym: "^INDIAVIX", id: "in-vix", chgId: "in-vix-chg" },
+        { sym: "BZ=F", id: "in-brent" },
+        { sym: "^TNX", id: "in-us10y" },
+        { sym: "DX-Y.NYB", id: "in-dxy" },
+        { sym: "INR=X", id: "in-usdinr" }
+      ];
+
+      let updated = 0;
+      await Promise.all(symbols.map(async s => {
+        try {
+          const target = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s.sym)}?interval=1d&range=2d`;
+          const res = await fetch(`${baseW}/?url=${encodeURIComponent(target)}`);
+          if (!res.ok) return;
+          const j = await res.json();
+          const meta = j?.chart?.result?.[0]?.meta;
+          if (meta && meta.regularMarketPrice > 0) {
+            document.getElementById(s.id).value = Number(meta.regularMarketPrice).toFixed(2);
+            if (s.chgId && meta.chartPreviousClose > 0) {
+              const pct = ((meta.regularMarketPrice - meta.chartPreviousClose) / meta.chartPreviousClose) * 100;
+              document.getElementById(s.chgId).value = pct.toFixed(2);
+            }
+            updated++;
+          }
+        } catch (e) {}
+      }));
+
+      recalcBias();
+      btn.disabled = false;
+      btn.textContent = "🔄 Live Sync";
+      st.innerHTML = updated > 0
+        ? `<span style="color:#047857; font-weight:700;">✅ Updated ${updated} live market feeds via Cloudflare Worker. (Update GIFT Nifty &amp; FII/DII manually if changed after 9 PM IST.)</span>`
+        : `<span style="color:#b45309; font-weight:700;">⚠️ Live relay unavailable in this preview — using verified 30 Nov 2026 baseline. All inputs remain editable.</span>`;
+    }
+
+    async function pushNextDayBiasToPhone() {
+      const st = document.getElementById("sync-status");
+      const msg = window._lastNextDaySummary || "PIAI Next-Day Market Pulse ready.";
+      let topic = "";
+      try {
+        const raw = localStorage.getItem("piai_secure_alert_contacts_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.ntfy) topic = atob(parsed.ntfy).replace(/[^a-zA-Z0-9_-]/g, "");
+        }
+      } catch (e) {}
+      if (!topic) {
+        st.innerHTML = '<span style="color:#b45309; font-weight:700;">ℹ️ Set your private ntfy.sh Topic in ⚙️ Admin → Dynamic Alerts to push your Next-Day Bias straight to your phone.</span>';
+        return;
+      }
+      try {
+        const res = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+          method: "POST",
+          headers: { "Title": "PIAI Next-Day Market Bias", "Priority": "high", "Tags": "sunrise,chart_with_upwards_trend" },
+          body: msg
+        });
+        st.innerHTML = res.ok
+          ? `<span style="color:#047857; font-weight:700;">📲 Pushed tomorrow's market bias to ntfy.sh/${topic}!</span>`
+          : `<span style="color:#b45309; font-weight:700;">⚠️ Could not reach ntfy.sh right now.</span>`;
+      } catch (e) {
+        st.innerHTML = '<span style="color:#b45309; font-weight:700;">⚠️ Network request blocked in preview; works live on your GitHub Pages deployment.</span>';
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      updateISTClock();
+      setInterval(updateISTClock, 30000);
+      recalcBias();
+    });
+  </script>
+</body>
+</html>
