@@ -1296,6 +1296,7 @@
           <option value="Kotak" selected>🏦 Kotak Securities</option>
           <option value="Dhan">⚡ DhanHQ</option>
           <option value="INDmoney">🟣 INDmoney</option>
+            <option value="Zerodha">🪁 Zerodha (Kite Console)</option>
           <option value="Custom">📁 Other / Custom</option>
         </select>
         <label class="btn-primary" style="margin:0; padding:5px 10px;">
@@ -1462,6 +1463,7 @@
             <option value="Kotak" selected>🏦 Kotak Securities</option>
             <option value="Dhan">⚡ DhanHQ</option>
             <option value="INDmoney">🟣 INDmoney</option>
+            <option value="Zerodha">🪁 Zerodha (Kite Console)</option>
             <option value="Custom">📁 Other / Custom</option>
           </select>
         </div>
@@ -1498,7 +1500,7 @@
   <!-- DEDICATED EQUITY ALGO STUDIO NAVIGATION TABS (NO DUPLICATE PORTFOLIO TABS) -->
   <div class="nav-tabs">
     <button type="button" class="tab-btn active" onclick="switchTab('algo')">🤖 Equity Algo Signals, Forever GTT &amp; Webhook Studio</button>
-    <button type="button" class="tab-btn" onclick="toggleDhanModal()">⚙️ Connect Brokers (Dhan · Kotak Neo · INDmoney)</button>
+    <button type="button" class="tab-btn" onclick="toggleDhanModal()">⚙️ Connect Brokers (Dhan · Kotak Neo · INDmoney · Zerodha)</button>
     <button type="button" class="tab-btn" onclick="openReliabilityModal()">🛡️ Feed &amp; Worker Diagnostics</button>
     <button type="button" class="tab-btn" onclick="navigateToModule('index.html')">📊 Go to Portfolio Holdings Hub ➔</button>
     <span id="tab-stocks-count" style="display:none;"></span>
@@ -1530,7 +1532,7 @@
     <div class="card" style="border-color:#0284c7;">
       <div class="card-title" style="color:#0284c7;">
         <span>🤖 DhanHQ v2 Equity Algo Execution, Forever OCO GTT &amp; 3-Leg Super Order Hub</span>
-        <span class="badge badge-blue" id="algo-signal-count">0 Active Signals</span>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"><button type="button" class="btn-purple" style="padding:4px 10px; font-size:0.72rem;" onclick="openAlgoZerodhaStagePopup()">🪁 Stage Zerodha Kite Algo / GTT</button><span class="badge badge-blue" id="algo-signal-count">0 Active Signals</span></div>
       </div>
       <div style="font-size:0.77rem; color:#334155; margin-bottom:10px; line-height:1.5;">
         Convert your portfolio's live <strong>EXIT</strong>, <strong>PROFIT BOOKING</strong>, and <strong>WATCHLIST BUY ZONE</strong> signals into ready-to-fire <strong>TradingView Webhook JSONs</strong> (zero Static IP required), <strong>Forever OCO GTT Orders</strong> (<code>/v2/forever/orders</code>), or <strong>3-Leg Atomic Super Orders</strong> (<code>/v2/super/orders</code>).
@@ -4244,7 +4246,7 @@
   }
 
   function switchBrokerApiTab(tabKey) {
-    ["dhan", "kotak", "indmoney"].forEach(k => {
+    ["dhan", "kotak", "indmoney", "zerodha"].forEach(k => {
       const panel = document.getElementById(`brk-panel-${k}`);
       const btn = document.getElementById(`brk-tab-btn-${k}`);
       if (panel) panel.style.display = (k === tabKey) ? "block" : "none";
@@ -6851,6 +6853,7 @@
         const lowFile = (file.name || "").toLowerCase();
         if (lowFile.includes("dhan")) csvBroker = "Dhan";
         else if (lowFile.includes("indmoney") || lowFile.includes("indstocks")) csvBroker = "INDmoney";
+        else if (lowFile.includes("zerodha") || lowFile.includes("kite")) csvBroker = "Zerodha";
         else if (lowFile.includes("kotak")) csvBroker = "Kotak";
 
         if (cat.includes("mutual fund") || (cat.includes("fund") && !cat.includes("etf") && !cat.includes("invit"))) {
@@ -7343,6 +7346,158 @@ dhan.place_order(security_id="${secId}", exchange_segment=dhan.NSE, transaction_
   }
 
   window.onload = initApp;
+
+
+  // ============================================================================
+  // 🪁 ALGO ZERODHA KITE ORDER & GTT STAGING POP-UP
+  // ============================================================================
+  let algoZerodhaTab = "bp";
+
+  function openAlgoZerodhaStagePopup() {
+    const sel = document.getElementById("algo-chart-sym-select");
+    const chosen = sel && sel.value ? sel.value : "";
+    if (chosen && typeof holdings !== "undefined") {
+      const h = holdings.find(x => x && x.n === chosen);
+      if (h) {
+        if (document.getElementById("alg-z-sym")) document.getElementById("alg-z-sym").value = String(h.n || "").toUpperCase();
+        if (document.getElementById("alg-z-qty")) document.getElementById("alg-z-qty").value = Math.max(1, Math.round(h.qty || 25));
+        if (document.getElementById("alg-z-price")) document.getElementById("alg-z-price").value = Number(h.ltp || h.avg || 100).toFixed(2);
+        if (document.getElementById("alg-z-sl")) document.getElementById("alg-z-sl").value = Number(h.sl || (h.ltp * 0.88) || 88).toFixed(2);
+        if (document.getElementById("alg-z-tgt")) document.getElementById("alg-z-tgt").value = Number(h.tgt || (h.ltp * 1.25) || 125).toFixed(2);
+      }
+    }
+    refreshAlgoZerodhaPreview();
+    const m = document.getElementById("algo-zerodha-stage-modal");
+    if (m) m.classList.add("open");
+  }
+
+  function closeAlgoZerodhaPopup() {
+    const m = document.getElementById("algo-zerodha-stage-modal");
+    if (m) m.classList.remove("open");
+  }
+
+  function switchAlgoZerodhaTab(tab) {
+    algoZerodhaTab = tab === "py" ? "py" : "bp";
+    const b1 = document.getElementById("alg-z-tab-bp");
+    const b2 = document.getElementById("alg-z-tab-py");
+    if (b1) b1.className = algoZerodhaTab === "bp" ? "btn-primary" : "btn-secondary";
+    if (b2) b2.className = algoZerodhaTab === "py" ? "btn-primary" : "btn-secondary";
+    refreshAlgoZerodhaPreview();
+  }
+
+  function refreshAlgoZerodhaPreview() {
+    const sym = (document.getElementById("alg-z-sym")?.value || "TMPV").trim().toUpperCase();
+    const side = document.getElementById("alg-z-side")?.value || "BUY";
+    const qty = Math.max(1, parseInt(document.getElementById("alg-z-qty")?.value, 10) || 1);
+    const price = parseFloat(document.getElementById("alg-z-price")?.value) || 0;
+    const sl = parseFloat(document.getElementById("alg-z-sl")?.value) || 0;
+    const tgt = parseFloat(document.getElementById("alg-z-tgt")?.value) || 0;
+    const box = document.getElementById("algo-z-code-box");
+    if (!box) return;
+
+    if (algoZerodhaTab === "bp") {
+      box.textContent = [
+        `=== ZERODHA KITE ORDER + TWO-LEG GTT OCO (${sym}) ===`,
+        `1. Entry Order (Kite Web/App):`,
+        `   • ${side} ${qty} Qty of NSE:${sym} | Product: CNC (Delivery) or MIS (Intraday)`,
+        `   • Order Type: LIMIT @ ₹${price.toFixed(2)} (Total Value: ₹${Math.round(qty * price).toLocaleString("en-IN")})`,
+        ``,
+        `2. Attach Zerodha GTT OCO (Two-Leg Protection):`,
+        `   • Stop-Loss Trigger: ₹${sl.toFixed(2)} (Limit ₹${(sl * 0.995).toFixed(2)})`,
+        `   • Target Trigger:    ₹${tgt.toFixed(2)} (Limit ₹${tgt.toFixed(2)})`
+      ].join("\n");
+    } else {
+      box.textContent = [
+        `# PIAI Algo -> Zerodha Kite Connect v3 (Free Personal API + Static IP)`,
+        `# Install: pip install kiteconnect`,
+        `from kiteconnect import KiteConnect`,
+        ``,
+        `kite = KiteConnect(api_key="YOUR_ZERODHA_API_KEY")`,
+        `kite.set_access_token("YOUR_DAILY_ACCESS_TOKEN")`,
+        ``,
+        `# 1. Place SEBI-Compliant Limit Entry Order`,
+        `oid = kite.place_order(`,
+        `    variety=kite.VARIETY_REGULAR, exchange=kite.EXCHANGE_NSE,`,
+        `    tradingsymbol="${sym}", transaction_type=kite.TRANSACTION_TYPE_${side},`,
+        `    quantity=${qty}, product=kite.PRODUCT_CNC,`,
+        `    order_type=kite.ORDER_TYPE_LIMIT, price=${price.toFixed(2)}`,
+        `)`,
+        `print("Placed Zerodha Order ID:", oid)`,
+        ``,
+        `# 2. Place Two-Leg OCO GTT (Auto Stop-Loss & Target)`,
+        `gtt = kite.place_gtt(`,
+        `    trigger_type=kite.GTT_TYPE_OCO, tradingsymbol="${sym}", exchange="NSE",`,
+        `    trigger_values=[${sl.toFixed(2)}, ${tgt.toFixed(2)}], last_price=${price.toFixed(2)},`,
+        `    orders=[`,
+        `        {"exchange": "NSE", "tradingsymbol": "${sym}", "transaction_type": "${side === 'BUY' ? 'SELL' : 'BUY'}", "quantity": ${qty}, "order_type": "LIMIT", "product": "CNC", "price": ${(sl * 0.995).toFixed(2)}},`,
+        `        {"exchange": "NSE", "tradingsymbol": "${sym}", "transaction_type": "${side === 'BUY' ? 'SELL' : 'BUY'}", "quantity": ${qty}, "order_type": "LIMIT", "product": "CNC", "price": ${tgt.toFixed(2)}}`,
+        `    ]`,
+        `)`,
+        `print("Armed Zerodha OCO GTT:", gtt)`
+      ].join("\n");
+    }
+  }
+
+  function copyAlgoZerodhaText() {
+    const txt = document.getElementById("algo-z-code-box")?.textContent || "";
+    const st = document.getElementById("algo-z-status");
+    try {
+      navigator.clipboard.writeText(txt);
+      if (st) st.textContent = "✅ Copied Zerodha Kite blueprint/script!";
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+      if (st) st.textContent = "✅ Copied Zerodha Kite blueprint/script!";
+    }
+  }
+
 </script>
+
+  <!-- 🪁 ALGO ZERODHA KITE ORDER & GTT STAGING POP-UP -->
+  <div id="algo-zerodha-stage-modal" class="piai-popup-backdrop" onclick="if(event.target===this) closeAlgoZerodhaPopup()">
+    <div class="piai-popup-sheet" role="dialog" aria-modal="true">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:10px;">
+        <strong id="algo-z-title" style="font-size:0.9rem; color:#0f172a;">🪁 Stage Zerodha Kite Order &amp; Algo</strong>
+        <button type="button" class="btn-secondary" style="padding:3px 9px; min-height:30px;" onclick="closeAlgoZerodhaPopup()">✕ Close</button>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+        <div>
+          <label style="font-size:0.68rem; color:#475569; font-weight:700; display:block;">NSE Symbol</label>
+          <input type="text" id="alg-z-sym" class="watchlist-input" value="TMPV" style="margin:0; width:100%;" oninput="refreshAlgoZerodhaPreview()">
+        </div>
+        <div>
+          <label style="font-size:0.68rem; color:#475569; font-weight:700; display:block;">Side &amp; Qty</label>
+          <div style="display:flex; gap:5px;">
+            <select id="alg-z-side" class="watchlist-input" style="margin:0; width:82px;" onchange="refreshAlgoZerodhaPreview()">
+              <option value="BUY" selected>BUY</option>
+              <option value="SELL">SELL</option>
+            </select>
+            <input type="number" id="alg-z-qty" class="watchlist-input" value="50" min="1" style="margin:0; flex:1;" oninput="refreshAlgoZerodhaPreview()">
+          </div>
+        </div>
+        <div>
+          <label style="font-size:0.68rem; color:#475569; font-weight:700; display:block;">Limit Entry Price (₹)</label>
+          <input type="number" step="0.05" id="alg-z-price" class="watchlist-input" value="262.5" style="margin:0; width:100%;" oninput="refreshAlgoZerodhaPreview()">
+        </div>
+        <div>
+          <label style="font-size:0.68rem; color:#475569; font-weight:700; display:block;">Stop-Loss / Target (₹)</label>
+          <div style="display:flex; gap:5px;">
+            <input type="number" step="0.05" id="alg-z-sl" class="watchlist-input" value="231.0" placeholder="SL" style="margin:0; flex:1;" oninput="refreshAlgoZerodhaPreview()">
+            <input type="number" step="0.05" id="alg-z-tgt" class="watchlist-input" value="325.0" placeholder="Tgt" style="margin:0; flex:1;" oninput="refreshAlgoZerodhaPreview()">
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; gap:6px; margin-bottom:8px;">
+        <button type="button" id="alg-z-tab-bp" class="btn-primary" style="flex:1; font-size:0.73rem;" onclick="switchAlgoZerodhaTab('bp')">📋 Kite Order + GTT OCO</button>
+        <button type="button" id="alg-z-tab-py" class="btn-secondary" style="flex:1; font-size:0.73rem;" onclick="switchAlgoZerodhaTab('py')">🐍 Python Algo (Static IP)</button>
+      </div>
+      <pre id="algo-z-code-box" style="white-space:pre-wrap; font-size:0.73rem; line-height:1.5; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px; max-height:40vh; overflow:auto; margin:0 0 10px 0;"></pre>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-emerald" style="flex:1;" onclick="copyAlgoZerodhaText()">📋 Copy to Clipboard</button>
+      </div>
+      <div id="algo-z-status" style="margin-top:8px; font-size:0.74rem; color:#047857;"></div>
+    </div>
+  </div>
+
 </body>
 </html>

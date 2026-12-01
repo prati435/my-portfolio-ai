@@ -1742,6 +1742,7 @@
             <option value="Kotak" selected>🏦 Kotak Securities</option>
             <option value="Dhan">⚡ DhanHQ</option>
             <option value="INDmoney">🟣 INDmoney</option>
+            <option value="Zerodha">🪁 Zerodha (Kite Console)</option>
             <option value="Custom">📁 Other / Custom</option>
           </select>
           <label class="btn-primary" style="margin:0; padding:7px 14px; cursor:pointer;">
@@ -1758,7 +1759,7 @@
     <!-- 2. MULTI-BROKER LIVE API INTEGRATION HUB (DHANHQ + KOTAK NEO + INDMONEY) -->
     <div class="card" id="dhan-config-card">
       <div class="card-title">
-        <span>🔗 2. Multi-Broker Free API Integration Hub (DhanHQ v2 · Kotak Neo v2 · INDmoney)</span>
+        <span>🔗 2. Multi-Broker Free API Integration Hub (DhanHQ v2 · Kotak Neo v2 · INDmoney · Zerodha Kite)</span>
         <button type="button" class="btn-secondary" style="padding:4px 10px; font-size:0.73rem;" onclick="openReliabilityModal()">🛡️ Feed &amp; Worker Diagnostics</button>
       </div>
       <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:10px;">
@@ -1897,6 +1898,7 @@
               <option value="Kotak" selected>🏦 Kotak Securities</option>
               <option value="Dhan">⚡ DhanHQ</option>
               <option value="INDmoney">🟣 INDmoney</option>
+            <option value="Zerodha">🪁 Zerodha (Kite Console)</option>
               <option value="Custom">📁 Other / Custom</option>
             </select>
           </div>
@@ -5835,7 +5837,7 @@
   }
 
   function switchBrokerApiTab(tabKey) {
-    ["dhan", "kotak", "indmoney"].forEach(k => {
+    ["dhan", "kotak", "indmoney", "zerodha"].forEach(k => {
       const panel = document.getElementById(`brk-panel-${k}`);
       const btn = document.getElementById(`brk-tab-btn-${k}`);
       if (panel) panel.style.display = (k === tabKey) ? "block" : "none";
@@ -8769,6 +8771,7 @@
         const lowFile = (file.name || "").toLowerCase();
         if (lowFile.includes("dhan")) csvBroker = "Dhan";
         else if (lowFile.includes("indmoney") || lowFile.includes("indstocks")) csvBroker = "INDmoney";
+        else if (lowFile.includes("zerodha") || lowFile.includes("kite")) csvBroker = "Zerodha";
         else if (lowFile.includes("kotak")) csvBroker = "Kotak";
 
         if (cat.includes("mutual fund") || (cat.includes("fund") && !cat.includes("etf") && !cat.includes("invit"))) {
