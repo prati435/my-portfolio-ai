@@ -302,7 +302,8 @@
 
     <div class="btn-row" style="margin-top:12px;">
       <button type="button" class="btn-green" id="btnExecDir" style="flex:1; justify-content:center;">✅ Stage Directional Setup (Pop-Up)</button>
-      <button type="button" class="btn-blue" id="btnExecSell" style="flex:1; justify-content:center;">🛡️ Stage Hedged Selling / Kotak Bot</button>
+      <button type="button" class="btn-blue" id="btnExecSell" style="flex:1; justify-content:center;">🛡️ Kotak Strategy Bot</button>
+      <button type="button" class="btn-purple" id="btnExecZerodha" style="flex:1; justify-content:center;">🪁 Zerodha Kite Algo</button>
     </div>
   </div>
 
@@ -978,6 +979,22 @@ function navigateToModule(targetFile) {
         `4. Profit Target: Trail to breakeven at +25 pts; book 60% at +45 to +60 pts.`,
         `5. Kotak Neo Strategy Bot: Set Global MTM Stop-Loss at -₹${s.maxLossRs.toLocaleString('en-IN')}.`
       ].join('\n');
+    } else if (mode === 'ZERODHA') {
+      titleEl.textContent = `🪁 Zerodha Kite Connect Algo (${s.safeLots} Lots · Lot=65)`;
+      bodyEl.textContent = [
+        `# PIAI 10/10 -> Zerodha Kite Connect v3 (Buy-First 1σ Condor + 2× SL-L)`,
+        `# Gate: ${s.gateStatus} | Bias: ${s.totalScore >= 0 ? '+' : ''}${s.totalScore}/100 (${s.regime})`,
+        `# Run from whitelisted Static IP (Free Kite Personal API)`,
+        `from kiteconnect import KiteConnect`,
+        `kite = KiteConnect(api_key="YOUR_API_KEY")`,
+        `kite.set_access_token("YOUR_ACCESS_TOKEN")`,
+        ``,
+        `# 1. BUY Wings First (Unlocks ~65% NSE Spread Margin):`,
+        `#    BUY NIFTY ${s.peSafe - 250} PE (${qty} Qty) & BUY NIFTY ${s.ceSafe + 250} CE (${qty} Qty)`,
+        `# 2. SELL 1σ Short Strikes + Arm 2× SL-L:`,
+        `#    SELL NIFTY ${s.peSafe} PE (${qty} Qty) & SELL NIFTY ${s.ceSafe} CE (${qty} Qty)`,
+        `# 3. Max Daily Risk Cap: -₹${s.maxLossRs.toLocaleString('en-IN')} | Book Profit at 60% credit.`
+      ].join('\n');
     } else {
       titleEl.textContent = `🛡️ Stage Hedged Iron Condor / Kotak Strategy Bot (${s.safeLots} Lots)`;
       bodyEl.textContent = [
@@ -1146,6 +1163,7 @@ function navigateToModule(targetFile) {
   });
   $('btnExecDir').addEventListener('click', () => openStageModal('DIR'));
   $('btnExecSell').addEventListener('click', () => openStageModal('SELL'));
+  $('btnExecZerodha').addEventListener('click', () => openStageModal('ZERODHA'));
   $('btnClosePulseModal').addEventListener('click', () => $('pulse-stage-modal').classList.remove('open'));
   $('pulse-stage-modal').addEventListener('click', (e) => { if (e.target === $('pulse-stage-modal')) $('pulse-stage-modal').classList.remove('open'); });
   $('btnCopyModalPlan').addEventListener('click', () => safeCopyText($('pulse-modal-body').textContent || '', '📋 Blueprint Copied!'));

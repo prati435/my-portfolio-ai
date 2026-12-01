@@ -5386,6 +5386,119 @@
     }
   }
 
+
+  // ============================================================================
+  // 🪁 ZERODHA KITE ALGO STRATEGY GENERATOR (BASKET + GTT + PYKITECONNECT)
+  // ============================================================================
+  function openZerodhaAlgoPopupForSelling(planIdx = 0) {
+    const plans = window._computedSellerPlans || [];
+    const p = plans[planIdx] || plans[0];
+    if (!p) return;
+    const orderedLegs = [...p.legs].sort((a, b) => (a.side === "BUY" ? -1 : 1));
+    const bookProfitRs = Math.round(p.maxProfitNet * 0.60);
+    const globalSlRs = Math.min(10000, Math.round(p.maxLossCapped * 0.45));
+
+    const bp = [
+      `=== ZERODHA KITE BASKET + GTT OCO (${p.uKey} · ${p.expInfo.label}) ===`,
+      `1. Open Kite Web/App -> Orders -> Baskets -> Create Basket (Buy-First Order):`,
+      ...orderedLegs.map((l, i) => {
+        const isSell = l.side === "SELL";
+        const slTrig = isSell ? +(l.prem * 2.0).toFixed(1) : 0;
+        const slLim = isSell ? +(slTrig + 4).toFixed(1) : 0;
+        const tpLim = isSell ? Math.max(1, +(l.prem * 0.40).toFixed(1)) : 0;
+        return `   Step ${i + 1} [${isSell ? 'SELL' : 'BUY FIRST'}]: ${p.uKey} ${p.expInfo.compact} ${l.strike} ${l.optType} | Qty: ${p.totalQty} (${p.lots} lots) | NRML Limit @ ₹${l.prem.toFixed(1)}${isSell ? `\n      -> Attach Kite GTT OCO: Stop-Loss Trig ₹${slTrig} (Lim ₹${slLim}) | Target ₹${tpLim}` : ' (Hedge Wing — No SL)'}`;
+      }),
+      ``,
+      `2. Risk & Exit Discipline:`,
+      `   • Target Profit (60%): +₹${bookProfitRs.toLocaleString("en-IN")} | Account MTM Cap: -₹${globalSlRs.toLocaleString("en-IN")}`,
+      `   • Exit Sequence: Square off SELL legs FIRST, BUY wings LAST.`
+    ].join("\n");
+
+    const pyLegs = orderedLegs.map(l => {
+      const isSell = l.side === "SELL";
+      const lim = isSell ? Math.max(0.5, +(l.prem * 0.985).toFixed(1)) : +(l.prem * 1.02).toFixed(1);
+      const slTrig = isSell ? +(l.prem * 2.0).toFixed(1) : 0;
+      const slLim = isSell ? +(slTrig + 4).toFixed(1) : 0;
+      const tp = isSell ? Math.max(1, +(l.prem * 0.40).toFixed(1)) : 0;
+      return `    {"side": "${isSell ? 'SELL' : 'BUY'}", "sym": "${p.uKey}${p.expInfo.compact}${l.strike}${l.optType}", "qty": ${p.totalQty}, "lim": ${lim}, "sl_trig": ${slTrig}, "sl_lim": ${slLim}, "tp": ${tp}}`;
+    }).join(",\n");
+
+    const py = [
+      `# PIAI -> Zerodha Kite Connect v3 Algo (Free Personal API + SEBI 2026 Static-IP Compliant)`,
+      `# Run from your whitelisted Static IP (developers.kite.trade -> Profile -> IP Whitelist)`,
+      `# Install: pip install kiteconnect`,
+      `import time`,
+      `from kiteconnect import KiteConnect`,
+      ``,
+      `API_KEY = "YOUR_ZERODHA_API_KEY"`,
+      `ACCESS_TOKEN = "YOUR_DAILY_ACCESS_TOKEN"`,
+      `kite = KiteConnect(api_key=API_KEY)`,
+      `kite.set_access_token(ACCESS_TOKEN)`,
+      ``,
+      `# Ordered BUY-FIRST so NSE grants ~65% spread margin benefit`,
+      `LEGS = [`,
+      pyLegs,
+      `]`,
+      ``,
+      `for leg in LEGS:`,
+      `    tx = kite.TRANSACTION_TYPE_BUY if leg["side"] == "BUY" else kite.TRANSACTION_TYPE_SELL`,
+      `    oid = kite.place_order(`,
+      `        variety=kite.VARIETY_REGULAR, exchange=kite.EXCHANGE_NFO,`,
+      `        tradingsymbol=leg["sym"], transaction_type=tx, quantity=leg["qty"],`,
+      `        product=kite.PRODUCT_NRML, order_type=kite.ORDER_TYPE_LIMIT, price=leg["lim"]`,
+      `    )`,
+      `    print(f"Placed {leg['side']} {leg['sym']} @ ₹{leg['lim']} -> Order ID: {oid}")`,
+      `    time.sleep(0.35)`,
+      `    if leg["side"] == "SELL" and leg["sl_trig"] > 0:`,
+      `        sl_id = kite.place_order(`,
+      `            variety=kite.VARIETY_REGULAR, exchange=kite.EXCHANGE_NFO,`,
+      `            tradingsymbol=leg["sym"], transaction_type=kite.TRANSACTION_TYPE_BUY,`,
+      `            quantity=leg["qty"], product=kite.PRODUCT_NRML,`,
+      `            order_type=kite.ORDER_TYPE_SL, trigger_price=leg["sl_trig"], price=leg["sl_lim"]`,
+      `        )`,
+      `        print(f"Armed 2x SL-L BUY {leg['sym']} Trig=₹{leg['sl_trig']} Lim=₹{leg['sl_lim']} -> {sl_id}")`
+    ].join("\n");
+
+    openKotakBlueprintPopup("🪁 Zerodha Kite Algo: ₹5L Option Selling", bp, py);
+  }
+
+  function openZerodhaAlgoPopupForHedge(tierIdx = 0) {
+    const tiers = window._computedOtmHedgeTiers || [];
+    const c = tiers[tierIdx] || tiers[0];
+    if (!c) return;
+    const limBuy = +(c.prem * 1.02).toFixed(1);
+    const crashTgt = +(c.prem * 2.5).toFixed(1);
+
+    const bp = [
+      `=== ZERODHA KITE BASKET + GTT: 1+ MONTH OTM PUT HEDGE (${c.uKey} · ${c.expInfo.label}) ===`,
+      `Tier: ${c.title}`,
+      `1. Place NRML Limit BUY Order on Kite:`,
+      `   • Contract: ${c.uKey} ${c.expInfo.compact} ${c.strike} PE (${c.expInfo.dte} DTE)`,
+      `   • Quantity: ${c.totalQty} (${c.lots} Lot${c.lots > 1 ? 's' : ''}) | Limit Price: ₹${limBuy}`,
+      `   • Max Insurance Cost: ₹${c.totalCost.toLocaleString("en-IN")} (${c.costPctOfPort}% of portfolio)`,
+      `2. Optional Crash Profit-Book GTT (Single Trigger):`,
+      `   • Trigger SELL @ ₹${crashTgt} (+150% crash spike) | Roll forward at 15–20 DTE.`
+    ].join("\n");
+
+    const py = [
+      `# PIAI -> Zerodha Kite Connect v3: 1+ Month OTM Put Insurance Bot (Static-IP Compliant)`,
+      `from kiteconnect import KiteConnect`,
+      ``,
+      `kite = KiteConnect(api_key="YOUR_ZERODHA_API_KEY")`,
+      `kite.set_access_token("YOUR_DAILY_ACCESS_TOKEN")`,
+      ``,
+      `oid = kite.place_order(`,
+      `    variety=kite.VARIETY_REGULAR, exchange=kite.EXCHANGE_NFO,`,
+      `    tradingsymbol="${c.uKey}${c.expInfo.compact}${c.strike}PE",`,
+      `    transaction_type=kite.TRANSACTION_TYPE_BUY, quantity=${c.totalQty},`,
+      `    product=kite.PRODUCT_NRML, order_type=kite.ORDER_TYPE_LIMIT, price=${limBuy}`,
+      `)`,
+      `print("Placed Zerodha OTM Put Hedge Order ID:", oid)`
+    ].join("\n");
+
+    openKotakBlueprintPopup("🪁 Zerodha Kite Algo: 1+ Month OTM Put Hedge", bp, py);
+  }
+
   function openKotakStrategyBridgeForHedge(tierIdx = 0) {
     refreshKotakNeoHedgeBridge(tierIdx);
     const bp = document.getElementById("box-kotak-strategy-bot-blueprint")?.textContent || "";
@@ -5714,7 +5827,8 @@
         <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:4px; border-top:1px dashed var(--border, #e2e8f0);">
           <button type="button" class="btn-primary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadSellerPlanIntoSimulator(${idx})">📐 Simulate Payoff</button>
           <button type="button" class="btn-emerald" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadSellerPlanIntoDhan(${idx})">🚀 Stage Dhan (Buy Wing)</button>
-          <button type="button" class="btn-secondary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="openKotakStrategyBridgeForPlan(${idx})">🏦 Kotak Strategy Bot</button>
+          <button type="button" class="btn-secondary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="openKotakStrategyBridgeForPlan(${idx})">🏦 Kotak Bot</button>
+          <button type="button" class="btn-purple" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="openZerodhaAlgoPopupForSelling(${idx})">🪁 Zerodha Algo</button>
         </div>
       </div>
     `).join("");
@@ -5979,7 +6093,8 @@
         <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:4px; border-top:1px dashed var(--border, #e2e8f0);">
           <button type="button" class="btn-primary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadOtmHedgeIntoSimulator(${idx})">📐 Simulate Payoff</button>
           <button type="button" class="btn-emerald" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadOtmHedgeIntoDhanBuilder(${idx})">🚀 Stage Dhan</button>
-          <button type="button" class="btn-secondary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="openKotakStrategyBridgeForHedge(${idx})">🏦 Kotak Strategy Bot</button>
+          <button type="button" class="btn-secondary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="openKotakStrategyBridgeForHedge(${idx})">🏦 Kotak Bot</button>
+          <button type="button" class="btn-purple" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="openZerodhaAlgoPopupForHedge(${idx})">🪁 Zerodha Algo</button>
         </div>
       </div>
     `).join("");

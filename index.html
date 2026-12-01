@@ -1401,7 +1401,7 @@
       <div id="multi-broker-order-trade-sync-box" style="border-top:1px solid #cbd5e1; padding-top:12px; margin-top:12px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <strong style="font-size:0.78rem; color:#0369a1;">🔌 3. Live Broker Order Book, Trade Book &amp; Holdings API Sync (INDstocks · DhanHQ · Kotak Neo)</strong>
+            <strong style="font-size:0.78rem; color:#0369a1;">🔌 3. Live Broker Order Book, Trade Book &amp; Holdings API Sync (Zerodha Kite · INDstocks · DhanHQ · Kotak Neo)</strong>
             <span class="badge badge-blue" id="broker-books-count-badge">0 Trades · 0 Orders</span>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
@@ -4162,7 +4162,7 @@
 
 
   // ============================================================================
-  // 🔌 LIVE MULTI-BROKER ORDER BOOK, TRADE BOOK & HOLDINGS SYNC (INDstocks · DhanHQ · Kotak Neo)
+  // 🔌 LIVE MULTI-BROKER ORDER BOOK, TRADE BOOK & HOLDINGS SYNC (Zerodha Kite · INDstocks · DhanHQ · Kotak Neo)
   // ============================================================================
   const STORAGE_KEY_BROKER_BOOKS = "piai_broker_order_trade_books_v1";
   let activeBrokerBookTab = "TRADES"; // "TRADES" | "ORDERS"
@@ -4248,7 +4248,8 @@
     if (stEl) stEl.innerHTML = `<span style="color:#0369a1;">🔄 Connecting to INDstocks, DhanHQ v2, and Kotak Neo via Cloudflare Worker...</span>`;
 
     const workerUrl = safeGetStorage("piai_cf_worker_v4", "");
-    let dhanCreds = {}, kotakCreds = {}, indCreds = {};
+    let dhanCreds = {}, kotakCreds = {}, indCreds = {}, zerodhaCreds = {};
+    try { zerodhaCreds = JSON.parse(safeGetStorage("piai_zerodha_creds_v1", "{}") || "{}"); } catch (e) {}
     try { dhanCreds = JSON.parse(safeGetStorage("piai_dhan_creds_v3", "{}") || "{}"); } catch (e) {}
     try { kotakCreds = JSON.parse(safeGetStorage("piai_kotak_creds_v1", "{}") || "{}"); } catch (e) {}
     try { indCreds = JSON.parse(safeGetStorage("piai_indmoney_creds_v1", "{}") || "{}"); } catch (e) {}
@@ -4473,6 +4474,57 @@
     }
 
     const ist = computeOfficialNSEMarketStatus();
+    
+    // 4. ZERODHA KITE CONNECT v3 — /orders, /trades, /portfolio/positions
+    if (zerodhaCreds.apiKey && zerodhaCreds.accessToken) {
+      const zAuth = `token ${zerodhaCreds.apiKey}:${zerodhaCreds.accessToken}`;
+      const zHdr = { "X-Kite-Version": "3", "Authorization": zAuth, "Accept": "application/json" };
+      const zParams = { hdr_authorization: zAuth, hdr_kite_ver: "3" };
+      const [zORes, zTRes] = await Promise.all([
+        relayBrokerGetJson(workerUrl, "https://api.kite.trade/orders", zHdr, zParams),
+        relayBrokerGetJson(workerUrl, "https://api.kite.trade/trades", zHdr, zParams)
+      ]);
+      const zOrdersArr = (zORes.ok && Array.isArray(zORes.data?.data)) ? zORes.data.data : [];
+      zOrdersArr.forEach(o => {
+        allOrders.push({
+          broker: "Zerodha",
+          id: String(o.order_id || Date.now()),
+          time: o.order_timestamp || "Today",
+          symbol: String(o.tradingsymbol || "UNKNOWN").toUpperCase(),
+          side: String(o.transaction_type || "").toUpperCase(),
+          qty: Number(o.quantity || 0),
+          price: Number(o.average_price || o.price || o.trigger_price || 0),
+          orderType: String(o.order_type || "LIMIT").toUpperCase(),
+          status: String(o.status || "OPEN").toUpperCase()
+        });
+      });
+      const zTradesArr = (zTRes.ok && Array.isArray(zTRes.data?.data)) ? zTRes.data.data : [];
+      zTradesArr.forEach(t => {
+        const sym = String(t.tradingsymbol || "UNKNOWN").toUpperCase();
+        const side = String(t.transaction_type || "").toUpperCase();
+        const qty = Number(t.quantity || 0);
+        const price = Number(t.average_price || 0);
+        const buyAvg = lookupHoldingAvg(sym);
+        const realizedPnl = (side === "SELL" && buyAvg > 0) ? Math.round((price - buyAvg) * qty) : 0;
+        const trObj = {
+          broker: "Zerodha",
+          id: String(t.trade_id || t.order_id || Date.now()),
+          time: t.fill_timestamp || "Today",
+          symbol: sym,
+          side,
+          qty,
+          price,
+          buyAvg,
+          orderType: "KITE",
+          isSl: false,
+          realizedPnl
+        };
+        allTrades.push(trObj);
+        if (autoLogRealizedSlLossFromTrade(trObj)) autoLoggedSlCount++;
+      });
+      summaryNotes.push((zORes.ok || zTRes.ok) ? `🪁 Zerodha: ${zTradesArr.length} fills` : `🪁 Zerodha: HTTP ${zORes.status || zTRes.status || 'ERR'} (Refresh 6AM token in Admin)`);
+    }
+
     const prevBooks = loadCachedBrokerBooks();
     const hasFreshKotak = allTrades.some(x => x.broker === "Kotak Neo") || allOrders.some(x => x.broker === "Kotak Neo");
     const mergedTrades = hasFreshKotak ? allTrades : [...allTrades, ...(prevBooks.trades || []).filter(x => x.broker === "Kotak Neo")];

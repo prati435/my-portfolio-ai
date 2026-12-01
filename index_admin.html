@@ -1359,6 +1359,7 @@
         <button type="button" class="filter-chip active" id="brk-tab-btn-dhan" onclick="switchBrokerApiTab('dhan')">⚡ DhanHQ v2 API (₹0 Free)</button>
         <button type="button" class="filter-chip" id="brk-tab-btn-kotak" onclick="switchBrokerApiTab('kotak')">🏦 Kotak Neo / Securities API (₹0 Free)</button>
         <button type="button" class="filter-chip" id="brk-tab-btn-indmoney" onclick="switchBrokerApiTab('indmoney')">🟣 INDmoney / INDstocks API (₹0 Free)</button>
+        <button type="button" class="filter-chip" id="brk-tab-btn-zerodha" onclick="switchBrokerApiTab('zerodha')">🪁 Zerodha Kite Connect (₹0 Personal)</button>
       </div>
 
       <div id="brk-panel-dhan" class="broker-api-panel">
@@ -1457,6 +1458,27 @@
           <button type="button" class="btn-emerald" onclick="saveAndSyncIndMoney(false)">🟣 Sync INDmoney Stocks &amp; ETFs (Using Access Token)</button>
           <button type="button" class="btn-primary" onclick="saveAndSyncIndMoney(true)">🔐 Generate Token via TOTP &amp; Sync INDmoney</button>
           <button type="button" class="btn-secondary" onclick="clearSingleBrokerHoldings('INDmoney')">🗑️ Clear Only INDmoney Holdings</button>
+        </div>
+      </div>
+
+      
+      <div id="brk-panel-zerodha" class="broker-api-panel" style="display:none;">
+        <div style="font-size:0.74rem; color:#0369a1; margin-bottom:8px; line-height:1.45;">
+          <strong>Zerodha Kite Connect Personal API (₹0/mo Free):</strong> Supports Holdings, Positions, Orders, Trades &amp; GTTs. Create a free Personal app at <code>developers.kite.trade</code>, paste your <strong>API Key</strong> and daily <strong>Access Token</strong> (expires 6 AM IST).
+        </div>
+        <div class="form-grid">
+          <div>
+            <label style="font-size:0.7rem; color:var(--text-muted);">Zerodha API Key</label>
+            <input type="text" id="zerodha-api-key" class="watchlist-input" style="margin-bottom:0;" placeholder="e.g. abc123xyz456">
+          </div>
+          <div>
+            <label style="font-size:0.7rem; color:var(--text-muted);">Daily Access Token (Expires 6 AM IST)</label>
+            <input type="password" id="zerodha-access-token" class="watchlist-input" style="margin-bottom:0;" placeholder="Paste Kite Connect access_token">
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+          <button type="button" class="btn-emerald" onclick="saveAndSyncZerodhaKite()">🪁 Sync Zerodha Holdings &amp; ETFs (Preserves Other Brokers)</button>
+          <button type="button" class="btn-secondary" onclick="clearSingleBrokerHoldings('Zerodha')">🗑️ Clear Only Zerodha Holdings</button>
         </div>
       </div>
 
@@ -4044,6 +4066,7 @@
     applyThemeMode(getActiveThemeMode());
     setTimeout(initCollapsibleCards, 80);
     setTimeout(populateSecureAlertInputs, 120);
+    setTimeout(loadZerodhaCredsIntoUI, 140);
   });
 
 
@@ -5041,6 +5064,96 @@
   // 2. POST https://mis.kotaksecurities.com/login/1.0/tradeApiValidate
   // 3. GET  <baseUrl>/portfolio/v1/holdings  &  GET <baseUrl>/quick/user/positions
   // ============================================================================
+  
+  const STORAGE_KEY_ZERODHA = "piai_zerodha_creds_v1";
+  let zerodhaConfig = { apiKey: "", accessToken: "" };
+
+  function loadZerodhaCredsIntoUI() {
+    try {
+      const zRaw = safeGetStorage(STORAGE_KEY_ZERODHA, "");
+      if (zRaw) {
+        zerodhaConfig = { ...zerodhaConfig, ...JSON.parse(zRaw) };
+        if (document.getElementById("zerodha-api-key")) document.getElementById("zerodha-api-key").value = zerodhaConfig.apiKey || "";
+        if (document.getElementById("zerodha-access-token")) document.getElementById("zerodha-access-token").value = zerodhaConfig.accessToken || "";
+      }
+    } catch (e) {}
+  }
+
+  async function saveAndSyncZerodhaKite() {
+    const apiKey = (document.getElementById("zerodha-api-key")?.value || "").trim();
+    const accessToken = (document.getElementById("zerodha-access-token")?.value || "").trim();
+    const prx = (document.getElementById("dhan-proxy-url")?.value || "").trim();
+    if (prx) safeSetStorage(STORAGE_KEY_WORKER, prx);
+    const msg = document.getElementById("dhan-status-msg");
+
+    if (!apiKey || !accessToken) {
+      if (msg) msg.innerHTML = '<span style="color:#dc2626; font-weight:700;">🔴 Enter both Zerodha API Key and daily Access Token first.</span>';
+      return;
+    }
+    zerodhaConfig = { apiKey, accessToken };
+    safeSetStorage(STORAGE_KEY_ZERODHA, JSON.stringify(zerodhaConfig));
+
+    if (msg) msg.innerHTML = '⏳ Syncing Zerodha Kite Connect Holdings, Orders &amp; Trades (<code>api.kite.trade</code>)...';
+    const authHeader = `token ${apiKey}:${accessToken}`;
+    const headers = { "X-Kite-Version": "3", "Authorization": authHeader, "Accept": "application/json" };
+    const qParams = { hdr_authorization: authHeader, hdr_kite_ver: "3" };
+
+    try {
+      const [hRes, oRes, tRes] = await Promise.all([
+        brokerRelayRequest("https://api.kite.trade/portfolio/holdings", "GET", headers, undefined, qParams, FEED_TIMEOUT_MS),
+        brokerRelayRequest("https://api.kite.trade/orders", "GET", headers, undefined, qParams, FEED_TIMEOUT_MS).catch(() => null),
+        brokerRelayRequest("https://api.kite.trade/trades", "GET", headers, undefined, qParams, FEED_TIMEOUT_MS).catch(() => null)
+      ]);
+      const hList = (hRes && Array.isArray(hRes.data)) ? hRes.data : [];
+      const newEq = [], newETFs = [];
+      hList.forEach(item => {
+        const qty = Number(item.quantity || 0) + Number(item.t1_quantity || 0);
+        if (qty <= 0) return;
+        const sym = String(item.tradingsymbol || "").trim().toUpperCase();
+        const avg = Number(item.average_price || 0);
+        const ltp = Number(item.last_price || avg);
+        const row = {
+          n: sym, broker: "Zerodha", ticker: sym + (item.exchange === "BSE" ? ".BO" : ".NS"),
+          sec: "Equity", qty, avg, ltp, inv: Math.round(qty * avg), cur: Math.round(qty * ltp),
+          today: Math.round((ltp - Number(item.close_price || ltp)) * qty)
+        };
+        if (typeof isInstrumentETF === "function" && isInstrumentETF(sym, sym, "", "")) newETFs.push(row);
+        else newEq.push(row);
+      });
+      if (newEq.length > 0 || newETFs.length > 0) {
+        mergeBrokerPortfolio("Zerodha", newEq, newETFs);
+      }
+      // Cache Zerodha Orders & Trades into shared broker books storage
+      try {
+        const cachedB = JSON.parse(localStorage.getItem("piai_broker_order_trade_books_v1") || '{"trades":[],"orders":[]}');
+        const otherOrders = (cachedB.orders || []).filter(x => x.broker !== "Zerodha");
+        const otherTrades = (cachedB.trades || []).filter(x => x.broker !== "Zerodha");
+        const zOrders = (oRes && Array.isArray(oRes.data) ? oRes.data : []).map(o => ({
+          broker: "Zerodha", id: String(o.order_id || Date.now()), time: o.order_timestamp || "Today",
+          symbol: String(o.tradingsymbol || "UNKNOWN").toUpperCase(),
+          side: String(o.transaction_type || "").toUpperCase(),
+          qty: Number(o.quantity || 0), price: Number(o.average_price || o.price || o.trigger_price || 0),
+          orderType: String(o.order_type || "LIMIT").toUpperCase(), status: String(o.status || "OPEN").toUpperCase()
+        }));
+        const zTrades = (tRes && Array.isArray(tRes.data) ? tRes.data : []).map(t => ({
+          broker: "Zerodha", id: String(t.trade_id || t.order_id || Date.now()), time: t.fill_timestamp || "Today",
+          symbol: String(t.tradingsymbol || "UNKNOWN").toUpperCase(),
+          side: String(t.transaction_type || "").toUpperCase(),
+          qty: Number(t.quantity || 0), price: Number(t.average_price || 0),
+          buyAvg: 0, orderType: "KITE", isSl: false, realizedPnl: 0
+        }));
+        localStorage.setItem("piai_broker_order_trade_books_v1", JSON.stringify({
+          orders: [...otherOrders, ...zOrders],
+          trades: [...otherTrades, ...zTrades],
+          syncedAt: new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST"
+        }));
+      } catch (e) {}
+      if (msg) msg.innerHTML = `<span style="color:#047857; font-weight:700;">✅ Zerodha Kite Connected! Imported ${newEq.length} stocks &amp; ${newETFs.length} ETFs (plus live Orders &amp; Trades).</span>`;
+    } catch (err) {
+      if (msg) msg.innerHTML = `<span style="color:#dc2626; font-weight:700;">🔴 Zerodha sync failed (${err.message || 'Check API Key, daily Access Token & updated Cloudflare Worker'}).</span>`;
+    }
+  }
+
   async function loginAndSyncKotakNeo(runTotpLogin = true) {
     const consumerKey = (document.getElementById("kotak-consumer-key").value || "").trim().replace(/^Bearer\s+/i, "");
     let mobile = (document.getElementById("kotak-mobile").value || "").trim();
