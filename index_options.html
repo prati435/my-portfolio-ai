@@ -6074,9 +6074,14 @@
       }
     ];
 
+    const isLongDteLiquid = expInfo.dte >= 25 && (uKey === "NIFTY" || uKey === "BANKNIFTY" || uKey === "SENSEX");
+    const liquidStep = isLongDteLiquid ? 500 : (expInfo.dte >= 25 ? Math.max(100, spec.step) : spec.step);
+    const usedStrikes = new Set();
     const computedTiers = tiers.map(t => {
       const rawStrike = spot * (1 - t.otmPct);
-      const strike = Math.round(rawStrike / spec.step) * spec.step;
+      let strike = Math.round(rawStrike / liquidStep) * liquidStep;
+      while (usedStrikes.has(strike) && strike > liquidStep) strike -= liquidStep;
+      usedStrikes.add(strike);
       // OTM Put IV skew: OTM puts typically trade 1.5–3.0 vol points above ATM VIX
       const skewIv = +(vix + (t.otmPct * 35)).toFixed(1);
       const g = calcOptionGreeks(spot, strike, expInfo.dte, skewIv, "PE");
@@ -6108,7 +6113,7 @@
             <div>Delta / IV: <strong>${c.g.delta} / ${c.skewIv}%</strong></div>
             <div>Theta / Day: <strong>₹${Math.round(Math.abs(c.g.theta || 0) * c.totalQty)}/d</strong></div>
           </div>
-          <div style="font-size:0.71rem; color:var(--text-muted); line-height:1.4;">${c.note}</div>
+          <div style="font-size:0.71rem; color:var(--text-muted); line-height:1.4;">${c.note} <strong style="color:#0f766e;">· Snapped to ${liquidStep}-pt liquid strike (OI-safe). Verify live Bid/Ask in Market Depth before placing Limit.</strong></div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:4px; border-top:1px dashed var(--border, #e2e8f0);">
           <button type="button" class="btn-primary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadOtmHedgeIntoSimulator(${idx})">📐 Simulate Payoff</button>

@@ -383,7 +383,7 @@
         </div>
         <div class="inp-group">
           <label for="sel-index">Instrument (2026 Lot Sizes)</label>
-          <select id="sel-index" class="inp-field" onchange="recalcDailyPlan()">
+          <select id="sel-index" class="inp-field" onchange="onDailyIndexChange()">
             <option value="NIFTY" selected>NIFTY (Lot: 65 · Best Liquidity)</option>
             <option value="BANKNIFTY">BANKNIFTY (Lot: 30)</option>
             <option value="SENSEX">SENSEX (Lot: 20)</option>
@@ -396,6 +396,41 @@
         <div class="inp-group">
           <label for="in-winrate">Realistic Win Rate (%)</label>
           <input type="number" id="in-winrate" class="inp-field" value="65" step="5" min="35" max="90" oninput="recalcDailyPlan()">
+        </div>
+        <div class="inp-group">
+          <label for="in-spot">Live Index Spot Price</label>
+          <input type="number" id="in-spot" class="inp-field" value="25600" step="50" min="1000" oninput="recalcDailyPlan()">
+        </div>
+        <div class="inp-group">
+          <label for="sel-bias">Market View (Option Chain Bias)</label>
+          <select id="sel-bias" class="inp-field" onchange="recalcDailyPlan()">
+            <option value="BULLISH" selected>📈 Bullish (Put Credit Spread / Buy CE)</option>
+            <option value="BEARISH">📉 Bearish (Call Credit Spread / Buy PE)</option>
+            <option value="SIDEWAYS">⚖️ Sideways / Rangebound (Iron Condor)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Exact Option Chain & Strike Selection Panel -->
+      <div id="option-chain-selector-box" style="margin:12px 0; padding:12px; border-radius:10px; background:#eff6ff; border:1px solid #bfdbfe;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+          <strong style="font-size:0.86rem; color:#1e3a8a;">🎯 Exact Option Chain &amp; Strikes to Select</strong>
+          <span class="badge badge-blue" id="chain-expiry-badge">NIFTY Weekly · Loading...</span>
+        </div>
+        <div id="chain-selection-summary" style="font-size:0.76rem; color:#1e40af; margin-bottom:8px;"></div>
+        <div class="table-wrap" style="margin-top:0;">
+          <table>
+            <thead>
+              <tr>
+                <th>Execution Order</th>
+                <th>Exact Contract (Option Chain)</th>
+                <th>Action &amp; Qty</th>
+                <th>Target Delta / Zone</th>
+                <th>Liquidity Check</th>
+              </tr>
+            </thead>
+            <tbody id="chain-legs-tbody"></tbody>
+          </table>
         </div>
       </div>
 
@@ -512,6 +547,123 @@
       recalcDailyPlan();
     }
 
+    const DEFAULT_SPOT_MAP = { NIFTY: 25600, BANKNIFTY: 57500, SENSEX: 83500 };
+    const STEP_MAP = { NIFTY: 100, BANKNIFTY: 100, SENSEX: 100 };
+
+    function onDailyIndexChange() {
+      const idx = document.getElementById("sel-index").value;
+      const spotEl = document.getElementById("in-spot");
+      if (spotEl && DEFAULT_SPOT_MAP[idx]) spotEl.value = DEFAULT_SPOT_MAP[idx];
+      recalcDailyPlan();
+    }
+
+    function getNextLiquidExpiry(idx) {
+      const now = new Date();
+      // Target weekday: NIFTY = Tuesday (2), SENSEX = Thursday (4), BANKNIFTY = Last Tuesday of Month
+      const months = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+      if (idx === "BANKNIFTY") {
+        let y = now.getFullYear(), m = now.getMonth();
+        const findLastTue = (yr, mo) => {
+          const d = new Date(yr, mo + 1, 0);
+          while (d.getDay() !== 2) d.setDate(d.getDate() - 1);
+          return d;
+        };
+        let exp = findLastTue(y, m);
+        const diffDays = Math.ceil((exp - now) / 86400000);
+        if (diffDays <= 1) exp = findLastTue(m === 11 ? y + 1 : y, (m + 1) % 12);
+        const dte = Math.max(1, Math.ceil((exp - now) / 86400000));
+        return {
+          label: `${String(exp.getDate()).padStart(2,"0")} ${months[exp.getMonth()]} ${exp.getFullYear()}`,
+          code: `${String(exp.getDate()).padStart(2,"0")}${months[exp.getMonth()]}${String(exp.getFullYear()).slice(-2)}`,
+          kind: "Monthly Expiry",
+          dte
+        };
+      }
+      const targetDay = idx === "SENSEX" ? 4 : 2; // Thu for SENSEX, Tue for NIFTY
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let daysAhead = (targetDay - d.getDay() + 7) % 7;
+      if (daysAhead <= 0) daysAhead += 7; // Skip 0-DTE expiry day to avoid gamma spikes
+      d.setDate(d.getDate() + daysAhead);
+      return {
+        label: `${String(d.getDate()).padStart(2,"0")} ${months[d.getMonth()]} ${d.getFullYear()}`,
+        code: `${String(d.getDate()).padStart(2,"0")}${months[d.getMonth()]}${String(d.getFullYear()).slice(-2)}`,
+        kind: idx === "SENSEX" ? "BSE Weekly (Thu)" : "NSE Weekly (Tue)",
+        dte: daysAhead
+      };
+    }
+
+    function buildDailyOptionChainLegs(idx, spot, bias, mode, lots, totalQty, exp) {
+      const step = STEP_MAP[idx] || 100;
+      const atm = Math.round(spot / step) * step;
+      const otmDist = idx === "NIFTY" ? 200 : idx === "BANKNIFTY" ? 400 : 600;
+      const wingDist = idx === "NIFTY" ? 300 : idx === "BANKNIFTY" ? 500 : 800;
+      const legs = [];
+
+      if (mode === "BUY_OPT") {
+        const optType = bias === "BEARISH" ? "PE" : "CE";
+        const buyStrike = bias === "BEARISH" ? atm + step : atm - step; // Slightly ITM (0.55-0.65 Delta)
+        legs.push({
+          order: "1st (Single Leg)",
+          contract: `${idx} ${exp.label} ${buyStrike} ${optType}`,
+          action: "BUY",
+          qtyText: `BUY ${lots} Lot${lots>1?"s":""} (${totalQty} Qty)`,
+          delta: "~0.55–0.65 Delta (1-Strike ITM)",
+          liq: "OI ≥ 50,000 · Bid–Ask ≤ ₹1.5"
+        });
+      } else if (bias === "BULLISH") {
+        const shortStrike = atm - otmDist;
+        const hedgeStrike = shortStrike - wingDist;
+        legs.push({
+          order: "1st · BUY Hedge FIRST",
+          contract: `${idx} ${exp.label} ${hedgeStrike} PE`,
+          action: "BUY",
+          qtyText: `BUY ${lots} Lot${lots>1?"s":""} (${totalQty} Qty)`,
+          delta: "~0.10–0.15 Delta (Protective Wing)",
+          liq: "Cuts margin & caps max loss"
+        });
+        legs.push({
+          order: "2nd · SELL Short Leg",
+          contract: `${idx} ${exp.label} ${shortStrike} PE`,
+          action: "SELL",
+          qtyText: `SELL ${lots} Lot${lots>1?"s":""} (${totalQty} Qty)`,
+          delta: "~0.25–0.30 Delta (OTM Put)",
+          liq: "OI ≥ 50,000 · Bid–Ask ≤ ₹1.5"
+        });
+      } else if (bias === "BEARISH") {
+        const shortStrike = atm + otmDist;
+        const hedgeStrike = shortStrike + wingDist;
+        legs.push({
+          order: "1st · BUY Hedge FIRST",
+          contract: `${idx} ${exp.label} ${hedgeStrike} CE`,
+          action: "BUY",
+          qtyText: `BUY ${lots} Lot${lots>1?"s":""} (${totalQty} Qty)`,
+          delta: "~0.10–0.15 Delta (Protective Wing)",
+          liq: "Cuts margin & caps max loss"
+        });
+        legs.push({
+          order: "2nd · SELL Short Leg",
+          contract: `${idx} ${exp.label} ${shortStrike} CE`,
+          action: "SELL",
+          qtyText: `SELL ${lots} Lot${lots>1?"s":""} (${totalQty} Qty)`,
+          delta: "~0.25–0.30 Delta (OTM Call)",
+          liq: "OI ≥ 50,000 · Bid–Ask ≤ ₹1.5"
+        });
+      } else {
+        // SIDEWAYS: Iron Condor (4 legs, Buy wings first)
+        const shortPE = atm - otmDist;
+        const hedgePE = shortPE - wingDist;
+        const shortCE = atm + otmDist;
+        const hedgeCE = shortCE + wingDist;
+        legs.push(
+          { order: "1st · BUY Put Wing", contract: `${idx} ${exp.label} ${hedgePE} PE`, action: "BUY", qtyText: `BUY ${lots} Lot${lots>1?"s":""} (${totalQty})`, delta: "~0.10 Delta Hedge", liq: "Execute wings FIRST" },
+          { order: "2nd · BUY Call Wing", contract: `${idx} ${exp.label} ${hedgeCE} CE`, action: "BUY", qtyText: `BUY ${lots} Lot${lots>1?"s":""} (${totalQty})`, delta: "~0.10 Delta Hedge", liq: "Execute wings FIRST" },
+          { order: "3rd · SELL Put Leg", contract: `${idx} ${exp.label} ${shortPE} PE`, action: "SELL", qtyText: `SELL ${lots} Lot${lots>1?"s":""} (${totalQty})`, delta: "~0.20–0.25 Delta OTM", liq: "OI ≥ 50,000 · Tight spread" },
+          { order: "4th · SELL Call Leg", contract: `${idx} ${exp.label} ${shortCE} CE`, action: "SELL", qtyText: `SELL ${lots} Lot${lots>1?"s":""} (${totalQty})`, delta: "~0.20–0.25 Delta OTM", liq: "OI ≥ 50,000 · Tight spread" }
+        );
+      }
+      return { atm, legs };
+    }
+
     function recalcDailyPlan() {
       const tradeCap = Math.max(25000, parseFloat(document.getElementById("in-cap").value) || 100000);
       const totalAcct = Math.max(tradeCap, parseFloat(document.getElementById("in-total-acct").value) || 500000);
@@ -594,7 +746,36 @@
         </tr>
       `).join("");
 
-      lastComputedPlan = { idx, lots, totalQty, mode, isSell, entryPrem, tgtPrice, slPrice, slLimitPrice, netTargetRs, netSlRs, ptsForTarget, ptsForSl, approxCharges, trailTriggerPrice };
+      const spot = Math.max(1000, parseFloat(document.getElementById("in-spot")?.value) || DEFAULT_SPOT_MAP[idx] || 25600);
+      const bias = document.getElementById("sel-bias")?.value || "BULLISH";
+      const exp = getNextLiquidExpiry(idx);
+      const chainObj = buildDailyOptionChainLegs(idx, spot, bias, mode, lots, totalQty, exp);
+
+      const expBadgeEl = document.getElementById("chain-expiry-badge");
+      if (expBadgeEl) expBadgeEl.textContent = `${idx} · ${exp.label} (${exp.kind} · ${exp.dte} DTE)`;
+
+      const chainSumEl = document.getElementById("chain-selection-summary");
+      if (chainSumEl) {
+        const stratName = mode === "BUY_OPT"
+          ? (bias === "BEARISH" ? "Intraday ITM Put Buy" : "Intraday ITM Call Buy")
+          : (bias === "BULLISH" ? "Bull Put Credit Spread" : bias === "BEARISH" ? "Bear Call Credit Spread" : "Iron Condor (Rangebound)");
+        chainSumEl.innerHTML = `Open <strong>${idx} Option Chain (${exp.label})</strong> · Spot: <strong>${spot.toLocaleString("en-IN")}</strong> (ATM <strong>${chainObj.atm}</strong>) · Strategy: <strong>${stratName}</strong> · Avoid 0-DTE expiry day to prevent gamma spikes.`;
+      }
+
+      const chainTbody = document.getElementById("chain-legs-tbody");
+      if (chainTbody) {
+        chainTbody.innerHTML = chainObj.legs.map(l => `
+          <tr>
+            <td><strong>${l.order}</strong></td>
+            <td style="font-weight:800; color:#0f172a;">${l.contract}</td>
+            <td><span class="badge ${l.action === "BUY" ? "badge-green" : "badge-red"}">${l.qtyText}</span></td>
+            <td>${l.delta}</td>
+            <td style="font-size:0.74rem; color:#475569;">${l.liq}</td>
+          </tr>
+        `).join("");
+      }
+
+      lastComputedPlan = { idx, spot, bias, exp, chainLegs: chainObj.legs, lots, totalQty, mode, isSell, entryPrem, tgtPrice, slPrice, slLimitPrice, netTargetRs, netSlRs, ptsForTarget, ptsForSl, approxCharges, trailTriggerPrice };
 
       // Render 20-Day Deterministic Interleaved Win/Loss Curve
       const days = [];
@@ -726,8 +907,11 @@
       document.getElementById("daily-popup-title").textContent = `🚀 Daily 2.5% Profit-Booking Order (${p.idx} · ${p.lots} Lots)`;
       document.getElementById("daily-popup-content").textContent = [
         `=== DAILY 2.5% PROFIT-BOOKING EXECUTION CARD ===`,
-        `Instrument: ${p.idx} | Quantity: ${p.totalQty} (${p.lots} Lot${p.lots > 1 ? "s" : ""})`,
-        `Mode: ${p.isSell ? "Defined-Risk Credit Spread (BUY protective wing FIRST!)" : "Intraday ATM/ITM Option Buy"}`,
+        `Option Chain: ${p.idx} · ${p.exp ? p.exp.label : "Next Weekly"} (${p.exp ? p.exp.kind : ""}) | Spot: ${p.spot}`,
+        `Quantity: ${p.totalQty} (${p.lots} Lot${p.lots > 1 ? "s" : ""}) | Mode: ${p.isSell ? "Defined-Risk Credit Spread" : "Intraday ITM/ATM Option Buy"}`,
+        ``,
+        `EXACT LEGS TO PLACE (IN ORDER):`,
+        ...(p.chainLegs || []).map(l => `  • ${l.order}: ${l.action} ${l.contract} (${l.qtyText})`),
         ``,
         `1. Entry Limit Price:       ₹${p.entryPrem.toFixed(1)}`,
         `2. Profit-Booking Target:   ₹${p.tgtPrice.toFixed(1)} (+₹${p.netTargetRs.toLocaleString("en-IN")} net after ~₹${p.approxCharges} charges)`,
@@ -748,9 +932,7 @@
         `=== KOTAK NEO STRATEGY BOT (ZERO CODE / ZERO STATIC IP) ===`,
         `1. Open Kotak Neo App/Web -> F&O -> Strategy Bot`,
         `2. Add ${p.idx} Legs (${p.lots} Lots = ${p.totalQty} Qty):`,
-        p.isSell
-          ? `   - BUY Protective Wing (200 pts OTM) FIRST (Limit Order)\n   - SELL Short Strike @ ~₹${p.entryPrem.toFixed(1)} net credit`
-          : `   - BUY ATM/ITM Option @ ₹${p.entryPrem.toFixed(1)} (Limit Order)`,
+        ...(p.chainLegs || []).map(l => `   - ${l.order}: ${l.action} ${l.contract} (${l.qtyText}) — Limit Order`),
         `3. Set Strategy Exit Parameters:`,
         `   - Book Profit (Rupees): +₹${(p.netTargetRs + p.approxCharges).toLocaleString("en-IN")} (Nets +₹${p.netTargetRs.toLocaleString("en-IN")})`,
         `   - Stop-Loss (Rupees):   -₹${p.netSlRs.toLocaleString("en-IN")}`,
