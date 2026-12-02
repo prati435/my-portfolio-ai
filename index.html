@@ -1227,7 +1227,7 @@
     <div class="global-left-brand-and-tabs">
       <span class="global-brand-heading">📊 PIAI Portfolio</span>
       <div class="app-module-tabs" role="navigation" aria-label="PIAI Modules">
-        <button type="button" class="app-nav-tab active" onclick="navigateToModule('index.html')">📊 Portfolio</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_premarket.html')">🌅 Pulse</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_algo.html')">🤖 Algo</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html')">🎯 Options</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_selling.html')">💰 Selling</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_daily_target.html')">⚡ 2.5% Daily</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_hedge.html')">🛡️ Hedge</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button><button type="button" class="app-nav-tab" id="nav-tab-admin" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
+        <button type="button" class="app-nav-tab active" onclick="navigateToModule('index.html')">📊 Portfolio</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_orders.html')">📋 Orders &amp; GTT</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_premarket.html')">🌅 Pulse</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_algo.html')">🤖 Algo</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html')">🎯 Options</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_selling.html')">💰 Selling</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_daily_target.html')">⚡ 2.5% Daily</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_hedge.html')">🛡️ Hedge</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button><button type="button" class="app-nav-tab" id="nav-tab-admin" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
       </div>
     </div>
 
@@ -1327,127 +1327,6 @@
       </div>
       <div id="dash-daily-delta-summary" style="font-size:0.78rem; color:#334155; line-height:1.55;"></div>
     </div>
-
-    <!-- ⚡ PORTFOLIO-WIDE DELTA-ONLY MULTI-GTT TRACKER (ALL BUY & SELL RECOMMENDATIONS) -->
-    <div class="card" id="portfolio-multi-gtt-card" style="border:2px solid #10b981; background:linear-gradient(180deg, rgba(16,185,129,0.06) 0%, rgba(2,132,199,0.03) 100%);">
-      <div class="card-title" style="flex-wrap:wrap; gap:8px;">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span>⚡ Actionable Multi-GTT Alerts (New &amp; Newly Hit Buy/Sell Zones Only)</span>
-          <span class="badge badge-emerald" id="multi-gtt-delta-count-badge">0 New Signals</span>
-          <span class="badge badge-purple" id="multi-gtt-suppressed-badge">0 Unchanged Hidden</span>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn-emerald" id="btn-gtt-mode-delta" style="padding:4px 10px; font-size:0.72rem;" onclick="setPortfolioMultiGttViewMode('DELTA_ONLY')">⚡ New / Hit Only</button>
-          <button type="button" class="btn-secondary" id="btn-gtt-mode-all" style="padding:4px 10px; font-size:0.72rem;" onclick="setPortfolioMultiGttViewMode('ALL')">📋 Show All Active GTTs</button>
-          <button type="button" class="btn-primary" style="padding:4px 10px; font-size:0.72rem;" onclick="acknowledgeAllCurrentMultiGttDeltas()">✓ Mark All Seen</button>
-          <button type="button" class="btn-purple" style="padding:4px 10px; font-size:0.72rem;" onclick="pushDeltaMultiGttAlertsNow(true)">📲 Push New Alerts</button>
-          <button type="button" class="btn-secondary" style="padding:4px 8px; font-size:0.7rem;" onclick="resetPortfolioMultiGttDeltaLedger()">↺ Reset Alert Memory</button>
-        </div>
-      </div>
-      <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:10px; line-height:1.5;">
-        Automatically builds a <strong>3-Tranche Multi-GTT execution ladder (T1 · T2 · T3)</strong> for every <strong>Buy Recommendation</strong> (Discount to Avg, Intraday Dip, Winner Scale-Up, Watchlist &amp; TMPV) and every <strong>Sell Recommendation</strong> (Stop-Loss Exit &amp; +60% Profit Booking) across your portfolio. <strong>Strict Delta-Only Filtering:</strong> Previously seen/notified GTTs with no new tranche price hit are automatically hidden and silenced so you only see and receive push notifications for <strong>newly triggered recommendations or newly hit GTT price zones</strong>.
-      </div>
-      <div id="portfolio-multi-gtt-container"></div>
-      <div id="portfolio-multi-gtt-status" style="margin-top:8px; font-size:0.74rem; color:var(--text-muted);"></div>
-    </div>
-
-
-    <!-- 🛡️ STOP-LOSS PROXIMITY RADAR & LOSS RECOVERY PLANNER -->
-    <div class="card" id="sl-proximity-recovery-card" style="border:2px solid #dc2626; margin-bottom:14px;">
-      <div class="card-title" style="flex-wrap:wrap; gap:8px;">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span>🛡️ Stop-Loss Proximity Radar &amp; Loss Recovery Planner</span>
-          <span class="badge badge-amber" id="sl-nearing-count-badge">0 Nearing SL (≤5%)</span>
-          <span class="badge badge-red" id="sl-events-count-badge" style="background:#fee2e2; color:#b91c1c;">1 Logged SL Loss (₹80,000)</span>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn-purple" style="padding:3px 9px; font-size:0.71rem;" onclick="pushNearingSlAndRecoveryAlerts(true)">📲 Push Nearing-SL Warnings</button>
-          <button type="button" class="btn-emerald" style="padding:3px 9px; font-size:0.71rem;" onclick="navigateToModule('index_selling.html')">💰 Open ₹5L Recovery Desk</button>
-          <button type="button" class="btn-primary" style="padding:3px 9px; font-size:0.71rem;" onclick="navigateToModule('index_hedge.html')">🛡️ Open OTM Put Hedge</button>
-        </div>
-      </div>
-
-      <!-- SUB-SECTION A: NEARING STOP-LOSS EARLY WARNINGS -->
-      <div style="margin-bottom:14px;">
-        <div style="font-size:0.78rem; font-weight:700; color:#b45309; margin-bottom:6px;">
-          ⚠️ 1. Holdings Nearing Stop-Loss (Within 5% Buffer) — Pre-Trigger Instructions
-        </div>
-        <div id="sl-nearing-table-container"></div>
-      </div>
-
-      <!-- SUB-SECTION B: LOGGED MAJOR SL TRIGGERS & STRUCTURED RECOVERY PLAN -->
-      <div style="border-top:1px solid #cbd5e1; padding-top:12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-          <div style="font-size:0.78rem; font-weight:700; color:#b91c1c;">
-            📉 2. Major SL Trigger Findings &amp; Actionable Loss Recovery Plan
-          </div>
-          <button type="button" class="btn-secondary" style="padding:2px 8px; font-size:0.7rem;" onclick="toggleAddSlLossForm()">➕ Log New SL / Realized Loss</button>
-        </div>
-
-        <form id="form-add-sl-loss" onsubmit="addNewSlLossEvent(event)" style="display:none; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:8px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px; margin-bottom:10px;">
-          <input type="text" id="inp-slloss-sym" placeholder="Stock (e.g. TMPV)" required style="padding:5px 8px; font-size:0.75rem; border-radius:6px;">
-          <input type="number" id="inp-slloss-qty" placeholder="Qty (e.g. 260)" required min="1" style="padding:5px 8px; font-size:0.75rem; border-radius:6px;">
-          <input type="number" id="inp-slloss-exit" placeholder="Exit Price ₹" step="0.05" required style="padding:5px 8px; font-size:0.75rem; border-radius:6px;">
-          <input type="number" id="inp-slloss-amt" placeholder="Realized Loss ₹" required min="1" style="padding:5px 8px; font-size:0.75rem; border-radius:6px;">
-          <input type="text" id="inp-slloss-note" placeholder="Broker / Note (optional)" style="padding:5px 8px; font-size:0.75rem; border-radius:6px;">
-          <button type="submit" class="btn-primary" style="padding:5px 10px; font-size:0.74rem;">💾 Save &amp; Build Plan</button>
-        </form>
-
-        <div id="sl-loss-events-table-container" style="margin-bottom:10px;"></div>
-        <div id="sl-recovery-plan-container"></div>
-        <div id="sl-recovery-status-msg" style="margin-top:8px; font-size:0.74rem; color:#475569;"></div>
-
-      <!-- SUB-SECTION C: LIVE MULTI-BROKER ORDER BOOK, TRADE BOOK & HOLDINGS API SYNC -->
-      <div id="multi-broker-order-trade-sync-box" style="border-top:1px solid #cbd5e1; padding-top:12px; margin-top:12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <strong style="font-size:0.78rem; color:#0369a1;">🔌 3. Live Broker Order Book, Trade Book &amp; Holdings API Sync (Zerodha Kite · INDstocks · DhanHQ · Kotak Neo)</strong>
-            <span class="badge badge-blue" id="broker-books-count-badge">0 Trades · 0 Orders</span>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <button type="button" class="btn-emerald" id="btn-sync-broker-books" style="padding:4px 10px; font-size:0.72rem;" onclick="syncAllBrokerOrderAndTradeBooks(true)">🔄 Sync Orders, Trades &amp; Holdings</button>
-            <button type="button" class="btn-secondary" id="btn-tab-tradebook" style="padding:3px 9px; font-size:0.71rem;" onclick="switchBrokerBookView('TRADES')">📒 Trade Book</button>
-            <button type="button" class="btn-secondary" id="btn-tab-orderbook" style="padding:3px 9px; font-size:0.71rem;" onclick="switchBrokerBookView('ORDERS')">📋 Order Book</button>
-            <button type="button" class="btn-secondary" style="padding:3px 9px; font-size:0.71rem;" onclick="navigateToModule('index_admin.html')">⚙️ Broker Tokens</button>
-          </div>
-        </div>
-
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:0.72rem; color:#475569; margin-bottom:8px;">
-          <span>Dhan History Range (optional):</span>
-          <input type="date" id="inp-dhan-hist-from" style="padding:2px 6px; font-size:0.71rem; border-radius:5px;">
-          <span>to</span>
-          <input type="date" id="inp-dhan-hist-to" style="padding:2px 6px; font-size:0.71rem; border-radius:5px;">
-          <span style="color:#64748b;">(INDstocks &amp; Kotak Neo return live same-day session fills; any executed SL or realized loss auto-populates Section 2 above.)</span>
-        </div>
-
-        <div id="broker-books-status-msg" style="font-size:0.73rem; color:#475569; margin-bottom:8px;"></div>
-        <div id="broker-books-table-container"></div>
-      </div>
-
-      </div>
-    </div>
-
-    <!-- 🎯 TMPV 3-TRANCHE GTT ACCUMULATION & PUSH NOTIFICATION TRACKER -->
-    <div class="card" id="tmpv-tranche-tracker-card" style="border:2px solid #0284c7; background:linear-gradient(180deg, rgba(2,132,199,0.06) 0%, rgba(16,185,129,0.03) 100%);">
-      <div class="card-title" style="flex-wrap:wrap; gap:8px;">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span>🎯 TMPV 3-Tranche GTT Accumulation &amp; Auto Push Alert Tracker</span>
-          <span class="badge badge-emerald" id="tmpv-live-ltp-badge">TMPV LTP: ₹262.40 (T1 Zone Hit!)</span>
-          <span class="badge badge-purple" id="tmpv-blended-avg-badge">Blended Avg: ₹250.92 (0.88x P/B · Saves ₹15,384 vs ₹283.10 Oct Exit)</span>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn-primary" style="padding:4px 10px; font-size:0.72rem;" onclick="syncLiveTmpvTrancheLtp(true)">🔄 Sync Live TMPV &amp; Check Zones</button>
-          <button type="button" class="btn-purple" style="padding:4px 10px; font-size:0.72rem;" onclick="triggerManualTmpvTranchePushTest()">📲 Push Active Tranche Alert</button>
-          <button type="button" class="btn-secondary" style="padding:4px 9px; font-size:0.7rem;" onclick="resetTmpvTrancheAlertLedger()">↺ Reset Tranche Alerts</button>
-        </div>
-      </div>
-      <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:10px; line-height:1.5;">
-        Tracks <strong>Tata Motors Passenger Vehicles (NSE: TMPV / BSE: 500570)</strong> across your 3 staggered accumulation zones (re-accumulating your <strong>478 shares</strong> sold at <strong>₹283.10</strong> in Oct 2026 with a <strong>12% PIAI Trailing Stop-Loss at ₹220.81</strong>). Whenever live LTP touches or drops below a tranche price, PIAI automatically fires a <strong>Browser Push Notification</strong> + <strong>ntfy.sh Phone Push</strong> + <strong>Delta Alert</strong>.
-      </div>
-      <div id="tmpv-tranches-grid-container"></div>
-      <div id="tmpv-tranche-status-msg" style="margin-top:8px; font-size:0.74rem; color:var(--text-muted);"></div>
-    </div>
-
 
     <div class="grid-2">
       <div class="card">
@@ -4406,14 +4285,14 @@
     // 3. KOTAK NEO v2 — /quick/user/orders, /quick/user/trades (Try pure Auth+Sid first; auto-fallback to Bearer sessionAuth if 401)
     if (kotakCreds.sessionAuth && kotakCreds.sessionSid) {
       const kBase = (kotakCreds.baseUrl || "https://gw-napi.kotaksecurities.com").replace(/\/$/, "");
-      const hdr1 = { "Auth": kotakCreds.sessionAuth, "Sid": kotakCreds.sessionSid, "sid": kotakCreds.sessionSid, "neo-fin-key": "neotradeapi", "Accept": "application/json" };
+      const hdr1 = { "Auth": kotakCreds.sessionAuth, "Sid": kotakCreds.sessionSid, "neo-fin-key": "neotradeapi", "Accept": "application/json" };
       const kParams1 = { hdr_auth: kotakCreds.sessionAuth, hdr_sid: kotakCreds.sessionSid, hdr_neokey: "neotradeapi" };
       let [oRes, tRes] = await Promise.all([
         relayBrokerGetJson(workerUrl, `${kBase}/quick/user/orders`, hdr1, kParams1),
         relayBrokerGetJson(workerUrl, `${kBase}/quick/user/trades`, hdr1, kParams1)
       ]);
       if ((oRes.status === 401 || tRes.status === 401) && !oRes.ok && !tRes.ok && kotakCreds.consumerKey) {
-        const hdr2 = { "Authorization": kotakCreds.consumerKey, "Auth": kotakCreds.sessionAuth, "Sid": kotakCreds.sessionSid, "sid": kotakCreds.sessionSid, "neo-fin-key": "neotradeapi", "Accept": "application/json" };
+        const hdr2 = { "Authorization": kotakCreds.consumerKey, "Auth": kotakCreds.sessionAuth, "Sid": kotakCreds.sessionSid, "neo-fin-key": "neotradeapi", "Accept": "application/json" };
         const kParams2 = { hdr_authorization: kotakCreds.consumerKey, hdr_auth: kotakCreds.sessionAuth, hdr_sid: kotakCreds.sessionSid, hdr_neokey: "neotradeapi" };
         [oRes, tRes] = await Promise.all([
           relayBrokerGetJson(workerUrl, `${kBase}/quick/user/orders`, hdr2, kParams2),
@@ -4422,7 +4301,7 @@
       }
       if ((oRes.status === 401 || tRes.status === 401) && !oRes.ok && !tRes.ok) {
         const bearerTok = kotakCreds.sessionAuth.startsWith("Bearer ") ? kotakCreds.sessionAuth : `Bearer ${kotakCreds.sessionAuth}`;
-        const hdr3 = { "Authorization": bearerTok, "sid": kotakCreds.sessionSid, "neo-fin-key": "neotradeapi", "Accept": "application/json" };
+        const hdr3 = { "Authorization": bearerTok, "Sid": kotakCreds.sessionSid, "neo-fin-key": "neotradeapi", "Accept": "application/json" };
         const kParams3 = { hdr_authorization: bearerTok, hdr_sid: kotakCreds.sessionSid, hdr_neokey: "neotradeapi" };
         [oRes, tRes] = await Promise.all([
           relayBrokerGetJson(workerUrl, `${kBase}/quick/user/orders`, hdr3, kParams3),

@@ -1227,7 +1227,7 @@
     <div class="global-left-brand-and-tabs">
       <span class="global-brand-heading">⚙️ PIAI Admin Hub</span>
       <div class="app-module-tabs" role="navigation" aria-label="PIAI Modules">
-        <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_premarket.html')">🌅 Pulse</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_algo.html')">🤖 Algo</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html')">🎯 Options</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_selling.html')">💰 Selling</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_daily_target.html')">⚡ 2.5% Daily</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_hedge.html')">🛡️ Hedge</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button><button type="button" class="app-nav-tab active" id="nav-tab-admin" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_orders.html')">📋 Orders &amp; GTT</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_premarket.html')">🌅 Pulse</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_algo.html')">🤖 Algo</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html')">🎯 Options</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_selling.html')">💰 Selling</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_daily_target.html')">⚡ 2.5% Daily</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_hedge.html')">🛡️ Hedge</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button><button type="button" class="app-nav-tab active" id="nav-tab-admin" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
       </div>
     </div>
 
@@ -1287,8 +1287,8 @@
 
     <!-- TRUE TABBED ADMIN NAVIGATION BAR (Clicking a tab renders ONLY that chosen section) -->
   <div class="nav-tabs" style="align-items:center; flex-wrap:wrap; gap:6px;">
-    <button type="button" class="tab-btn active" id="btn-admin-tab-csv" onclick="switchAdminSubSection('csv')">📂 1. CSV Import &amp; Diff</button>
-    <button type="button" class="tab-btn" id="btn-admin-tab-brokers" onclick="switchAdminSubSection('brokers')">🔗 2. Broker APIs (Dhan · Kotak · IND)</button>
+    <button type="button" class="tab-btn active" id="btn-admin-tab-brokers" onclick="switchAdminSubSection('brokers')">🔗 1. Broker APIs (Dhan · Kotak · IND · Zerodha)</button>
+    <button type="button" class="tab-btn" id="btn-admin-tab-csv" onclick="switchAdminSubSection('brokers')">📂 2. CSV Import &amp; Diff</button>
     <button type="button" class="tab-btn" id="btn-admin-tab-aliases" onclick="switchAdminSubSection('aliases')">➕ 3. Manual Add &amp; Aliases</button>
     <button type="button" class="tab-btn" id="btn-admin-tab-alerts" onclick="switchAdminSubSection('alerts')">📲 4. Dynamic Alerts</button>
     <button type="button" class="tab-btn" id="btn-admin-tab-vault" onclick="switchAdminSubSection('vault')">🔒 5. Security Vault</button>
@@ -1300,7 +1300,7 @@
   <div id="view-admin" class="tab-view" style="display: block;">
 
     <!-- PANEL 1: CSV UPLOAD & DIFF -->
-    <div id="admin-panel-csv" class="admin-sub-panel" style="display:block;">
+    <div id="admin-panel-csv" class="admin-sub-panel" style="display:none;">
       <!-- 1. CSV UPLOAD & "WHAT CHANGED" DIFF SUMMARY -->
     <div class="card">
       <div class="card-title">
@@ -1336,7 +1336,7 @@
     </div>
 
     <!-- PANEL 2: MULTI-BROKER LIVE APIS -->
-    <div id="admin-panel-brokers" class="admin-sub-panel" style="display:none;">
+    <div id="admin-panel-brokers" class="admin-sub-panel" style="display:block;">
       <!-- 2. MULTI-BROKER LIVE API INTEGRATION HUB (DHANHQ + KOTAK NEO + INDMONEY) -->
     <div class="card" id="dhan-config-card">
       <div class="card-title">
@@ -5244,14 +5244,23 @@
       "Sid": sessionSid,
       "neo-fin-key": "neotradeapi"
     };
-    if (consumerKey) kHeaders["Authorization"] = consumerKey;
-    const qParams = { hdr_auth: sessionAuth, hdr_sid: sessionSid, hdr_neokey: "neotradeapi", hdr_authorization: consumerKey };
+    const qParams = { hdr_auth: sessionAuth, hdr_sid: sessionSid, hdr_neokey: "neotradeapi" };
+    const kHeadersWithKey = consumerKey ? { ...kHeaders, "Authorization": consumerKey } : kHeaders;
+    const qParamsWithKey = consumerKey ? { ...qParams, hdr_authorization: consumerKey } : qParams;
+
+    const kotakGetWithFallback = async (ep) => {
+      try {
+        const r = await brokerRelayRequest(`${baseUrl}${ep}`, "GET", kHeaders, undefined, qParams, FEED_TIMEOUT_MS);
+        if (r && !r.error && r.stCode !== 401) return r;
+      } catch (e) {}
+      return brokerRelayRequest(`${baseUrl}${ep}`, "GET", kHeadersWithKey, undefined, qParamsWithKey, FEED_TIMEOUT_MS).catch(() => null);
+    };
 
     const [hRes, pRes, oRes, tRes] = await Promise.all([
-      brokerRelayRequest(`${baseUrl}/portfolio/v1/holdings`, "GET", kHeaders, undefined, qParams, FEED_TIMEOUT_MS),
-      brokerRelayRequest(`${baseUrl}/quick/user/positions`, "GET", kHeaders, undefined, qParams, FEED_TIMEOUT_MS),
-      brokerRelayRequest(`${baseUrl}/quick/user/orders`, "GET", kHeaders, undefined, qParams, FEED_TIMEOUT_MS).catch(() => null),
-      brokerRelayRequest(`${baseUrl}/quick/user/trades`, "GET", kHeaders, undefined, qParams, FEED_TIMEOUT_MS).catch(() => null)
+      kotakGetWithFallback("/portfolio/v1/holdings"),
+      kotakGetWithFallback("/quick/user/positions"),
+      kotakGetWithFallback("/quick/user/orders"),
+      kotakGetWithFallback("/quick/user/trades")
     ]);
     try {
       const cachedB = JSON.parse(localStorage.getItem("piai_broker_order_trade_books_v1") || '{"trades":[],"orders":[]}');
