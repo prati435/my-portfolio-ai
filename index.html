@@ -1247,7 +1247,7 @@
             <button type="button" class="more-menu-item" id="btn-collapse-all-secs" onclick="toggleAllPageSections()"><span>➖ Collapse All Sections</span></button>
             <button type="button" class="more-menu-item" onclick="sendPortfolioAlertViaWhatsApp()"><span>💬 Send Alert on WhatsApp</span></button>
             <button type="button" class="more-menu-item" onclick="sendPortfolioAlertViaEmail()"><span>✉️ Send Alert via Email</span></button>
-            <button type="button" class="more-menu-item" onclick="navigateToModule('index_admin.html')"><span>⚙️ Open Dedicated Admin Page</span></button>
+            
           </div>
         </div>
       </div>
@@ -1303,7 +1303,7 @@
         <button type="button" class="more-menu-item" id="nav-tab-sim" onclick="selectMoreToolTab('sim', '🔮 What-If Simulator')"><span>🔮 What-If Simulator</span></button>
         <button type="button" class="more-menu-item" id="nav-tab-tax" onclick="selectMoreToolTab('tax', '🧾 Tax Harvest')"><span>🧾 Tax Harvest</span></button>
         <button type="button" class="more-menu-item" id="nav-tab-wealth" onclick="selectMoreToolTab('wealth', '🚀 Wealth Projector')"><span>🚀 Wealth Projector</span></button>
-        <button type="button" class="more-menu-item" onclick="selectMoreToolTab('admin', '⚙️ Admin')"><span>⚙️ Brokers &amp; Admin Hub</span></button>
+        
       </div>
     </div>
   </div>
@@ -1639,7 +1639,7 @@
     <div class="card" id="dhan-config-card">
       <div class="card-title">
         <span>🔗 2. Multi-Broker Free API Integration Hub (DhanHQ v2 · Kotak Neo v2 · INDmoney · Zerodha Kite)</span>
-        <button type="button" class="btn-secondary" style="padding:4px 10px; font-size:0.73rem;" onclick="openReliabilityModal()">🛡️ Feed &amp; Worker Diagnostics</button>
+        
       </div>
       <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:10px;">
         Each broker imports into its own dedicated <strong>Broker Slice</strong> (<code>🏦 Kotak</code>, <code>⚡ Dhan</code>, <code>🟣 INDmoney</code>) so syncing one broker never overrides another. All three broker APIs below are <strong>₹0/month Free Tier</strong> for fetching demat holdings, positions, stocks, and ETFs.
@@ -1650,7 +1650,7 @@
           <label style="font-size:0.7rem; color:#0369a1; font-weight:700;">Cloudflare Worker CORS Relay URL (Shared across Dhan, Kotak Neo &amp; INDmoney)</label>
           <input type="text" id="dhan-proxy-url" class="watchlist-input" style="margin-bottom:0; margin-top:4px;" placeholder="https://piai-relay.yourname.workers.dev/?url=">
         </div>
-        <button type="button" class="btn-secondary" onclick="copyCloudflareWorkerCode()">📋 Copy Multi-Broker Worker Script</button>
+        
         <button type="button" class="btn-primary" onclick="verifyFeedAndDhanDiagnostics('dhan-status-msg')">🔍 Verify Worker &amp; Active Brokers</button>
       </div>
 
@@ -1981,9 +1981,7 @@
             <button type="button" class="btn-purple" style="padding:5px 12px; font-size:0.74rem;" onclick="syncSnapshotToBackgroundCronWorker(true)">
               ☁️ Sync Portfolio &amp; Push Topic to Background Worker Now
             </button>
-            <button type="button" class="btn-secondary" style="padding:5px 12px; font-size:0.74rem;" onclick="copyCloudflareWorkerCode()">
-              📋 Copy Upgraded 24/7 Cron + Relay Worker Script
-            </button>
+            
           </div>
         </div>
 
@@ -2044,7 +2042,7 @@
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
       <button type="button" class="btn-emerald" onclick="saveWorkerUrlFromModal()">💾 Save Worker URL &amp; Re-Sync</button>
       <button type="button" class="btn-primary" onclick="verifyFeedAndDhanDiagnostics('diag-verify-output')">🔍 Verify Worker &amp; DhanHQ v2 Token (8s Timeout)</button>
-      <button type="button" class="btn-secondary" onclick="copyCloudflareWorkerCode()">📋 Copy Cloudflare Worker Script</button>
+      
     </div>
     <div id="diag-verify-output" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px; font-size:0.75rem; color:#334155; margin-bottom:10px;">
       Click "🔍 Verify Worker &amp; DhanHQ v2 Token (8s Timeout)" above to test live connectivity.
@@ -4083,7 +4081,10 @@
         }
       });
     }
-    const finalUrl = cleanBase ? `${cleanBase}/?url=${encodeURIComponent(targetUrl)}${qs}` : targetUrl;
+    if (!cleanBase) {
+      return { ok: false, status: 0, data: { error: "Cloudflare Worker URL not configured. Set it in Admin Tab 1." } };
+    }
+    const finalUrl = `${cleanBase}/?url=${encodeURIComponent(targetUrl)}${qs}`;
     const ctrl = new AbortController();
     const tid = setTimeout(() => ctrl.abort(), 8000);
     try {
@@ -5957,11 +5958,8 @@
         } catch (e2) {}
       }
     }
-    try {
-      return await fetchOneProxy(`https://corsproxy.io/?${encodeURIComponent(targetUrl)}`, false, "corsproxy", timeoutMs, opts);
-    } catch (e) {
-      return null;
-    }
+    console.warn("PIAI Broker API requires a Cloudflare Worker URL (set in Admin -> Broker APIs).");
+    return { error: "Cloudflare Worker URL required for Broker API calls. Save your Worker URL in Admin Tab 1." };
   }
 
   async function dhanApiRequest(endpoint, method = "GET", bodyObj = null, timeoutMs = FEED_TIMEOUT_MS) {

@@ -1250,7 +1250,7 @@
             <button type="button" class="more-menu-item" id="btn-collapse-all-secs" onclick="toggleAllPageSections()"><span>➖ Collapse All Sections</span></button>
             <button type="button" class="more-menu-item" onclick="sendPortfolioAlertViaWhatsApp()"><span>💬 Send Alert on WhatsApp</span></button>
             <button type="button" class="more-menu-item" onclick="sendPortfolioAlertViaEmail()"><span>✉️ Send Alert via Email</span></button>
-            <button type="button" class="more-menu-item" onclick="navigateToModule('index_admin.html')"><span>⚙️ Open Dedicated Admin Page</span></button>
+            
           </div>
         </div>
       </div>
@@ -1306,7 +1306,7 @@
         <button type="button" class="more-menu-item" id="nav-tab-sim" onclick="selectMoreToolTab('sim', '🔮 What-If Simulator')"><span>🔮 What-If Simulator</span></button>
         <button type="button" class="more-menu-item" id="nav-tab-tax" onclick="selectMoreToolTab('tax', '🧾 Tax Harvest')"><span>🧾 Tax Harvest</span></button>
         <button type="button" class="more-menu-item" id="nav-tab-wealth" onclick="selectMoreToolTab('wealth', '🚀 Wealth Projector')"><span>🚀 Wealth Projector</span></button>
-        <button type="button" class="more-menu-item" onclick="selectMoreToolTab('admin', '⚙️ Admin')"><span>⚙️ Brokers &amp; Admin Hub</span></button>
+        
       </div>
     </div>
   </div>
@@ -1319,8 +1319,8 @@
         <div style="font-size:0.76rem; color:var(--text-muted); margin-top:2px;">Dedicated execution &amp; order-tracking workspace synced with your portfolio and broker APIs (Zerodha · Kotak Neo · DhanHQ · INDstocks).</div>
       </div>
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <button type="button" class="btn-secondary" style="padding:5px 11px; font-size:0.74rem;" onclick="navigateToModule('index.html')">📊 Back to Portfolio</button>
-        <button type="button" class="btn-primary" style="padding:5px 11px; font-size:0.74rem;" onclick="navigateToModule('index_admin.html')">🔗 Broker APIs (Admin Tab 1)</button>
+        
+        
       </div>
     </div>
 
@@ -1334,7 +1334,7 @@
 <button class="btn-emerald" id="btn-sync-broker-books" onclick="syncAllBrokerOrderAndTradeBooks(true)" style="padding:4px 10px; font-size:0.72rem;" type="button">🔄 Sync Orders, Trades &amp; Holdings</button>
 <button class="btn-secondary" id="btn-tab-tradebook" onclick="switchBrokerBookView('TRADES')" style="padding:3px 9px; font-size:0.71rem;" type="button">📒 Trade Book</button>
 <button class="btn-secondary" id="btn-tab-orderbook" onclick="switchBrokerBookView('ORDERS')" style="padding:3px 9px; font-size:0.71rem;" type="button">📋 Order Book</button>
-<button class="btn-secondary" onclick="navigateToModule('index_admin.html')" style="padding:3px 9px; font-size:0.71rem;" type="button">⚙️ Broker Tokens</button>
+
 </div>
 </div>
 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:0.72rem; color:#475569; margin-bottom:8px;">
@@ -1654,7 +1654,7 @@
     <div class="card" id="dhan-config-card">
       <div class="card-title">
         <span>🔗 2. Multi-Broker Free API Integration Hub (DhanHQ v2 · Kotak Neo v2 · INDmoney · Zerodha Kite)</span>
-        <button type="button" class="btn-secondary" style="padding:4px 10px; font-size:0.73rem;" onclick="openReliabilityModal()">🛡️ Feed &amp; Worker Diagnostics</button>
+        
       </div>
       <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:10px;">
         Each broker imports into its own dedicated <strong>Broker Slice</strong> (<code>🏦 Kotak</code>, <code>⚡ Dhan</code>, <code>🟣 INDmoney</code>) so syncing one broker never overrides another. All three broker APIs below are <strong>₹0/month Free Tier</strong> for fetching demat holdings, positions, stocks, and ETFs.
@@ -1665,7 +1665,7 @@
           <label style="font-size:0.7rem; color:#0369a1; font-weight:700;">Cloudflare Worker CORS Relay URL (Shared across Dhan, Kotak Neo &amp; INDmoney)</label>
           <input type="text" id="dhan-proxy-url" class="watchlist-input" style="margin-bottom:0; margin-top:4px;" placeholder="https://piai-relay.yourname.workers.dev/?url=">
         </div>
-        <button type="button" class="btn-secondary" onclick="copyCloudflareWorkerCode()">📋 Copy Multi-Broker Worker Script</button>
+        
         <button type="button" class="btn-primary" onclick="verifyFeedAndDhanDiagnostics('dhan-status-msg')">🔍 Verify Worker &amp; Active Brokers</button>
       </div>
 
@@ -1996,9 +1996,7 @@
             <button type="button" class="btn-purple" style="padding:5px 12px; font-size:0.74rem;" onclick="syncSnapshotToBackgroundCronWorker(true)">
               ☁️ Sync Portfolio &amp; Push Topic to Background Worker Now
             </button>
-            <button type="button" class="btn-secondary" style="padding:5px 12px; font-size:0.74rem;" onclick="copyCloudflareWorkerCode()">
-              📋 Copy Upgraded 24/7 Cron + Relay Worker Script
-            </button>
+            
           </div>
         </div>
 
@@ -2059,7 +2057,7 @@
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
       <button type="button" class="btn-emerald" onclick="saveWorkerUrlFromModal()">💾 Save Worker URL &amp; Re-Sync</button>
       <button type="button" class="btn-primary" onclick="verifyFeedAndDhanDiagnostics('diag-verify-output')">🔍 Verify Worker &amp; DhanHQ v2 Token (8s Timeout)</button>
-      <button type="button" class="btn-secondary" onclick="copyCloudflareWorkerCode()">📋 Copy Cloudflare Worker Script</button>
+      
     </div>
     <div id="diag-verify-output" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px; font-size:0.75rem; color:#334155; margin-bottom:10px;">
       Click "🔍 Verify Worker &amp; DhanHQ v2 Token (8s Timeout)" above to test live connectivity.
@@ -4098,7 +4096,10 @@
         }
       });
     }
-    const finalUrl = cleanBase ? `${cleanBase}/?url=${encodeURIComponent(targetUrl)}${qs}` : targetUrl;
+    if (!cleanBase) {
+      return { ok: false, status: 0, data: { error: "Cloudflare Worker URL not configured. Set it in Admin Tab 1." } };
+    }
+    const finalUrl = `${cleanBase}/?url=${encodeURIComponent(targetUrl)}${qs}`;
     const ctrl = new AbortController();
     const tid = setTimeout(() => ctrl.abort(), 8000);
     try {
@@ -5377,7 +5378,7 @@
     });
     dedupePortfolioArrays();
     persistState();
-    runPortfolioIntelligenceEngine();
+    try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
     e.target.reset();
   }
 
@@ -5615,7 +5616,7 @@
       localStorage.removeItem(STORAGE_KEY_BASELINE);
       sessionStorage.clear();
     } catch (e) {}
-    runPortfolioIntelligenceEngine();
+    try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
   }
 
   function normalizeBrokerTag(b) {
@@ -5705,10 +5706,10 @@
       ];
     }
     persistState();
-    runPortfolioIntelligenceEngine();
-    runSimulation();
-    calculateTaxHarvest();
-    calculateWealthProjection();
+    try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { if (document.getElementById('sim-matrix-tbody')) runSimulation(); } catch (e) {}
+    try { if (document.getElementById('tax-ledger-tbody')) calculateTaxHarvest(); } catch (e) {}
+    try { if (document.getElementById('wealth-table-tbody')) calculateWealthProjection(); } catch (e) {}
   }
 
   function clearSingleBrokerHoldings(brokerName) {
@@ -5720,10 +5721,10 @@
     mfs = mfs.filter(m => normalizeBrokerTag(m.broker) !== bTag);
     bonds = bonds.filter(b => normalizeBrokerTag(b.broker) !== bTag);
     persistState();
-    runPortfolioIntelligenceEngine();
-    runSimulation();
-    calculateTaxHarvest();
-    calculateWealthProjection();
+    try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { if (document.getElementById('sim-matrix-tbody')) runSimulation(); } catch (e) {}
+    try { if (document.getElementById('tax-ledger-tbody')) calculateTaxHarvest(); } catch (e) {}
+    try { if (document.getElementById('wealth-table-tbody')) calculateWealthProjection(); } catch (e) {}
     const msg = document.getElementById("dhan-status-msg");
     if (msg) {
       msg.innerHTML = `<span style="color:var(--amber);">🗑️ Cleared ${beforeEq - holdings.length} stocks and ${beforeEtf - etfs.length} ETFs from <strong>${bTag}</strong>. All other brokers remain intact.</span>`;
@@ -5893,10 +5894,10 @@
       ruleExitDrawdown, ruleProfitBook, ruleStopLossBuffer,
       isUsingDemoSamplePortfolio: false, _userClearedAll: true
     }));
-    runPortfolioIntelligenceEngine();
-    runSimulation();
-    calculateTaxHarvest();
-    calculateWealthProjection();
+    try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { if (document.getElementById('sim-matrix-tbody')) runSimulation(); } catch (e) {}
+    try { if (document.getElementById('tax-ledger-tbody')) calculateTaxHarvest(); } catch (e) {}
+    try { if (document.getElementById('wealth-table-tbody')) calculateWealthProjection(); } catch (e) {}
   }
 
   function toggleDhanModal() {
@@ -5932,10 +5933,10 @@
     toggleAddHoldingForm();
     await fetchFastStockQuote(newItem);
     persistState();
-    runPortfolioIntelligenceEngine();
-    runSimulation();
-    calculateTaxHarvest();
-    calculateWealthProjection();
+    try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { if (document.getElementById('sim-matrix-tbody')) runSimulation(); } catch (e) {}
+    try { if (document.getElementById('tax-ledger-tbody')) calculateTaxHarvest(); } catch (e) {}
+    try { if (document.getElementById('wealth-table-tbody')) calculateWealthProjection(); } catch (e) {}
   }
 
 
@@ -5972,11 +5973,8 @@
         } catch (e2) {}
       }
     }
-    try {
-      return await fetchOneProxy(`https://corsproxy.io/?${encodeURIComponent(targetUrl)}`, false, "corsproxy", timeoutMs, opts);
-    } catch (e) {
-      return null;
-    }
+    console.warn("PIAI Broker API requires a Cloudflare Worker URL (set in Admin -> Broker APIs).");
+    return { error: "Cloudflare Worker URL required for Broker API calls. Save your Worker URL in Admin Tab 1." };
   }
 
   async function dhanApiRequest(endpoint, method = "GET", bodyObj = null, timeoutMs = FEED_TIMEOUT_MS) {
@@ -6975,7 +6973,7 @@
     persistState();
     updateBenchmarkUI();
     updateTelemetryUI();
-    runPortfolioIntelligenceEngine();
+    try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
 
     lastSyncTimestamp = Date.now();
     if (showBanner && banner) {
@@ -7049,10 +7047,10 @@
       }
       setTimeout(() => {
         baselineJustPinnedFlash = false;
-        runPortfolioIntelligenceEngine();
+        try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
       }, 6000);
     }
-    runPortfolioIntelligenceEngine();
+    try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
   }
 
   function promptManualIndex(sym, label) {
@@ -7181,10 +7179,10 @@
       recordSymbolAlias(origRawName, newName, h.ticker || "", newSec);
 
       persistState();
-      runPortfolioIntelligenceEngine();
-      runSimulation();
-      calculateTaxHarvest();
-      calculateWealthProjection();
+      try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
+      try { if (document.getElementById('sim-matrix-tbody')) runSimulation(); } catch (e) {}
+      try { if (document.getElementById('tax-ledger-tbody')) calculateTaxHarvest(); } catch (e) {}
+      try { if (document.getElementById('wealth-table-tbody')) calculateWealthProjection(); } catch (e) {}
     }
   }
 
@@ -7339,7 +7337,7 @@
           })),
           new Promise(r => setTimeout(r, FEED_TIMEOUT_MS))
         ]);
-        runPortfolioIntelligenceEngine();
+        try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
       }
     }
 
@@ -7369,10 +7367,10 @@
     isSyncInProgress = false;
 
     persistState();
-    runPortfolioIntelligenceEngine();
-    runSimulation();
-    calculateTaxHarvest();
-    calculateWealthProjection();
+    try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { if (document.getElementById('sim-matrix-tbody')) runSimulation(); } catch (e) {}
+    try { if (document.getElementById('tax-ledger-tbody')) calculateTaxHarvest(); } catch (e) {}
+    try { if (document.getElementById('wealth-table-tbody')) calculateWealthProjection(); } catch (e) {}
     updateTelemetryUI();
     evaluateDailyLaunchAndDeltaAlerts(false);
 
@@ -7918,10 +7916,10 @@
       holdings = holdings.filter(h => getHoldingKey(h) !== holdingKey && h.n !== holdingKey);
     }
     persistState();
-    runPortfolioIntelligenceEngine();
-    runSimulation();
-    calculateTaxHarvest();
-    calculateWealthProjection();
+    try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { if (document.getElementById('sim-matrix-tbody')) runSimulation(); } catch (e) {}
+    try { if (document.getElementById('tax-ledger-tbody')) calculateTaxHarvest(); } catch (e) {}
+    try { if (document.getElementById('wealth-table-tbody')) calculateWealthProjection(); } catch (e) {}
   }
 
   function renderMFView() {
@@ -8047,9 +8045,9 @@
     document.getElementById("lbl-rule-exit").textContent = ruleExitDrawdown + "%";
     document.getElementById("lbl-rule-book").textContent = "+" + ruleProfitBook + "%";
     document.getElementById("lbl-rule-sl").textContent = ruleStopLossBuffer + "%";
-    runPortfolioIntelligenceEngine();
-    runSimulation();
-    calculateTaxHarvest();
+    try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { if (document.getElementById('sim-matrix-tbody')) runSimulation(); } catch (e) {}
+    try { if (document.getElementById('tax-ledger-tbody')) calculateTaxHarvest(); } catch (e) {}
   }
 
   function resetAlertRules() {
@@ -8296,9 +8294,9 @@
     if (holdings.length === 0) return;
     holdings = JSON.parse(JSON.stringify(simulatedHoldings));
     persistState();
-    runPortfolioIntelligenceEngine();
-    calculateTaxHarvest();
-    calculateWealthProjection();
+    try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { if (document.getElementById('tax-ledger-tbody')) calculateTaxHarvest(); } catch (e) {}
+    try { if (document.getElementById('wealth-table-tbody')) calculateWealthProjection(); } catch (e) {}
     switchTab('dashboard');
   }
 
@@ -8709,10 +8707,10 @@
     renderSavedAliasesList();
     updateHeaderClock();
     setInterval(updateHeaderClock, 1000);
-    runPortfolioIntelligenceEngine();
-    runSimulation();
-    calculateTaxHarvest();
-    calculateWealthProjection();
+    try { if (document.getElementById('dash-invested')) runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { if (document.getElementById('sim-matrix-tbody')) runSimulation(); } catch (e) {}
+    try { if (document.getElementById('tax-ledger-tbody')) calculateTaxHarvest(); } catch (e) {}
+    try { if (document.getElementById('wealth-table-tbody')) calculateWealthProjection(); } catch (e) {}
     syncLiveNSEPrices(false);
   }
 

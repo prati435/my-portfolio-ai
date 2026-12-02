@@ -1247,7 +1247,7 @@
             <button type="button" class="more-menu-item" id="btn-collapse-all-secs" onclick="toggleAllPageSections()"><span>➖ Collapse All Sections</span></button>
             <button type="button" class="more-menu-item" onclick="sendPortfolioAlertViaWhatsApp()"><span>💬 Send Alert on WhatsApp</span></button>
             <button type="button" class="more-menu-item" onclick="sendPortfolioAlertViaEmail()"><span>✉️ Send Alert via Email</span></button>
-            <button type="button" class="more-menu-item" onclick="navigateToModule('index_admin.html')"><span>⚙️ Open Dedicated Admin Page</span></button>
+            
           </div>
         </div>
       </div>
@@ -1293,7 +1293,7 @@
     <button type="button" class="tab-btn" id="btn-admin-tab-alerts" onclick="switchAdminSubSection('alerts')">📲 4. Dynamic Alerts</button>
     <button type="button" class="tab-btn" id="btn-admin-tab-vault" onclick="switchAdminSubSection('vault')">🔒 5. Security Vault</button>
     <div style="margin-left:auto;">
-      <button type="button" class="btn-secondary" style="padding:5px 12px; font-size:0.75rem;" onclick="navigateToModule('index.html')">📊 Back to Portfolio ➔</button>
+      
     </div>
   </div>
 
@@ -1323,9 +1323,9 @@
             <option value="Zerodha">🪁 Zerodha (Kite Console)</option>
             <option value="Custom">📁 Other / Custom</option>
           </select>
-          <label class="btn-primary" style="margin:0; padding:7px 14px; cursor:pointer;">
+          <label for="csv-file-input" class="btn-primary" style="margin:0; padding:7px 14px; cursor:pointer;">
             <span>📁 Upload Broker CSV (Merge &amp; Compare)</span>
-            <input type="file" id="csv-file-input" accept=".csv" style="display: none;">
+            <input type="file" id="csv-file-input" accept=".csv,text/csv,application/vnd.ms-excel,text/plain" style="display: none;">
           </label>
         </div>
         <button type="button" class="btn-secondary" onclick="openCsvDiffModal()">📋 View Last CSV Change Report</button>
@@ -1341,7 +1341,7 @@
     <div class="card" id="dhan-config-card">
       <div class="card-title">
         <span>🔗 2. Multi-Broker Free API Integration Hub (DhanHQ v2 · Kotak Neo v2 · INDmoney · Zerodha Kite)</span>
-        <button type="button" class="btn-secondary" style="padding:4px 10px; font-size:0.73rem;" onclick="openReliabilityModal()">🛡️ Feed &amp; Worker Diagnostics</button>
+        
       </div>
       <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:10px;">
         Each broker imports into its own dedicated <strong>Broker Slice</strong> (<code>🏦 Kotak</code>, <code>⚡ Dhan</code>, <code>🟣 INDmoney</code>) so syncing one broker never overrides another. All three broker APIs below are <strong>₹0/month Free Tier</strong> for fetching demat holdings, positions, stocks, and ETFs.
@@ -1352,7 +1352,7 @@
           <label style="font-size:0.7rem; color:#0369a1; font-weight:700;">Cloudflare Worker CORS Relay URL (Shared across Dhan, Kotak Neo &amp; INDmoney)</label>
           <input type="text" id="dhan-proxy-url" class="watchlist-input" style="margin-bottom:0; margin-top:4px;" placeholder="https://piai-relay.yourname.workers.dev/?url=">
         </div>
-        <button type="button" class="btn-secondary" onclick="copyCloudflareWorkerCode()">📋 Copy Multi-Broker Worker Script</button>
+        
         <button type="button" class="btn-primary" onclick="verifyFeedAndDhanDiagnostics('dhan-status-msg')">🔍 Verify Worker &amp; Active Brokers</button>
       </div>
 
@@ -1710,9 +1710,7 @@
             <button type="button" class="btn-purple" style="padding:5px 12px; font-size:0.74rem;" onclick="syncSnapshotToBackgroundCronWorker(true)">
               ☁️ Sync Portfolio &amp; Push Topic to Background Worker Now
             </button>
-            <button type="button" class="btn-secondary" style="padding:5px 12px; font-size:0.74rem;" onclick="copyCloudflareWorkerCode()">
-              📋 Copy Upgraded 24/7 Cron + Relay Worker Script
-            </button>
+            
           </div>
         </div>
 
@@ -1779,7 +1777,7 @@
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
       <button type="button" class="btn-emerald" onclick="saveWorkerUrlFromModal()">💾 Save Worker URL &amp; Re-Sync</button>
       <button type="button" class="btn-primary" onclick="verifyFeedAndDhanDiagnostics('diag-verify-output')">🔍 Verify Worker &amp; DhanHQ v2 Token (8s Timeout)</button>
-      <button type="button" class="btn-secondary" onclick="copyCloudflareWorkerCode()">📋 Copy Cloudflare Worker Script</button>
+      
     </div>
     <div id="diag-verify-output" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px; font-size:0.75rem; color:#334155; margin-bottom:10px;">
       Click "🔍 Verify Worker &amp; DhanHQ v2 Token (8s Timeout)" above to test live connectivity.
@@ -4732,10 +4730,10 @@
       ];
     }
     persistState();
-    runPortfolioIntelligenceEngine();
-    runSimulation();
-    calculateTaxHarvest();
-    calculateWealthProjection();
+    try { if (document.getElementById("dash-invested")) runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { if (document.getElementById("sim-matrix-tbody")) runSimulation(); } catch (e) {}
+    try { if (document.getElementById("tax-ledger-tbody")) calculateTaxHarvest(); } catch (e) {}
+    try { if (document.getElementById("wealth-table-tbody")) calculateWealthProjection(); } catch (e) {}
   }
 
   function clearSingleBrokerHoldings(brokerName) {
@@ -4915,10 +4913,10 @@
     toggleAddHoldingForm();
     await fetchFastStockQuote(newItem);
     persistState();
-    runPortfolioIntelligenceEngine();
-    runSimulation();
-    calculateTaxHarvest();
-    calculateWealthProjection();
+    try { if (document.getElementById("dash-invested")) runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { if (document.getElementById("sim-matrix-tbody")) runSimulation(); } catch (e) {}
+    try { if (document.getElementById("tax-ledger-tbody")) calculateTaxHarvest(); } catch (e) {}
+    try { if (document.getElementById("wealth-table-tbody")) calculateWealthProjection(); } catch (e) {}
   }
 
 
@@ -4955,11 +4953,8 @@
         } catch (e2) {}
       }
     }
-    try {
-      return await fetchOneProxy(`https://corsproxy.io/?${encodeURIComponent(targetUrl)}`, false, "corsproxy", timeoutMs, opts);
-    } catch (e) {
-      return null;
-    }
+    console.warn("PIAI Broker API requires a Cloudflare Worker URL (set in Admin -> Broker APIs).");
+    return { error: "Cloudflare Worker URL required for Broker API calls. Save your Worker URL in Admin Tab 1." };
   }
 
   async function dhanApiRequest(endpoint, method = "GET", bodyObj = null, timeoutMs = FEED_TIMEOUT_MS) {
@@ -7027,10 +7022,10 @@
       holdings = holdings.filter(h => getHoldingKey(h) !== holdingKey && h.n !== holdingKey);
     }
     persistState();
-    runPortfolioIntelligenceEngine();
-    runSimulation();
-    calculateTaxHarvest();
-    calculateWealthProjection();
+    try { if (document.getElementById("dash-invested")) runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { if (document.getElementById("sim-matrix-tbody")) runSimulation(); } catch (e) {}
+    try { if (document.getElementById("tax-ledger-tbody")) calculateTaxHarvest(); } catch (e) {}
+    try { if (document.getElementById("wealth-table-tbody")) calculateWealthProjection(); } catch (e) {}
   }
 
   function renderMFView() {
@@ -7717,8 +7712,14 @@
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function(evt) {
-      const rawLines = evt.target.result.split(/\r\n|\n/).map(l => l.trim()).filter(l => l.length > 0);
-      if (rawLines.length < 2) return;
+      try {
+      const cleanText = String(evt.target.result || "").replace(/^\uFEFF/, "");
+      const rawLines = cleanText.split(/\r\n|\n/).map(l => l.trim()).filter(l => l.length > 0);
+      if (rawLines.length < 2) {
+        const box = document.getElementById("csv-diff-inline-box");
+        if (box) { box.style.display = "block"; box.innerHTML = '<span style="color:#dc2626; font-weight:700;">⚠️ CSV file appears empty or has fewer than 2 rows.</span>'; }
+        return;
+      }
 
       let headerRowIdx = 0;
       for (let r = 0; r < Math.min(15, rawLines.length); r++) {
@@ -7821,11 +7822,30 @@
         if (al.ticker) item.ticker = al.ticker;
       });
 
+      const totalParsed = newEq.length + newETFs.length + newMFs.length + newBonds.length;
       const targetBroker = (newEq[0] && newEq[0].broker) || (newETFs[0] && newETFs[0].broker) || (newMFs[0] && newMFs[0].broker) || ((document.getElementById("csv-broker-select") && document.getElementById("csv-broker-select").value) || "Kotak");
-      computeBrokerCsvDiffSummary(targetBroker, newEq, newETFs, newMFs);
+      if (totalParsed === 0) {
+        const box = document.getElementById("csv-diff-inline-box");
+        if (box) {
+          box.style.display = "block";
+          box.innerHTML = `<span style="color:#dc2626; font-weight:700;">⚠️ 0 holdings parsed from "${file.name}".</span> <span style="font-size:0.74rem; color:#475569;">Detected headers: <code>${headers.join(", ")}</code>. Check that the CSV has Symbol/Instrument and Qty/Avg/Invested columns.</span>`;
+        }
+        return;
+      }
+      try { computeBrokerCsvDiffSummary(targetBroker, newEq, newETFs, newMFs); } catch (diffErr) {}
       mergeBrokerPortfolio(targetBroker, newEq, newETFs, newMFs, newBonds);
-      syncLiveNSEPrices(true);
-      e.target.value = "";
+      const box = document.getElementById("csv-diff-inline-box");
+      if (box) {
+        box.style.display = "block";
+        const okBanner = `<div style="margin-bottom:6px; padding:7px 10px; border-radius:8px; background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; font-weight:700; font-size:0.78rem;">✅ Imported ${newEq.length} Stocks, ${newETFs.length} ETFs, ${newMFs.length} MFs${newBonds.length ? `, ${newBonds.length} Bonds` : ""} for <strong>${targetBroker}</strong> (${file.name}). Open 📊 Portfolio tab to view.</div>`;
+        if (!box.innerHTML.includes(file.name)) box.innerHTML = okBanner + box.innerHTML;
+      }
+      } catch (csvErr) {
+        const box = document.getElementById("csv-diff-inline-box");
+        if (box) { box.style.display = "block"; box.innerHTML = `<span style="color:#dc2626; font-weight:700;">🔴 CSV Import Error: ${csvErr.message || csvErr}</span>`; }
+      } finally {
+        e.target.value = "";
+      }
     };
     reader.readAsText(file);
   });
@@ -7833,18 +7853,16 @@
   function initApp() {
     const vAdmin = document.getElementById("view-admin");
     if (vAdmin) vAdmin.style.display = "block";
-    switchAdminSubSection("csv");
-    populateSecureAlertInputs();
-    loadSymbolAliasesAndCollapsed();
-    loadPersistedState();
-    renderSavedAliasesList();
-    updateHeaderClock();
-    setInterval(updateHeaderClock, 1000);
-    runPortfolioIntelligenceEngine();
-    runSimulation();
-    calculateTaxHarvest();
-    calculateWealthProjection();
-    syncLiveNSEPrices(false);
+    switchAdminSubSection("brokers");
+    try { populateSecureAlertInputs(); } catch (e) {}
+    try { loadSymbolAliasesAndCollapsed(); } catch (e) {}
+    try { loadPersistedState(); } catch (e) {}
+    try { renderSavedAliasesList(); } catch (e) {}
+    try { updateHeaderClock(); setInterval(updateHeaderClock, 1000); } catch (e) {}
+    try { if (document.getElementById("dash-invested")) runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { if (document.getElementById("sim-matrix-tbody")) runSimulation(); } catch (e) {}
+    try { if (document.getElementById("tax-ledger-tbody")) calculateTaxHarvest(); } catch (e) {}
+    try { if (document.getElementById("wealth-table-tbody")) calculateWealthProjection(); } catch (e) {}
   }
 
   window.onload = initApp;
