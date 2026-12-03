@@ -899,6 +899,52 @@
       const expBadgeEl = document.getElementById("chain-expiry-badge");
       if (expBadgeEl) expBadgeEl.textContent = `${idx} · ${exp.label} (${exp.kind} · ${exp.dte} DTE)`;
 
+      // Underlying Spot-Based Exit (Spike-Proof SL for Kotak Strategy Bot)
+      const spotBuf = idx === "NIFTY" ? 100 : idx === "BANKNIFTY" ? 200 : 300;
+      const otmDistCalc = idx === "NIFTY" ? 300 : idx === "BANKNIFTY" ? 600 : 900;
+      let underlyingExitLabel = "";
+      let underlyingExitRule = "";
+      if (mode === "BUY_OPT") {
+        const stopPts = Math.round(spot * 0.0045);
+        if (bias === "BEARISH") {
+          const lvl = Math.round(spot + stopPts);
+          underlyingExitLabel = `${idx} Spot ≥ ${lvl.toLocaleString("en-IN")}`;
+          underlyingExitRule = `Kotak Strategy Bot → Exit → Underlying: exit if ${idx} Spot closes above ${lvl.toLocaleString("en-IN")} (ignores fake option wicks).`;
+        } else {
+          const lvl = Math.round(spot - stopPts);
+          underlyingExitLabel = `${idx} Spot ≤ ${lvl.toLocaleString("en-IN")}`;
+          underlyingExitRule = `Kotak Strategy Bot → Exit → Underlying: exit if ${idx} Spot closes below ${lvl.toLocaleString("en-IN")} (ignores fake option wicks).`;
+        }
+      } else if (bias === "BEARISH") {
+        const shortCE = chainObj.atm + otmDistCalc;
+        const trigLvl = shortCE - spotBuf;
+        underlyingExitLabel = `${idx} Spot ≥ ${trigLvl.toLocaleString("en-IN")}`;
+        underlyingExitRule = `Kotak Strategy Bot → Exit → Underlying: exit if ${idx} Spot ≥ ${trigLvl.toLocaleString("en-IN")} (${spotBuf} pts before short ${shortCE} CE). Filters out fake option IV spikes.`;
+      } else if (bias === "BULLISH") {
+        const shortPE = chainObj.atm - otmDistCalc;
+        const trigLvl = shortPE + spotBuf;
+        underlyingExitLabel = `${idx} Spot ≤ ${trigLvl.toLocaleString("en-IN")}`;
+        underlyingExitRule = `Kotak Strategy Bot → Exit → Underlying: exit if ${idx} Spot ≤ ${trigLvl.toLocaleString("en-IN")} (${spotBuf} pts before short ${shortPE} PE). Filters out fake option IV spikes.`;
+      } else {
+        const loTrig = (chainObj.atm - otmDistCalc) + spotBuf;
+        const hiTrig = (chainObj.atm + otmDistCalc) - spotBuf;
+        underlyingExitLabel = `Spot ≤ ${loTrig.toLocaleString("en-IN")} or ≥ ${hiTrig.toLocaleString("en-IN")}`;
+        underlyingExitRule = `Kotak Strategy Bot → Exit → Underlying: exit if ${idx} Spot breaks outside ${loTrig.toLocaleString("en-IN")}–${hiTrig.toLocaleString("en-IN")}. Filters out option noise.`;
+      }
+
+      const ladderEl = document.getElementById("ladder-tbody");
+      if (ladderEl) {
+        ladderEl.insertAdjacentHTML("beforeend", `
+          <tr style="background:#eff6ff;">
+            <td><strong>5. Underlying Spot Exit (Spike-Proof)</strong></td>
+            <td><strong>${underlyingExitLabel}</strong></td>
+            <td>Spot Trigger</td>
+            <td style="font-weight:800; color:#1d4ed8;">Ignores IV Wicks</td>
+            <td>${underlyingExitRule}</td>
+          </tr>
+        `);
+      }
+
       const slPctOfCredit = isSell && entryPrem > 0 ? (ptsForSl / entryPrem) * 100 : 100;
       const noiseSafeSlPts = +(entryPrem * 0.32).toFixed(1);
       const noiseSafeSlRs = Math.round(noiseSafeSlPts * totalQty);
@@ -927,7 +973,7 @@
         `).join("");
       }
 
-      lastComputedPlan = { idx, spot, bias, exp, chainLegs: chainObj.legs, lots, totalQty, mode, isSell, slPctOfCredit, noiseSafeSlPts, noiseSafeSlRs, entryPrem, tgtPrice, slPrice, slLimitPrice, netTargetRs, netSlRs, ptsForTarget, ptsForSl, approxCharges, trailTriggerPrice };
+      lastComputedPlan = { idx, spot, bias, exp, chainLegs: chainObj.legs, lots, totalQty, mode, isSell, slPctOfCredit, noiseSafeSlPts, noiseSafeSlRs, underlyingExitLabel, underlyingExitRule, entryPrem, tgtPrice, slPrice, slLimitPrice, netTargetRs, netSlRs, ptsForTarget, ptsForSl, approxCharges, trailTriggerPrice };
 
       // Render 20-Day Deterministic Interleaved Win/Loss Curve
       const days = [];
@@ -1069,6 +1115,7 @@
         `2. Profit-Booking Target:   ₹${p.tgtPrice.toFixed(1)} (+₹${p.netTargetRs.toLocaleString("en-IN")} net after ~₹${p.approxCharges} charges)`,
         `3. Breakeven Trail Trigger: ₹${p.trailTriggerPrice.toFixed(1)} (Move SL to ₹${p.entryPrem.toFixed(1)})`,
         `4. Hard Stop-Loss (SL-L):   Trigger ₹${p.slPrice.toFixed(1)} / Limit ₹${p.slLimitPrice.toFixed(1)} (Max Loss -₹${p.netSlRs.toLocaleString("en-IN")})`,
+        `5. Underlying Spot Exit:    ${p.underlyingExitLabel} (Spike-Proof SL — ignores brief option IV wicks)`,
         ``,
         `Discipline Rule: Once +₹${p.netTargetRs.toLocaleString("en-IN")} or -₹${p.netSlRs.toLocaleString("en-IN")} hits, STOP trading for the day.`
       ].join("\n");
@@ -1089,6 +1136,7 @@
         `   - Book Profit (Rupees): +₹${(p.netTargetRs + p.approxCharges).toLocaleString("en-IN")} (Nets +₹${p.netTargetRs.toLocaleString("en-IN")})`,
         `   - Stop-Loss (Rupees):   -₹${p.netSlRs.toLocaleString("en-IN")}${p.isSell && p.slPctOfCredit < 28 ? ` (⚠️ Only ${p.slPctOfCredit.toFixed(0)}% of credit — noise-safe 32% SL is -₹${p.noiseSafeSlRs.toLocaleString("en-IN")} / ${p.noiseSafeSlPts} pts)` : ""}`,
         ...(lastLiveTrendNote ? [`   - Live Entry Gate:      ${lastLiveTrendNote}`] : []),
+        `   - Underlying Exit (Spike-Proof): ${p.underlyingExitLabel} (Exit → Underlying in Strategy Bot; ignores brief option IV spikes while Hard SL stays as disaster seat belt)`,
         `   - Global Exit (All Strategies): Set Daily MTM Cap to -₹${p.netSlRs.toLocaleString("en-IN")} & Exit Time 15:10 IST.`
       ].join("\n");
       document.getElementById("daily-popup-status").textContent = "";
