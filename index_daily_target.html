@@ -621,9 +621,15 @@
         else { bias = "SIDEWAYS"; reason = `Flat (${chgPct >= 0 ? "+" : ""}${chgPct.toFixed(2)}%)`; }
       }
 
-      const reversalWarn = (dropFromHighPct >= 0.40 && chgPct > -0.15)
-        ? ` ⚠️ Gap-up fade (-${dropFromHighPct.toFixed(2)}% off day high ${dayHigh.toFixed(0)}) — avoid selling puts until bounce confirms.`
-        : "";
+      let reversalWarn = "";
+      const ema9Txt = ema9 ? ema9.toFixed(0) : "EMA9";
+      if (bias === "BEARISH" && dropFromHighPct >= 0.70) {
+        reversalWarn = ` 🛑 Extended Drop (-${dropFromHighPct.toFixed(2)}% off day high ${dayHigh.toFixed(0)}): Do NOT sell calls at the bottom—wait for a bounce toward EMA9 (${ema9Txt}) so the bounce is your entry, not your SL.`;
+      } else if (bias === "BULLISH" && bounceFromLowPct >= 0.70) {
+        reversalWarn = ` 🛑 Extended Rally (+${bounceFromLowPct.toFixed(2)}% off day low ${dayLow.toFixed(0)}): Do NOT sell puts at the top—wait for a pullback toward EMA9 (${ema9Txt}) before entering.`;
+      } else if (dropFromHighPct >= 0.40 && chgPct > -0.15) {
+        reversalWarn = ` ⚠️ Gap-up fade (-${dropFromHighPct.toFixed(2)}% off day high ${dayHigh.toFixed(0)}) — avoid selling puts until bounce confirms.`;
+      }
 
       return { bias, reason, reversalWarn };
     }
@@ -734,7 +740,7 @@
     function buildDailyOptionChainLegs(idx, spot, bias, mode, lots, totalQty, exp) {
       const step = STEP_MAP[idx] || 100;
       const atm = Math.round(spot / step) * step;
-      const otmDist = idx === "NIFTY" ? 200 : idx === "BANKNIFTY" ? 400 : 600;
+      const otmDist = idx === "NIFTY" ? 300 : idx === "BANKNIFTY" ? 600 : 900;
       const wingDist = idx === "NIFTY" ? 300 : idx === "BANKNIFTY" ? 500 : 800;
       const legs = [];
 
@@ -765,7 +771,7 @@
           contract: `${idx} ${exp.label} ${shortStrike} PE`,
           action: "SELL",
           qtyText: `SELL ${lots} Lot${lots>1?"s":""} (${totalQty} Qty)`,
-          delta: "~0.25–0.30 Delta (OTM Put)",
+          delta: "~0.18–0.22 Delta (300pt Noise-Safe OTM)",
           liq: "OI ≥ 50,000 · Bid–Ask ≤ ₹1.5"
         });
       } else if (bias === "BEARISH") {
@@ -784,7 +790,7 @@
           contract: `${idx} ${exp.label} ${shortStrike} CE`,
           action: "SELL",
           qtyText: `SELL ${lots} Lot${lots>1?"s":""} (${totalQty} Qty)`,
-          delta: "~0.25–0.30 Delta (OTM Call)",
+          delta: "~0.18–0.22 Delta (300pt Noise-Safe OTM)",
           liq: "OI ≥ 50,000 · Bid–Ask ≤ ₹1.5"
         });
       } else {
@@ -893,12 +899,19 @@
       const expBadgeEl = document.getElementById("chain-expiry-badge");
       if (expBadgeEl) expBadgeEl.textContent = `${idx} · ${exp.label} (${exp.kind} · ${exp.dte} DTE)`;
 
+      const slPctOfCredit = isSell && entryPrem > 0 ? (ptsForSl / entryPrem) * 100 : 100;
+      const noiseSafeSlPts = +(entryPrem * 0.32).toFixed(1);
+      const noiseSafeSlRs = Math.round(noiseSafeSlPts * totalQty);
+      const tightSlWarnHtml = (isSell && slPctOfCredit < 28)
+        ? `<br><span style="color:#b45309; font-weight:700;">⚠️ Tight SL Warning (${slPctOfCredit.toFixed(0)}% of credit): Under 28% on a 5-DTE spread gets tagged easily by intraday bounces. Noise-safe SL (32%): ~${noiseSafeSlPts} pts (-₹${noiseSafeSlRs.toLocaleString("en-IN")}) or reduce to 1 Lot.</span>`
+        : "";
+
       const chainSumEl = document.getElementById("chain-selection-summary");
       if (chainSumEl) {
         const stratName = mode === "BUY_OPT"
           ? (bias === "BEARISH" ? "Intraday ITM Put Buy" : "Intraday ITM Call Buy")
           : (bias === "BULLISH" ? "Bull Put Credit Spread" : bias === "BEARISH" ? "Bear Call Credit Spread" : "Iron Condor (Rangebound)");
-        chainSumEl.innerHTML = `Open <strong>${idx} Option Chain (${exp.label})</strong> · Spot: <strong>${spot.toLocaleString("en-IN")}</strong> (ATM <strong>${chainObj.atm}</strong>) · Strategy: <strong>${stratName}</strong>${lastLiveTrendNote ? `<br><span style="color:#0f172a; font-weight:600;">📡 Live 5m Trend: ${lastLiveTrendNote}</span>` : ""}`;
+        chainSumEl.innerHTML = `Open <strong>${idx} Option Chain (${exp.label})</strong> · Spot: <strong>${spot.toLocaleString("en-IN")}</strong> (ATM <strong>${chainObj.atm}</strong>) · Strategy: <strong>${stratName}</strong>${lastLiveTrendNote ? `<br><span style="color:#0f172a; font-weight:600;">📡 Live 5m Trend: ${lastLiveTrendNote}</span>` : ""}${tightSlWarnHtml}`;
       }
 
       const chainTbody = document.getElementById("chain-legs-tbody");
@@ -914,7 +927,7 @@
         `).join("");
       }
 
-      lastComputedPlan = { idx, spot, bias, exp, chainLegs: chainObj.legs, lots, totalQty, mode, isSell, entryPrem, tgtPrice, slPrice, slLimitPrice, netTargetRs, netSlRs, ptsForTarget, ptsForSl, approxCharges, trailTriggerPrice };
+      lastComputedPlan = { idx, spot, bias, exp, chainLegs: chainObj.legs, lots, totalQty, mode, isSell, slPctOfCredit, noiseSafeSlPts, noiseSafeSlRs, entryPrem, tgtPrice, slPrice, slLimitPrice, netTargetRs, netSlRs, ptsForTarget, ptsForSl, approxCharges, trailTriggerPrice };
 
       // Render 20-Day Deterministic Interleaved Win/Loss Curve
       const days = [];
@@ -1074,7 +1087,8 @@
         ...(p.chainLegs || []).map(l => `   - ${l.order}: ${l.action} ${l.contract} (${l.qtyText}) — Limit Order`),
         `3. Set Strategy Exit Parameters:`,
         `   - Book Profit (Rupees): +₹${(p.netTargetRs + p.approxCharges).toLocaleString("en-IN")} (Nets +₹${p.netTargetRs.toLocaleString("en-IN")})`,
-        `   - Stop-Loss (Rupees):   -₹${p.netSlRs.toLocaleString("en-IN")}`,
+        `   - Stop-Loss (Rupees):   -₹${p.netSlRs.toLocaleString("en-IN")}${p.isSell && p.slPctOfCredit < 28 ? ` (⚠️ Only ${p.slPctOfCredit.toFixed(0)}% of credit — noise-safe 32% SL is -₹${p.noiseSafeSlRs.toLocaleString("en-IN")} / ${p.noiseSafeSlPts} pts)` : ""}`,
+        ...(lastLiveTrendNote ? [`   - Live Entry Gate:      ${lastLiveTrendNote}`] : []),
         `   - Global Exit (All Strategies): Set Daily MTM Cap to -₹${p.netSlRs.toLocaleString("en-IN")} & Exit Time 15:10 IST.`
       ].join("\n");
       document.getElementById("daily-popup-status").textContent = "";
