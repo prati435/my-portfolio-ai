@@ -405,11 +405,14 @@
           <input type="number" id="in-spot" class="inp-field" value="25600" step="50" min="1000" oninput="markDailySpotManual(); recalcDailyPlan()">
         </div>
         <div class="inp-group">
-          <label for="sel-bias">Market View (Option Chain Bias)</label>
-          <select id="sel-bias" class="inp-field" onchange="recalcDailyPlan()">
-            <option value="BULLISH" selected>📈 Bullish (Put Credit Spread / Buy CE)</option>
+          <label for="sel-bias" style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <span>Market View (Auto-Detected)</span>
+            <span id="live-bias-pill" style="font-size:0.68rem; font-weight:700; color:#2563eb; cursor:pointer;" onclick="resetBiasToAuto()">🤖 Auto</span>
+          </label>
+          <select id="sel-bias" class="inp-field" onchange="markDailyBiasManual(); recalcDailyPlan()">
+            <option value="BULLISH">📈 Bullish (Put Credit Spread / Buy CE)</option>
             <option value="BEARISH">📉 Bearish (Call Credit Spread / Buy PE)</option>
-            <option value="SIDEWAYS">⚖️ Sideways / Rangebound (Iron Condor)</option>
+            <option value="SIDEWAYS" selected>⚖️ Sideways / Rangebound (Iron Condor)</option>
           </select>
         </div>
       </div>
@@ -555,6 +558,8 @@
 
     const YAHOO_SYM_MAP = { NIFTY: "^NSEI", BANKNIFTY: "^NSEBANK", SENSEX: "^BSESN" };
     let dailySpotManuallyEdited = false;
+    let dailyBiasManuallyEdited = false;
+    let lastLiveTrendNote = "";
 
     function markDailySpotManual() {
       dailySpotManuallyEdited = true;
@@ -562,11 +567,73 @@
       if (pill) { pill.textContent = "✏️ Manual (Tap to Sync)"; pill.style.color = "#d97706"; }
     }
 
+    function markDailyBiasManual() {
+      dailyBiasManuallyEdited = true;
+      const bp = document.getElementById("live-bias-pill");
+      if (bp) { bp.textContent = "✏️ Manual (Tap Auto)"; bp.style.color = "#d97706"; }
+    }
+
+    function resetBiasToAuto() {
+      dailyBiasManuallyEdited = false;
+      syncDailyLiveSpot(true);
+    }
+
+    function calcEmaSeries(vals, period) {
+      if (!vals || vals.length === 0) return null;
+      const k = 2 / (period + 1);
+      let ema = vals[0];
+      for (let i = 1; i < vals.length; i++) ema = vals[i] * k + ema * (1 - k);
+      return ema;
+    }
+
+    function detectAutoMarketBias(closes, price, prevClose, dayHigh, dayLow) {
+      const valid = (closes || []).filter(v => typeof v === "number" && isFinite(v) && v > 0);
+      const ema9 = valid.length >= 5 ? calcEmaSeries(valid, Math.min(9, valid.length)) : null;
+      const ema26 = valid.length >= 10 ? calcEmaSeries(valid, Math.min(26, valid.length)) : null;
+      const chgPct = prevClose > 0 ? ((price - prevClose) / prevClose) * 100 : 0;
+      const dropFromHighPct = dayHigh > 0 ? ((dayHigh - price) / dayHigh) * 100 : 0;
+      const bounceFromLowPct = dayLow > 0 ? ((price - dayLow) / dayLow) * 100 : 0;
+
+      let bias = "SIDEWAYS";
+      let reason = "Mixed / Rangebound";
+
+      if (ema9 && ema26) {
+        const spreadPct = ((ema9 - ema26) / ema26) * 100;
+        if (price < ema9 && ema9 < ema26 && spreadPct <= -0.05) {
+          bias = "BEARISH";
+          reason = `Spot < EMA9 (${ema9.toFixed(0)}) < EMA26 (${ema26.toFixed(0)})`;
+        } else if (price > ema9 && ema9 > ema26 && spreadPct >= 0.05) {
+          bias = "BULLISH";
+          reason = `Spot > EMA9 (${ema9.toFixed(0)}) > EMA26 (${ema26.toFixed(0)})`;
+        } else if (dropFromHighPct >= 0.35 && price < ema9) {
+          bias = "BEARISH";
+          reason = `Reversal -${dropFromHighPct.toFixed(2)}% off day high`;
+        } else if (bounceFromLowPct >= 0.35 && price > ema9) {
+          bias = "BULLISH";
+          reason = `Rebound +${bounceFromLowPct.toFixed(2)}% off day low`;
+        } else {
+          bias = "SIDEWAYS";
+          reason = `Choppy near EMA9 (${ema9.toFixed(0)}) / EMA26 (${ema26.toFixed(0)})`;
+        }
+      } else {
+        if (chgPct >= 0.35 && dropFromHighPct < 0.25) { bias = "BULLISH"; reason = `+${chgPct.toFixed(2)}% vs prev close`; }
+        else if (chgPct <= -0.35 || dropFromHighPct >= 0.40) { bias = "BEARISH"; reason = `${chgPct.toFixed(2)}% / -${dropFromHighPct.toFixed(2)}% off high`; }
+        else { bias = "SIDEWAYS"; reason = `Flat (${chgPct >= 0 ? "+" : ""}${chgPct.toFixed(2)}%)`; }
+      }
+
+      const reversalWarn = (dropFromHighPct >= 0.40 && chgPct > -0.15)
+        ? ` ⚠️ Gap-up fade (-${dropFromHighPct.toFixed(2)}% off day high ${dayHigh.toFixed(0)}) — avoid selling puts until bounce confirms.`
+        : "";
+
+      return { bias, reason, reversalWarn };
+    }
+
     async function syncDailyLiveSpot(force = false) {
-      if (dailySpotManuallyEdited && !force) return;
+      if (dailySpotManuallyEdited && dailyBiasManuallyEdited && !force) return;
       const idx = document.getElementById("sel-index")?.value || "NIFTY";
       const sym = YAHOO_SYM_MAP[idx] || "^NSEI";
       const pill = document.getElementById("live-spot-pill");
+      const bp = document.getElementById("live-bias-pill");
       const workerBase = (localStorage.getItem("piai_cf_worker_v4") || "").replace(/\?url=.*$/i, "").replace(/\/$/, "");
       if (!workerBase) {
         if (pill) { pill.textContent = "⚠️ Set Worker in Admin"; pill.style.color = "#d97706"; }
@@ -575,20 +642,41 @@
       if (force) dailySpotManuallyEdited = false;
       if (pill) { pill.textContent = "⏳ Syncing..."; pill.style.color = "#2563eb"; }
       try {
-        const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1m&range=1d`;
+        // 5m candles over 2 days give accurate live EMA(9) & EMA(26) even at 9:20 AM!
+        const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=5m&range=2d`;
         const ctrl = new AbortController();
         const tid = setTimeout(() => ctrl.abort(), 7000);
         const res = await fetch(`${workerBase}/?url=${encodeURIComponent(yUrl)}`, { signal: ctrl.signal });
         clearTimeout(tid);
         const json = await res.json();
-        const meta = json?.chart?.result?.[0]?.meta;
+        const result = json?.chart?.result?.[0];
+        const meta = result?.meta;
+        const closes = result?.indicators?.quote?.[0]?.close || [];
         const price = Number(meta?.regularMarketPrice || meta?.previousClose || 0);
+        const prevClose = Number(meta?.chartPreviousClose || meta?.previousClose || price);
+        const dayHigh = Number(meta?.regularMarketDayHigh || price);
+        const dayLow = Number(meta?.regularMarketDayLow || price);
+
         if (price > 1000) {
           const rounded = Math.round(price * 100) / 100;
-          const spotEl = document.getElementById("in-spot");
-          if (spotEl) spotEl.value = rounded;
+          if (!dailySpotManuallyEdited) {
+            const spotEl = document.getElementById("in-spot");
+            if (spotEl) spotEl.value = rounded;
+          }
           const nowT = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
           if (pill) { pill.textContent = `🟢 Live ${rounded.toLocaleString("en-IN")} · ${nowT}`; pill.style.color = "#059669"; }
+
+          const detected = detectAutoMarketBias(closes, rounded, prevClose, dayHigh, dayLow);
+          lastLiveTrendNote = `${detected.reason}.${detected.reversalWarn}`;
+          if (!dailyBiasManuallyEdited) {
+            const biasEl = document.getElementById("sel-bias");
+            if (biasEl) biasEl.value = detected.bias;
+            if (bp) {
+              const lbl = detected.bias === "BULLISH" ? "🤖 Auto: Bullish" : detected.bias === "BEARISH" ? "🤖 Auto: Bearish" : "🤖 Auto: Sideways";
+              bp.textContent = lbl;
+              bp.style.color = detected.bias === "BULLISH" ? "#059669" : detected.bias === "BEARISH" ? "#dc2626" : "#2563eb";
+            }
+          }
           recalcDailyPlan();
           return;
         }
@@ -600,6 +688,7 @@
 
     function onDailyIndexChange() {
       dailySpotManuallyEdited = false;
+      dailyBiasManuallyEdited = false;
       const idx = document.getElementById("sel-index").value;
       const spotEl = document.getElementById("in-spot");
       if (spotEl && DEFAULT_SPOT_MAP[idx]) spotEl.value = DEFAULT_SPOT_MAP[idx];
@@ -809,7 +898,7 @@
         const stratName = mode === "BUY_OPT"
           ? (bias === "BEARISH" ? "Intraday ITM Put Buy" : "Intraday ITM Call Buy")
           : (bias === "BULLISH" ? "Bull Put Credit Spread" : bias === "BEARISH" ? "Bear Call Credit Spread" : "Iron Condor (Rangebound)");
-        chainSumEl.innerHTML = `Open <strong>${idx} Option Chain (${exp.label})</strong> · Spot: <strong>${spot.toLocaleString("en-IN")}</strong> (ATM <strong>${chainObj.atm}</strong>) · Strategy: <strong>${stratName}</strong> · Avoid 0-DTE expiry day to prevent gamma spikes.`;
+        chainSumEl.innerHTML = `Open <strong>${idx} Option Chain (${exp.label})</strong> · Spot: <strong>${spot.toLocaleString("en-IN")}</strong> (ATM <strong>${chainObj.atm}</strong>) · Strategy: <strong>${stratName}</strong>${lastLiveTrendNote ? `<br><span style="color:#0f172a; font-weight:600;">📡 Live 5m Trend: ${lastLiveTrendNote}</span>` : ""}`;
       }
 
       const chainTbody = document.getElementById("chain-legs-tbody");
