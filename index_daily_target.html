@@ -398,8 +398,11 @@
           <input type="number" id="in-winrate" class="inp-field" value="65" step="5" min="35" max="90" oninput="recalcDailyPlan()">
         </div>
         <div class="inp-group">
-          <label for="in-spot">Live Index Spot Price</label>
-          <input type="number" id="in-spot" class="inp-field" value="25600" step="50" min="1000" oninput="recalcDailyPlan()">
+          <label for="in-spot" style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <span>Live Index Spot Price</span>
+            <span id="live-spot-pill" style="font-size:0.68rem; font-weight:700; color:#2563eb; cursor:pointer;" onclick="syncDailyLiveSpot(true)">🔄 Sync Live</span>
+          </label>
+          <input type="number" id="in-spot" class="inp-field" value="25600" step="50" min="1000" oninput="markDailySpotManual(); recalcDailyPlan()">
         </div>
         <div class="inp-group">
           <label for="sel-bias">Market View (Option Chain Bias)</label>
@@ -550,11 +553,58 @@
     const DEFAULT_SPOT_MAP = { NIFTY: 25600, BANKNIFTY: 57500, SENSEX: 83500 };
     const STEP_MAP = { NIFTY: 100, BANKNIFTY: 100, SENSEX: 100 };
 
+    const YAHOO_SYM_MAP = { NIFTY: "^NSEI", BANKNIFTY: "^NSEBANK", SENSEX: "^BSESN" };
+    let dailySpotManuallyEdited = false;
+
+    function markDailySpotManual() {
+      dailySpotManuallyEdited = true;
+      const pill = document.getElementById("live-spot-pill");
+      if (pill) { pill.textContent = "✏️ Manual (Tap to Sync)"; pill.style.color = "#d97706"; }
+    }
+
+    async function syncDailyLiveSpot(force = false) {
+      if (dailySpotManuallyEdited && !force) return;
+      const idx = document.getElementById("sel-index")?.value || "NIFTY";
+      const sym = YAHOO_SYM_MAP[idx] || "^NSEI";
+      const pill = document.getElementById("live-spot-pill");
+      const workerBase = (localStorage.getItem("piai_cf_worker_v4") || "").replace(/\?url=.*$/i, "").replace(/\/$/, "");
+      if (!workerBase) {
+        if (pill) { pill.textContent = "⚠️ Set Worker in Admin"; pill.style.color = "#d97706"; }
+        return;
+      }
+      if (force) dailySpotManuallyEdited = false;
+      if (pill) { pill.textContent = "⏳ Syncing..."; pill.style.color = "#2563eb"; }
+      try {
+        const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1m&range=1d`;
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 7000);
+        const res = await fetch(`${workerBase}/?url=${encodeURIComponent(yUrl)}`, { signal: ctrl.signal });
+        clearTimeout(tid);
+        const json = await res.json();
+        const meta = json?.chart?.result?.[0]?.meta;
+        const price = Number(meta?.regularMarketPrice || meta?.previousClose || 0);
+        if (price > 1000) {
+          const rounded = Math.round(price * 100) / 100;
+          const spotEl = document.getElementById("in-spot");
+          if (spotEl) spotEl.value = rounded;
+          const nowT = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
+          if (pill) { pill.textContent = `🟢 Live ${rounded.toLocaleString("en-IN")} · ${nowT}`; pill.style.color = "#059669"; }
+          recalcDailyPlan();
+          return;
+        }
+        throw new Error("No price in feed");
+      } catch (e) {
+        if (pill) { pill.textContent = "⚠️ Feed retry (Tap)"; pill.style.color = "#dc2626"; }
+      }
+    }
+
     function onDailyIndexChange() {
+      dailySpotManuallyEdited = false;
       const idx = document.getElementById("sel-index").value;
       const spotEl = document.getElementById("in-spot");
       if (spotEl && DEFAULT_SPOT_MAP[idx]) spotEl.value = DEFAULT_SPOT_MAP[idx];
       recalcDailyPlan();
+      syncDailyLiveSpot(true);
     }
 
     function getNextLiquidExpiry(idx) {
@@ -963,6 +1013,8 @@
       updateISTClock();
       setInterval(updateISTClock, 30000);
       recalcDailyPlan();
+      syncDailyLiveSpot(true);
+      setInterval(() => syncDailyLiveSpot(false), 30000);
     });
   </script>
 </body>

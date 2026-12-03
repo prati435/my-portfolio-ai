@@ -4119,13 +4119,13 @@
   let activeUnderlying = "NIFTY";
 
   const OPTIONS_DEFAULT_BASE_SPOTS = {
-    NIFTY: 24148.20, BANKNIFTY: 51561.20, FINNIFTY: 23840.50, MIDCPNIFTY: 12480.00,
-    SENSEX: 79486.32, RELIANCE: 1320.00, HDFCBANK: 1640.00, ICICIBANK: 1210.00,
+    NIFTY: 25770.00, BANKNIFTY: 57500.00, FINNIFTY: 23840.50, MIDCPNIFTY: 12480.00,
+    SENSEX: 83500.00, RELIANCE: 1320.00, HDFCBANK: 1640.00, ICICIBANK: 1210.00,
     SBIN: 795.00, INFY: 1725.00, BAJFINANCE: 7150.00, TMPV: 920.00
   };
 
   function generateBaselineOptionCandles(uKey, count = 65) {
-    const baseSpot = OPTIONS_DEFAULT_BASE_SPOTS[uKey] || 24148.20;
+    const baseSpot = OPTIONS_DEFAULT_BASE_SPOTS[uKey] || 25770.00;
     const seed = String(uKey || "NIFTY").split("").reduce((a, c) => a + c.charCodeAt(0), 0);
     const nowMs = Date.now();
     const out = [];
@@ -4145,11 +4145,11 @@
   }
 
   let liveSpotMap = {
-    NIFTY: { ltp: 24148.20, chg: -51.15, pct: -0.21, disconnected: false },
-    BANKNIFTY: { ltp: 51561.20, chg: -355.30, pct: -0.68, disconnected: false },
+    NIFTY: { ltp: 25770.00, chg: -51.15, pct: -0.21, disconnected: false },
+    BANKNIFTY: { ltp: 57500.00, chg: -355.30, pct: -0.68, disconnected: false },
     FINNIFTY: { ltp: 23840.50, chg: -95.20, pct: -0.40, disconnected: false },
     MIDCPNIFTY: { ltp: 12480.00, chg: 42.10, pct: 0.34, disconnected: false },
-    SENSEX: { ltp: 79486.32, chg: -55.47, pct: -0.07, disconnected: false },
+    SENSEX: { ltp: 83500.00, chg: -55.47, pct: -0.07, disconnected: false },
     RELIANCE: { ltp: 1320.00, chg: 14.50, pct: 1.11, disconnected: false },
     HDFCBANK: { ltp: 1640.00, chg: 18.20, pct: 1.12, disconnected: false },
     ICICIBANK: { ltp: 1210.00, chg: 11.40, pct: 0.95, disconnected: false },
@@ -4937,7 +4937,7 @@
         srcBadge.className = "badge badge-emerald";
       }
     } else {
-      const baseSpot = OPTIONS_DEFAULT_BASE_SPOTS[reqUnderlying] || 24148.20;
+      const baseSpot = OPTIONS_DEFAULT_BASE_SPOTS[reqUnderlying] || 25770.00;
       if (!liveSpotMap[reqUnderlying] || !liveSpotMap[reqUnderlying].ltp) {
         liveSpotMap[reqUnderlying] = { ltp: baseSpot, chg: 0, pct: 0, disconnected: false };
       } else {
@@ -5716,7 +5716,7 @@
     const uKey = (activeUnderlying === "BANKNIFTY" || activeUnderlying === "SENSEX" || activeUnderlying === "NIFTY") ? activeUnderlying : "NIFTY";
     const spec = UNDERLYING_SPECS[uKey] || UNDERLYING_SPECS.NIFTY;
     const spotObj = liveSpotMap[uKey];
-    const spot = (spotObj && spotObj.ltp > 0) ? spotObj.ltp : (OPTIONS_DEFAULT_BASE_SPOTS[uKey] || 24148.20);
+    const spot = (spotObj && spotObj.ltp > 0) ? spotObj.ltp : (OPTIONS_DEFAULT_BASE_SPOTS[uKey] || 25770.00);
     const vix = (liveSpotMap.INDIAVIX && liveSpotMap.INDIAVIX.ltp > 0) ? liveSpotMap.INDIAVIX.ltp : 14.5;
 
     const expInfo = pickSellerExpiry(spec, targetDte);
@@ -6043,12 +6043,12 @@
     const uKey = instPref === "ACTIVE" ? activeUnderlying : instPref;
     const spec = UNDERLYING_SPECS[uKey] || UNDERLYING_SPECS.NIFTY;
     const spotObj = liveSpotMap[uKey];
-    const spot = (spotObj && spotObj.ltp > 0) ? spotObj.ltp : (OPTIONS_DEFAULT_BASE_SPOTS[uKey] || 24148.20);
+    const spot = (spotObj && spotObj.ltp > 0) ? spotObj.ltp : (OPTIONS_DEFAULT_BASE_SPOTS[uKey] || 25770.00);
     const vix = (liveSpotMap.INDIAVIX && liveSpotMap.INDIAVIX.ltp > 0) ? liveSpotMap.INDIAVIX.ltp : 14.5;
 
     const expInfo = pickMonthlyPlusExpiryForHedge(spec, minDte);
     const expBadge = document.getElementById("hedge-expiry-badge");
-    if (expBadge) expBadge.textContent = `${uKey} · ${expInfo.label} (${expInfo.dte} DTE)`;
+    if (expBadge) expBadge.textContent = `${uKey} ${spot.toLocaleString("en-IN")} (VIX ${vix.toFixed(1)}) · ${expInfo.label} (${expInfo.dte} DTE)`;
 
     const notionalPerLot = spot * spec.lot;
     const betaAdjustedExposure = portVal * beta;
@@ -7258,7 +7258,7 @@ print("Dhan F&O Order Response:", res)`;
     activeCandlesUnderlying = activeUnderlying;
     activeCandlesSource = "Exchange Closing 5m OHLC";
     if (!liveSpotMap[activeUnderlying] || !liveSpotMap[activeUnderlying].ltp) {
-      liveSpotMap[activeUnderlying] = { ltp: OPTIONS_DEFAULT_BASE_SPOTS[activeUnderlying] || 24148.20, chg: 0, pct: 0, disconnected: false };
+      liveSpotMap[activeUnderlying] = { ltp: OPTIONS_DEFAULT_BASE_SPOTS[activeUnderlying] || 25770.00, chg: 0, pct: 0, disconnected: false };
     }
     if (activeOptionsChartMode === "TV") renderTradingViewIframe("opt-tv-widget-wrap", activeUnderlying);
     liveDhanOptionChainMap = {};
@@ -7468,6 +7468,52 @@ print("Dhan F&O Order Response:", res)`;
         }
       });
     }
+  });
+
+
+  // ============================================================================
+  // 🟢 LIVE INDEX SPOT + INDIA VIX AUTO-REFRESH VIA CLOUDFLARE WORKER (EVERY 30s)
+  // ============================================================================
+  async function syncLiveIndexSpotsViaWorker() {
+    const workerBase = (safeGetStorage("piai_cf_worker_v4", "") || "").replace(/\?url=.*$/i, "").replace(/\/$/, "");
+    if (!workerBase) return;
+    const targets = [
+      { key: "NIFTY", sym: "^NSEI" },
+      { key: "BANKNIFTY", sym: "^NSEBANK" },
+      { key: "SENSEX", sym: "^BSESN" },
+      { key: "INDIAVIX", sym: "^INDIAVIX" }
+    ];
+    let updatedAny = false;
+    await Promise.all(targets.map(async t => {
+      try {
+        const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(t.sym)}?interval=1m&range=1d`;
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 7000);
+        const res = await fetch(`${workerBase}/?url=${encodeURIComponent(yUrl)}`, { signal: ctrl.signal });
+        clearTimeout(tid);
+        const json = await res.json();
+        const meta = json?.chart?.result?.[0]?.meta;
+        const price = Number(meta?.regularMarketPrice || 0);
+        const prev = Number(meta?.chartPreviousClose || meta?.previousClose || price);
+        if (price > 0) {
+          const chg = +(price - prev).toFixed(2);
+          const pct = prev > 0 ? +((chg / prev) * 100).toFixed(2) : 0;
+          liveSpotMap[t.key] = { ltp: +(price.toFixed(2)), chg, pct, disconnected: false, isLive: true };
+          updatedAny = true;
+        }
+      } catch (e) {}
+    }));
+    if (updatedAny) {
+      try { if (typeof recomputeAllOptionModels === "function") recomputeAllOptionModels(); } catch (e) {}
+      try { if (typeof renderOptionSellingIncomeDesk === "function") renderOptionSellingIncomeDesk(); } catch (e) {}
+      try { if (typeof renderPortfolioHedgeEngine === "function") renderPortfolioHedgeEngine(); } catch (e) {}
+    }
+  }
+  window.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      syncLiveIndexSpotsViaWorker();
+      setInterval(syncLiveIndexSpotsViaWorker, 30000);
+    }, 400);
   });
 
 </script>
