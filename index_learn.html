@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PIAI Academy — Stock Market & PIAI Training Module</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --card-alt: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --blue: #2563eb;
+      --purple: #7c3aed;
+      --green: #059669;
+      --amber: #d97706;
+      --red: #dc2626;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; padding-bottom: 48px; }
+
+    /* Global PIAI Sticky Top Bar */
+    .global-app-bar {
+      position: sticky; top: 0; z-index: 90;
+      background: #ffffff; border-bottom: 1px solid var(--border);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      padding: 8px 12px;
+    }
+    .global-app-bar-inner {
+      max-width: 1180px; margin: 0 auto;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .global-left-brand-and-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 auto; }
+    .global-brand-heading { font-weight: 800; font-size: 0.96rem; color: var(--text); white-space: nowrap; }
+    .app-module-tabs { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .app-nav-tab {
+      border: 1px solid var(--border); background: #f8fafc; color: #334155;
+      border-radius: 9px; padding: 5px 9px; font-size: 0.74rem; font-weight: 700;
+      cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    }
+    .app-nav-tab:hover { background: #e2e8f0; }
+    .app-nav-tab.active { background: var(--blue); color: #ffffff; border-color: var(--blue); }
+    .global-top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .clock-pill {
+      font-size: 0.73rem; font-weight: 700; color: #1e3a8a;
+      background: #eff6ff; border: 1px solid #bfdbfe; padding: 4px 10px; border-radius: 999px;
+    }
+    .streak-pill {
+      font-size: 0.73rem; font-weight: 800; color: #065f46;
+      background: #ecfdf5; border: 1px solid #a7f3d0; padding: 4px 10px; border-radius: 999px;
+    }
+
+    .container { max-width: 980px; margin: 14px auto 0; padding: 0 12px; display: flex; flex-direction: column; gap: 14px; }
+
+    /* Sub-tabs inside Learn */
+    .sub-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sub-tab-btn {
+      flex: 1 1 140px; border: 1px solid var(--border); background: #ffffff; color: #334155;
+      border-radius: 10px; padding: 9px 12px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .sub-tab-btn.active { background: var(--blue); color: #ffffff; border-color: var(--blue); box-shadow: 0 2px 6px rgba(37,99,235,0.22); }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px; box-shadow: 0 1px 4px rgba(15,23,42,0.05);
+    }
+    .card-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .card-title { font-size: 0.96rem; font-weight: 800; color: var(--text); }
+
+    .badge { display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+    .badge-blue { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .badge-green { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .badge-amber { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    .badge-purple { background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+
+    .btn {
+      border: none; border-radius: 9px; padding: 8px 13px; font-size: 0.78rem; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-emerald { background: var(--green); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-amber { background: var(--amber); color: #fff; }
+    .btn-secondary { background: #f1f5f9; color: #0f172a; border: 1px solid var(--border); }
+
+    /* Daily 5 Progress Bar */
+    .progress-track { width: 100%; height: 12px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin: 8px 0; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #2563eb, #059669); border-radius: 999px; transition: width 0.25s ease; }
+
+    /* Flashcard Stage */
+    .filter-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .chip {
+      border: 1px solid var(--border); background: #f8fafc; color: #334155;
+      border-radius: 999px; padding: 4px 11px; font-size: 0.73rem; font-weight: 700; cursor: pointer;
+    }
+    .chip.active { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
+
+    .flashcard-box {
+      border: 2px solid #93c5fd; border-radius: 16px; background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      padding: 18px 16px; min-height: 220px; display: flex; flex-direction: column; justify-content: space-between;
+      cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .flashcard-box.flipped { border-color: #10b981; background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 100%); }
+    .fc-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 10px; }
+    .fc-question { font-size: 1.08rem; font-weight: 800; color: #0f172a; margin-bottom: 8px; }
+    .fc-hint { font-size: 0.78rem; color: var(--muted); }
+    .fc-answer { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #94a3b8; font-size: 0.84rem; color: #0f172a; display: none; }
+    .flashcard-box.flipped .fc-answer { display: block; }
+    .fc-example { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #eff6ff; border: 1px solid #bfdbfe; font-size: 0.78rem; color: #1e3a8a; }
+
+    .fc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .fc-actions .btn { flex: 1 1 130px; }
+
+    /* Reminder Bar */
+    .reminder-box {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px; border-radius: 12px; background: #fffbeb; border: 1px solid #fde68a;
+    }
+
+    /* Guide Accordion */
+    .guide-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 720px) { .guide-grid { grid-template-columns: 1fr 1fr; } }
+    details.lesson {
+      border: 1px solid var(--border); border-radius: 11px; background: #ffffff; padding: 10px 12px;
+    }
+    details.lesson summary { cursor: pointer; font-weight: 800; font-size: 0.85rem; color: #0f172a; }
+    details.lesson p, details.lesson ul { margin-top: 8px; font-size: 0.8rem; color: #334155; }
+    details.lesson ul { padding-left: 18px; }
+
+    /* Quiz */
+    .quiz-opt {
+      width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 8px;
+      border: 1.5px solid var(--border); border-radius: 10px; background: #ffffff; color: #0f172a;
+      font-size: 0.83rem; font-weight: 600; cursor: pointer; transition: all 0.15s;
+    }
+    .quiz-opt:hover:not(:disabled) { border-color: var(--blue); background: #eff6ff; }
+    .quiz-opt.correct { border-color: #059669; background: #ecfdf5; color: #065f46; font-weight: 800; }
+    .quiz-opt.wrong { border-color: #dc2626; background: #fef2f2; color: #991b1b; }
+
+    /* Topics & Feedback */
+    .topic-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 9px 10px; border: 1px solid var(--border); border-radius: 10px; background: #f8fafc; margin-bottom: 8px;
+    }
+    .inp-field, textarea.inp-field, select.inp-field {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 0.82rem; background: #ffffff; color: #0f172a;
+    }
+    .star-row { display: flex; gap: 6px; margin: 6px 0 10px; }
+    .star-btn {
+      font-size: 1.25rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
+      padding: 4px 10px; cursor: pointer; color: #94a3b8;
+    }
+    .star-btn.lit { color: #d97706; background: #fffbeb; border-color: #fcd34d; }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+  </style>
+</head>
+<body>
+  <header class="global-app-bar">
+    <div class="global-app-bar-inner">
+      <div class="global-left-brand-and-tabs">
+        <span class="global-brand-heading">🎓 PIAI Market Academy</span>
+        <nav class="app-module-tabs" aria-label="PIAI Modules">
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_orders.html')">📋 Orders &amp; GTT</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_premarket.html')">🌅 Pulse</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_algo.html')">🤖 Algo</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html')">🎯 Options</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_selling.html')">💰 Selling</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_daily_target.html')">⚡ 2.5% Daily</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_hedge.html')">🛡️ Hedge</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button>
+          <button type="button" class="app-nav-tab active" onclick="navigateToModule('index_learn.html')">🎓 Learn</button>
+          <button type="button" class="app-nav-tab" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
+        </nav>
+      </div>
+      <div class="global-top-right">
+        <span class="streak-pill" id="hdr-streak-pill">🔥 0-Day Streak · 0/5 Today</span>
+        <span class="clock-pill" id="hdr-clock">📅 IST</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Daily 5-Flashcard Habit Banner -->
+    <section class="card" id="daily-habit-banner" style="border:2px solid #2563eb; background:linear-gradient(180deg, #eff6ff 0%, #ffffff 100%);">
+      <div class="card-header" style="margin-bottom:4px;">
+        <div class="card-title">🎯 Daily Goal: Master at Least 5 Flashcards Today</div>
+        <span class="badge badge-blue" id="daily-goal-badge">0 / 5 Completed Today</span>
+      </div>
+      <div style="font-size:0.78rem; color:#334155;" id="daily-goal-sub">
+        5 minutes before market open builds lasting instincts on EMA, SuperTrend, VIX, Option Greeks, and PIAI execution rules.
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="daily-progress-fill" style="width:0%;"></div></div>
+    </section>
+
+    <!-- 4 Learning Sub-Tabs -->
+    <div class="sub-tabs">
+      <button type="button" class="sub-tab-btn active" id="btn-ltab-cards" onclick="switchLearnTab('cards')">🃏 1. Daily 5 Flashcards</button>
+      <button type="button" class="sub-tab-btn" id="btn-ltab-guide" onclick="switchLearnTab('guide')">📘 2. Market &amp; PIAI Guide</button>
+      <button type="button" class="sub-tab-btn" id="btn-ltab-quiz" onclick="switchLearnTab('quiz')">🧠 3. Knowledge Quiz</button>
+      <button type="button" class="sub-tab-btn" id="btn-ltab-feedback" onclick="switchLearnTab('feedback')">💡 4. Topics &amp; Feedback</button>
+    </div>
+
+    <!-- ======================================================================
+         TAB 1: DAILY 5 FLASHCARDS + REMINDER SYSTEM
+         ====================================================================== -->
+    <section id="panel-cards" class="panel active">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🃏 Indicator, Key Level &amp; PIAI Flashcards</div>
+          <span class="badge badge-purple" id="fc-counter-badge">Card 1 of 25</span>
+        </div>
+
+        <div class="filter-row" id="fc-filter-row">
+          <button type="button" class="chip active" onclick="setFlashcardCategory('ALL', this)">All (25)</button>
+          <button type="button" class="chip" onclick="setFlashcardCategory('INDICATORS', this)">📈 Indicators</button>
+          <button type="button" class="chip" onclick="setFlashcardCategory('LEVELS', this)">🧱 Key Levels</button>
+          <button type="button" class="chip" onclick="setFlashcardCategory('OPTIONS', this)">🎯 Options &amp; Risk</button>
+          <button type="button" class="chip" onclick="setFlashcardCategory('PIAI', this)">🤖 PIAI Modules</button>
+        </div>
+
+        <div class="flashcard-box" id="flashcard-stage" onclick="toggleFlipFlashcard()">
+          <div>
+            <div class="fc-meta">
+              <span class="badge badge-blue" id="fc-cat-tag">INDICATORS</span>
+              <span style="font-size:0.72rem; color:#64748b; font-weight:700;" id="fc-tap-hint">👆 Tap card to reveal answer</span>
+            </div>
+            <div class="fc-question" id="fc-question">Loading...</div>
+            <div class="fc-hint" id="fc-sub-hint">Think of how you'd apply this on a live NIFTY or stock chart before flipping.</div>
+            <div class="fc-answer" id="fc-answer-wrap">
+              <div id="fc-answer-text"></div>
+              <div class="fc-example" id="fc-example-text"></div>
+            </div>
+          </div>
+          <div style="margin-top:12px; font-size:0.72rem; color:#64748b; display:flex; justify-content:space-between;">
+            <span id="fc-mastered-tag">Status: Learning</span>
+            <span>Daily Target: 5 Cards/Day</span>
+          </div>
+        </div>
+
+        <div class="fc-actions">
+          <button type="button" class="btn btn-secondary" onclick="prevFlashcard()">⬅️ Previous</button>
+          <button type="button" class="btn btn-primary" onclick="toggleFlipFlashcard()">🔄 Flip Card</button>
+          <button type="button" class="btn btn-emerald" id="btn-mark-learned" onclick="markCurrentCardLearned()">✅ Got It (+1 Daily)</button>
+          <button type="button" class="btn btn-secondary" onclick="nextFlashcard()">Next ➡️</button>
+        </div>
+      </div>
+
+      <!-- Daily Reminder Settings -->
+      <div class="card" style="margin-top:12px;">
+        <div class="card-header">
+          <div class="card-title">⏰ Daily 5-Flashcard Reminder (iPhone / Browser / Calendar)</div>
+          <span class="badge badge-amber" id="reminder-status-badge">Not Scheduled</span>
+        </div>
+        <div class="reminder-box">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <label for="in-rem-time" style="font-size:0.78rem; font-weight:700; color:#92400e;">Daily Reminder Time (IST):</label>
+            <input type="time" id="in-rem-time" class="inp-field" value="08:30" style="width:auto;">
+            <button type="button" class="btn btn-amber" onclick="saveDailyReminder()">💾 Save Reminder</button>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-purple" onclick="sendNtfyLearningReminder()">📲 Push Reminder via ntfy</button>
+            <button type="button" class="btn btn-primary" onclick="downloadDailyReminderICS()">📅 Add Recurring iPhone Calendar Alert (.ics)</button>
+          </div>
+        </div>
+        <div id="reminder-msg" style="margin-top:8px; font-size:0.75rem; color:#475569;"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 2: STOCK MARKET & PIAI GUIDE
+         ====================================================================== -->
+    <section id="panel-guide" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🤖 Part 1: How Each PIAI Module Works (Your Daily Routine)</div>
+          <span class="badge badge-blue">10 Modules Explained</span>
+        </div>
+        <div class="guide-grid">
+          <details class="lesson" open>
+            <summary>🌅 1. Pulse (8:45 AM – 9:30 AM Pre-Market)</summary>
+            <p>Checks GIFT NIFTY, India VIX, US/Asian cues, and FII/DII flow to score the opening bias (0–100). Use the <strong>9:30 AM Live Confirmation Gate</strong> before placing any morning trade.</p>
+          </details>
+          <details class="lesson">
+            <summary>⚡ 2. 2.5% Daily Desk (9:30 AM – 2:15 PM Intraday)</summary>
+            <p>Auto-syncs live NIFTY spot &amp; 5m EMA(9)/EMA(26) bias every 30s. Follow the top <strong>Traffic-Light Verdict</strong> (🟢 GO / 🟡 WAIT / 🔴 LOCKED) and copy the 4-step Kotak Strategy Bot blueprint.</p>
+          </details>
+          <details class="lesson">
+            <summary>📊 3. Portfolio &amp; 📋 Orders/GTT (Holdings Health)</summary>
+            <p>Tracks all synced brokers (Kotak, Zerodha, Dhan, INDmoney) with live NSE prices, 12% trailing stop-loss alerts, P1/P2/P3 priority alerts, and live Order/Trade Book sync.</p>
+          </details>
+          <details class="lesson">
+            <summary>🛡️ 4. Hedge (1+ Month Crash Insurance)</summary>
+            <p>Automatically picks liquid <strong>500-point round OTM Puts</strong> (e.g., 23500 PE) with 30–60 DTE to protect your equity book against sharp -10% to -20% market crashes. Roll at 15–20 DTE.</p>
+          </details>
+          <details class="lesson">
+            <summary>💰 5. Selling Desk (Weekly Theta Income)</summary>
+            <p>Builds defined-risk Iron Condors for calm, rangebound weeks—always BUY protective wings first, then SELL short strikes. Best used on sideways weeks, not vertical breakdown mornings.</p>
+          </details>
+          <details class="lesson">
+            <summary>⚙️ 6. Admin (Broker APIs, CSV &amp; 1-Tap iPhone Deploy)</summary>
+            <p>Tab 1 connects Kotak/Zerodha/Dhan/INDmoney APIs over your Cloudflare Worker; Tab 2 imports broker CSVs; Tab 5 deploys updated ZIPs to GitHub Pages straight from your iPhone.</p>
+          </details>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
+        <div class="card-header">
+          <div class="card-title">📈 Part 2: Core Stock Market &amp; Options Essentials</div>
+          <span class="badge badge-green">Plain-English Playbook</span>
+        </div>
+        <div class="guide-grid">
+          <details class="lesson" open>
+            <summary>📉 EMA 9 &amp; EMA 26 (Trend &amp; Pullback Compass)</summary>
+            <ul>
+              <li><strong>Bullish:</strong> Price &gt; EMA 9 &gt; EMA 26 (dips to EMA 9 are buy zones).</li>
+              <li><strong>Bearish:</strong> Price &lt; EMA 9 &lt; EMA 26 (bounces to EMA 9 are call-selling zones).</li>
+              <li><strong>Never chase:</strong> If price is far away from EMA 9 (&gt;0.7% off day high/low), wait for it to snap back toward EMA 9 first.</li>
+            </ul>
+          </details>
+          <details class="lesson">
+            <summary>🚦 SuperTrend (10, 3) &amp; Bollinger Bands (20, 2)</summary>
+            <ul>
+              <li><strong>SuperTrend:</strong> Green line below price = uptrend support; Red line above price = downtrend resistance.</li>
+              <li><strong>Bollinger Bands:</strong> Price hugging the lower band after a big drop signals short-term oversold—expect a bounce before continuing lower.</li>
+            </ul>
+          </details>
+          <details class="lesson">
+            <summary>⚡ Option Greeks in 3 Sentences (Delta · Theta · IV)</summary>
+            <ul>
+              <li><strong>Delta:</strong> How much an option moves per ₹1 move in NIFTY (0.20 Delta ≈ ₹20 move per 100-pt NIFTY move).</li>
+              <li><strong>Theta:</strong> Daily time decay—helps <em>Credit Spread Sellers</em> every hour, hurts <em>Option Buyers</em>.</li>
+              <li><strong>India VIX / IV:</strong> High VIX (&gt;16) means expensive options (good for wide spreads, risky for tight SLs).</li>
+            </ul>
+          </details>
+          <details class="lesson">
+            <summary>🛡️ Risk Rules That Protect Real Capital</summary>
+            <ul>
+              <li><strong>Kill-Switch Rule:</strong> Once your daily SL hits (e.g. -₹1,000), close the F&amp;O tab—never revenge-trade.</li>
+              <li><strong>Liquidity Rule:</strong> For 1+ month hedges, use 500-pt round strikes (23500, 24000) and check live Market Depth Bid/Ask.</li>
+              <li><strong>Underlying Spot Exit:</strong> Exit based on NIFTY Spot breaking structure so brief option IV spikes don't knock you out early.</li>
+            </ul>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 3: INTERACTIVE QUIZ
+         ====================================================================== -->
+    <section id="panel-quiz" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🧠 Test Your Knowledge — Stock Market &amp; PIAI Quiz</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <span class="badge badge-green" id="quiz-best-badge">Best Score: --</span>
+            <button type="button" class="btn btn-primary" style="padding:5px 10px; font-size:0.74rem;" onclick="startQuiz(5)">⚡ 5-Question Quick Quiz</button>
+            <button type="button" class="btn btn-purple" style="padding:5px 10px; font-size:0.74rem;" onclick="startQuiz(15)">🏆 Full 15-Question Quiz</button>
+          </div>
+        </div>
+
+        <div id="quiz-stage"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 4: TOPIC SUGGESTIONS & FEEDBACK MECHANISM
+         ====================================================================== -->
+    <section id="panel-feedback" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🗳️ Topic Suggestions (Vote or Request New Lessons)</div>
+          <span class="badge badge-blue">Community &amp; Personal Roadmap</span>
+        </div>
+        <div id="topics-list-container"></div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+          <input type="text" id="in-new-topic" class="inp-field" style="flex:1 1 220px;" placeholder="Suggest a new topic (e.g. How to read FII/DII data, Candlestick traps...)">
+          <button type="button" class="btn btn-primary" onclick="addCustomTopicSuggestion()">➕ Add Topic</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
+        <div class="card-header">
+          <div class="card-title">💬 Share Feedback or Learning Notes</div>
+          <button type="button" class="btn btn-secondary" style="padding:5px 10px; font-size:0.73rem;" onclick="copyFeedbackSummary()">📋 Copy All Feedback</button>
+        </div>
+        <div style="font-size:0.78rem; color:var(--muted); margin-bottom:6px;">Rate how clear and helpful this training module is:</div>
+        <div class="star-row" id="star-row">
+          <button type="button" class="star-btn" onclick="setRating(1)">★</button>
+          <button type="button" class="star-btn" onclick="setRating(2)">★</button>
+          <button type="button" class="star-btn" onclick="setRating(3)">★</button>
+          <button type="button" class="star-btn" onclick="setRating(4)">★</button>
+          <button type="button" class="star-btn lit" onclick="setRating(5)">★</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr; gap:8px;">
+          <select id="sel-fb-area" class="inp-field">
+            <option value="Flashcards">Daily 5 Flashcards</option>
+            <option value="PIAI Guide">PIAI &amp; Market Guide</option>
+            <option value="Quiz">Knowledge Quiz</option>
+            <option value="2.5% Daily Desk">2.5% Daily Profit Strategy</option>
+            <option value="General">General / Feature Request</option>
+          </select>
+          <textarea id="in-fb-text" class="inp-field" rows="3" placeholder="What confused you, what clicked, or what should we add next?"></textarea>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-emerald" onclick="submitFeedback(false)">💾 Save Feedback</button>
+            <button type="button" class="btn btn-purple" onclick="submitFeedback(true)">📲 Save &amp; Push to ntfy</button>
+          </div>
+        </div>
+        <div id="fb-status-msg" style="margin-top:8px; font-size:0.75rem; color:#059669; font-weight:700;"></div>
+        <div id="fb-history-list" style="margin-top:12px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function navigateToModule(file) {
+      window.location.href = file;
+    }
+
+    function updateISTClock() {
+      const now = new Date();
+      const d = now.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short" });
+      const t = now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+      const el = document.getElementById("hdr-clock");
+      if (el) el.textContent = `📅 ${d} · ${t} IST`;
+    }
+
+    function getTodayISTKey() {
+      return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }); // YYYY-MM-DD
+    }
+
+    function switchLearnTab(tab) {
+      ["cards", "guide", "quiz", "feedback"].forEach(k => {
+        const p = document.getElementById("panel-" + k);
+        const b = document.getElementById("btn-ltab-" + k);
+        if (p) p.classList.toggle("active", k === tab);
+        if (b) b.classList.toggle("active", k === tab);
+      });
+    }
+
+    // =========================================================================
+    // 25 HIGH-IMPACT FLASHCARDS (INDICATORS, LEVELS, OPTIONS & PIAI)
+    // =========================================================================
+    const FLASHCARDS = [
+      { id: "ind_ema", cat: "INDICATORS", q: "What does EMA 9 vs EMA 26 tell you on a 5-minute NIFTY chart?", a: "EMA 9 tracks fast short-term momentum; EMA 26 tracks the broader intraday trend. When Spot > EMA 9 > EMA 26, trend is Bullish. When Spot < EMA 9 < EMA 26, trend is Bearish.", ex: "Example: If NIFTY drops 200 pts below EMA 9, wait for a bounce back toward EMA 9 before selling calls so the bounce is your entry, not your stop-loss." },
+      { id: "ind_st", cat: "INDICATORS", q: "How do you read SuperTrend (10, 3) on an intraday chart?", a: "SuperTrend plots a trailing volatility line. Green below price = uptrend support; Red above price = downtrend resistance. A color flip on candle close signals a trend shift.", ex: "Example: When NIFTY breaks below a green SuperTrend line on a 5m close, stop selling puts and switch bias to Bearish." },
+      { id: "ind_rsi", cat: "INDICATORS", q: "What is RSI (14) and what do levels 60+ and 40- mean?", a: "RSI measures momentum from 0 to 100. Above 55–60 confirms bullish strength; below 40–45 confirms bearish pressure; 45–55 is choppy/sideways no-trade zone for directional buyers.", ex: "Example: PIAI Options blocks buying CE/PE when RSI(14) sits around 50–54 with mixed EMA & SuperTrend." },
+      { id: "ind_bb", cat: "INDICATORS", q: "What does it mean when price touches the Lower Bollinger Band (20, 2)?", a: "The stock or index is statistically stretched (~2 standard deviations below its 20-period average). Selling fresh calls or shorting right on the lower band risks a sharp snapback bounce.", ex: "Example: At NIFTY 25,531 vs Lower Band 25,507, wait for a bounce toward the middle band (EMA) instead of chasing the bottom." },
+      { id: "ind_vix", cat: "INDICATORS", q: "Why is India VIX called the 'Fear Gauge' and how does it affect option prices?", a: "India VIX measures expected 30-day volatility. Rising VIX inflates ALL option premiums (Call & Put); falling VIX crushes option premiums.", ex: "Example: If India VIX jumps +5% intraday, PIAI Pulse triggers a circuit breaker warning—option sellers face sudden spike risk." },
+      { id: "ind_vwap", cat: "INDICATORS", q: "What is VWAP and why do institutional traders watch it?", a: "Volume Weighted Average Price is the average price traded today weighted by volume. Above VWAP = buyers control the day; below VWAP = sellers control the day.", ex: "Example: A morning gap-up that falls back below VWAP is a classic 'gap-up fade'—avoid buying calls below VWAP." },
+      { id: "ind_vol", cat: "INDICATORS", q: "Why does Volume matter when a stock breaks Support or Resistance?", a: "High volume confirms real institutional participation; low-volume breakouts often fail and reverse (bull/bear traps).", ex: "Example: A stock dropping below ₹260 on heavy red volume is a genuine breakdown—do not average down into it." },
+
+      { id: "lvl_sr", cat: "LEVELS", q: "What is Support vs Resistance—and what happens when Support breaks?", a: "Support is a price floor where buyers step in; Resistance is a ceiling where sellers step in. Once strong Support breaks decisively, it flips into Resistance on the next bounce.", ex: "Example: When NIFTY broke below 25,650 EMA 26 support, 25,650–25,680 became overhead resistance." },
+      { id: "lvl_orb", cat: "LEVELS", q: "What is the 9:15–9:30 AM Opening Range (ORB) rule?", a: "The first 15 minutes have wild overnight order imbalances and fake spikes. Waiting until 9:30–9:45 AM lets the first 15m high and low establish real intraday reference levels.", ex: "Example: If NIFTY gaps up +100 pts and breaks below the first 15m candle low, expect a gap-fill sell-off." },
+      { id: "lvl_gap", cat: "LEVELS", q: "What is a 'Gap-Up Fade' and why is it dangerous for Put Sellers?", a: "When the market opens sharply higher (crushing Put prices by -50% at 9:15 AM) and then sells off to fill yesterday's close. Selling puts after a -55% put crush has awful risk-reward.", ex: "Example: Selling 25400 PE after a +100 pt gap-up red candle risks an instant +65% put spike if the gap fills." },
+      { id: "lvl_round", cat: "LEVELS", q: "Why are 500-point round strikes (23500, 24000, 25500) critical in NIFTY options?", a: "Institutional Open Interest (OI) and market-maker liquidity cluster on 500-pt round strikes, especially in next-month expiries. 50-pt strikes (like 23450) are often illiquid with huge bid-ask spreads.", ex: "Example: Kotak Neo rejects far-month 23450 PE if OI < 3,250, whereas 23500 PE fills cleanly with a ₹0.60 spread." },
+      { id: "lvl_close", cat: "LEVELS", q: "Why judge Equity Stop-Losses (like 12% SL) on the 3:15 PM Daily Close?", a: "Intraday whipsaws often dip 1–2% below a stock's stop-loss at 10:30 AM and recover by 3:15 PM. Checking the daily close avoids panic-selling the low of the day while still protecting capital.", ex: "Example: If a holding's SL is ₹261, check whether it holds ₹260 at 3:15 PM before trimming or exiting." },
+      { id: "lvl_ext", cat: "LEVELS", q: "What is an 'Extended Move' (≥ 0.70% off day high/low)?", a: "When NIFTY has already moved ~180–250+ points in one direction in a single morning, probability of a mean-reversion bounce rises sharply. Chasing at the extreme gets stopped out.", ex: "Example: PIAI Daily 2.5% Desk flips to 🟡 WAIT when NIFTY is ≥0.70% off the day's high/low." },
+
+      { id: "opt_spread", cat: "OPTIONS", q: "How does a Bear Call Credit Spread make money?", a: "You SELL a closer OTM Call and BUY a further OTM Call as protection, collecting net credit upfront. You win if NIFTY falls, stays flat, or rises slightly (staying below your short strike).", ex: "Example: SELL 25800 CE + BUY 26100 CE @ ₹79 credit → if the spread drops to ₹60.5, you pocket +₹1,200 on 1 lot." },
+      { id: "opt_wing", cat: "OPTIONS", q: "Why must you ALWAYS execute the BUY Hedge Wing FIRST in a Credit Spread?", a: "Buying the protective wing first immediately reduces margin required by 50–70% and caps your maximum possible loss from the very first second.", ex: "Example: In Kotak Strategy Bot, Leg 1 is BUY 26100 CE and Leg 2 is SELL 25800 CE." },
+      { id: "opt_delta", cat: "OPTIONS", q: "What is Option Delta and what Delta is safest for Credit Spreads?", a: "Delta estimates how many rupees an option moves per ₹1 move in NIFTY (and roughly its probability of expiring ITM). 0.18–0.22 Delta (~300 pts OTM) gives ~78–82% win probability and lower bounce noise.", ex: "Example: A 0.20 Delta spread barely moves ~8 pts on a 60-pt bounce, avoiding false stop-outs." },
+      { id: "opt_theta", cat: "OPTIONS", q: "What is Theta Decay—and who does it help?", a: "Theta is the daily rupee value an option loses purely from time passing. It works FOR option sellers (credit spreads & iron condors) and AGAINST option buyers.", ex: "Example: A 1-lot NIFTY Bear Call Spread can earn ~₹350–₹400/day in Theta even if NIFTY doesn't move." },
+      { id: "opt_slwidth", cat: "OPTIONS", q: "Why does a tight 15–19% Stop-Loss fail on 5-DTE Credit Spreads?", a: "Normal 5-minute intraday bounces easily move a 5-DTE spread 15–20% before resuming the trend. A 30–35% SL (or Underlying Spot Exit) gives the trade room to breathe.", ex: "Example: On a ₹79 spread, a 19% SL (15.4 pts) got tagged on a brief bounce right before dropping to ₹63 (+₹1,014 profit)." },
+      { id: "opt_under", cat: "OPTIONS", q: "What is Kotak Strategy Bot's 'Underlying-Based Exit'?", a: "Instead of exiting on noisy option-price spikes, Strategy Bot watches NIFTY Spot directly. For a Bear Call Spread: Take Profit = Below or equal to target spot; Stop Loss = Above or equal to SL spot.", ex: "Example: Short 25800 CE → TP: NIFTY ≤ 25,380 | SL: NIFTY ≥ 25,700. Ignores brief option IV wicks." },
+      { id: "opt_hedge", cat: "OPTIONS", q: "Why do you NEVER put a tight Stop-Loss on 1+ Month OTM Put Crash Insurance?", a: "Crash insurance is a fixed-cost seat belt (e.g. 0.2% of portfolio). Its premium paid IS your capped max loss. Putting a tight SL sells your insurance right before a real crash.", ex: "Example: 2 Lots NIFTY 25 JAN 23500 PE @ ₹51.13 = ₹6,647 max risk; roll at 15–20 DTE instead of setting an SL." },
+      { id: "opt_kill", cat: "OPTIONS", q: "What is the Daily Kill-Switch Rule?", a: "Once your daily Stop-Loss OR daily Profit Target hits, you STOP trading for the rest of the day. No 'Restart', no second entry—this prevents turning a controlled red day into a blown-up week.", ex: "Example: After a -₹998 SL hit at 11:45 AM, close the F&O tab and return fresh tomorrow at 9:30 AM." },
+
+      { id: "piai_verdict", cat: "PIAI", q: "What do the 3 Traffic-Light Verdicts on PIAI's 2.5% Daily Desk mean?", a: "🟢 GO = Live spot fresh (<120s), trend aligned, noise-safe SL. 🟡 WAIT = Extended move, opening whip window, or tight SL warning. 🔴 LOCKED = Stale price, after 2:15 PM, or kill-switch hit.", ex: "Rule: Never place a trade when the top banner is Red or Yellow." },
+      { id: "piai_p123", cat: "PIAI", q: "How do PIAI's P1 / P2 / P3 ntfy Phone Alerts work?", a: "🚨 P1 (Urgent) = Immediate Action (SL breached / Profit-Book hit). ⚠️ P2 (High) = Nearing SL / Active signal. 🟢 P3 (Normal) = Optional Buy pullbacks on healthy stocks only (> -8% overall & above SL).", ex: "Benefit: Deep-loss stocks below their SL can never trigger false 'Buy Pullback' alerts." },
+      { id: "piai_bot", cat: "PIAI", q: "Why must you ALWAYS square off a Kotak Strategy Bot trade INSIDE Strategy Bot?", a: "If you close a bot-initiated position from the regular Positions tab, Strategy Bot cannot detect the manual close and may fire an extra unintended exit order later.", ex: "Always tap the orange 'Square off' button inside the Strategy Bot screen." },
+      { id: "piai_deploy", cat: "PIAI", q: "How do you update your PIAI website directly from your iPhone?", a: "Open PIAI → Admin → Tab 5 (🔒 Vault & GitHub Deploy), select the new piai_cloudflare_deploy.zip file, and tap Push to GitHub—it commits all pages atomically via GitHub API in ~4 seconds.", ex: "Wait ~1–2 mins for GitHub Pages to rebuild, then refresh with ?v=2." }
+    ];
+
+    // =========================================================================
+    // 15 SCENARIO-BASED QUIZ QUESTIONS
+    // =========================================================================
+    const QUIZ_BANK = [
+      { q: "You're buying a 1+ month NIFTY OTM Put hedge (55 DTE) while NIFTY is at 25,600. Which strike avoids Kotak's low-OI rejection and wide spreads?", opts: ["23450 PE (50-pt strike)", "23500 PE (500-pt round strike)", "23550 PE (50-pt strike)", "Any strike using a Market order"], ans: 1, exp: "Next-month liquidity and Open Interest cluster on 500-point round strikes (23500, 23000, 24000). Always use Limit orders near live Market Depth Ask." },
+      { q: "NIFTY gaps up +100 points at 9:15 AM, Puts drop -58%, and the first 15m candle is a red rejection candle. Should you sell a Put Credit Spread right away?", opts: ["Yes, Puts are cheap so enter immediately", "No—wait for confirmation; selling puts after a -58% crush risks a gap-fill stop-out", "Double the lot size to recover faster", "Use a Market order to get in faster"], ans: 1, exp: "Selling puts right after a huge gap-up crush gives tiny credit and high risk if NIFTY fills the gap downward." },
+      { q: "In a Bear Call Credit Spread (SELL 25800 CE + BUY 26100 CE), which leg should you execute FIRST?", opts: ["SELL 25800 CE first", "BUY 26100 CE hedge wing first", "Order doesn't matter", "Only sell 25800 CE without a hedge"], ans: 1, exp: "Buying the protective wing first immediately lowers required margin by 50–70% and caps your maximum risk from second one." },
+      { q: "You entered a Bear Call Spread at ₹79 credit when NIFTY was 25,600. In Kotak Strategy Bot's 'Underlying Exit', which setting is your STOP LOSS?", opts: ["Take Profit: Above or equal to 25,700", "Stop Loss: Below or equal to 25,380", "Stop Loss: Above or equal to 25,700", "Stop Loss: Below or equal to 25,700"], ans: 2, exp: "In a Bear Call Spread you lose when NIFTY rises—so Stop Loss is 'Above or equal to 25,700' and Take Profit is 'Below or equal to 25,380'." },
+      { q: "Your 1-lot credit spread hits your -₹1,000 Stop-Loss at 11:45 AM, and 15 minutes later NIFTY drops back in your original direction. What should you do?", opts: ["Tap Restart in Strategy Bot immediately", "Double to 2 lots to make back ₹1,000", "Honor your daily kill-switch and stop trading F&O for today", "Remove the Stop-Loss next time"], ans: 2, exp: "The daily kill-switch exists specifically to prevent FOMO/revenge trades from turning a -₹1,000 day into a -₹3,000 day." },
+      { q: "Why did a 19% SL (15.4 pts on a ₹79 spread) get tagged on a brief bounce even when the daily trend stayed bearish?", opts: ["5-DTE spreads routinely fluctuate 15–20% on normal intraday noise", "Credit spreads never work on Thursdays", "Theta decay increased the loss", "The hedge wing expired early"], ans: 0, exp: "On 5-DTE spreads, a <28% SL is too tight for intraday volatility. Use ~32% SL, 300-pt OTM strikes, or Underlying Spot Exit." },
+      { q: "Which market condition is BEST for a Bear Call Credit Spread (SELL OTM Call + BUY further OTM Call)?", opts: ["NIFTY falls, stays flat, or rises only slightly below your short call", "Only if NIFTY crashes -500 points", "When NIFTY rallies +300 points", "When India VIX spikes +20%"], ans: 0, exp: "Credit spreads win in 3 of 4 scenarios (down, sideways, or mild bounce below breakeven) thanks to Theta decay." },
+      { q: "A stock in your portfolio is down -12.7% overall and trading below its 12% trailing stop-loss, and drops another -1.2% today. Should you buy it as an 'Intraday Pullback'?", opts: ["Yes, always buy every -1% dip", "No—never average down into a broken stock below its stop-loss", "Buy 2× shares to lower your average", "Hold forever without checking the close"], ans: 1, exp: "Pullback buys are only for healthy stocks (> -8% overall and above SL). Averaging into a falling knife compounds losses." },
+      { q: "What is the role of Theta Decay in your 2.5% Daily Credit Spread strategy?", opts: ["It hurts you every hour", "It reduces option prices every hour, working in your favor as a spread seller", "It only applies on expiry day at 3:29 PM", "It increases your margin requirement"], ans: 1, exp: "As a net option seller, time passing erodes option value in your favor every hour." },
+      { q: "When should you roll your 1+ Month OTM Put Crash Insurance to the next monthly expiry?", opts: ["On expiry day at 3:25 PM", "When ~15–20 DTE remains, before final-week Theta decay speeds up", "The very next day after buying", "Whenever it drops ₹2"], ans: 1, exp: "Rolling at 15–20 DTE avoids rapid final-2-week Theta burn while keeping continuous crash protection." },
+      { q: "Why should you NEVER square off a Kotak Strategy Bot trade from the regular Positions tab?", opts: ["Brokerage is 10× higher", "Strategy Bot cannot track manual exits outside the bot and may fire an extra order later", "Kotak blocks all Positions tab orders", "It converts NRML to CNC"], ans: 1, exp: "Always exit Strategy Bot trades using the Square off button inside Strategy Bot to keep automation in sync." },
+      { q: "NIFTY has already dropped -240 points (-0.95%) from the morning high and is sitting right on the Lower Bollinger Band. What does PIAI's 2.5% Desk tell you?", opts: ["🟢 GO — Sell calls immediately at the bottom", "🟡 WAIT — Extended drop; wait for a bounce toward EMA 9 before entering", "Buy 10 lots of ATM Calls", "Switch to an Iron Condor immediately"], ans: 1, exp: "Chasing at the extreme bottom risks getting stopped out on a normal bounce toward EMA 9." },
+      { q: "What does a 🚨 P1 alert in PIAI's structured ntfy notifications mean?", opts: ["Optional healthy stock pullback", "Immediate Action required (Stop-Loss breached or Profit-Book target hit)", "Weekend newsletter", "Broker API token saved"], ans: 1, exp: "P1 Urgent alerts are reserved strictly for high-priority immediate actions (SL exits / Profit booking)." },
+      { q: "Why does PIAI's 2.5% Daily Desk lock execution with 🔴 NO TRADE if the live feed is >120 seconds old or past 2:15 PM IST?", opts: ["To prevent trading off stale spot prices or entering too late before closing volatility", "Because NSE closes at 2:15 PM", "Because Cloudflare Workers turn off at 2:15 PM", "To save battery"], ans: 0, exp: "Trading off stale spot prices picks wrong strikes (even deep ITM), and entering after 2:15 PM leaves no time for intraday Theta." },
+      { q: "When does a Trailing Stop-Loss actually help on a Credit Spread?", opts: ["Before the trade goes into profit", "Once the trade is already nicely in profit (+50% of target) to lock in breakeven", "To prevent a gap-up opening", "It replaces the initial Stop-Loss"], ans: 1, exp: "Trailing SL locks in profit once you're well green; it does not prevent an initial bounce from tagging a tight starting SL." }
+    ];
+
+    // =========================================================================
+    // PERSISTENT STATE (STREAK, DAILY 5, REMINDER, TOPICS, FEEDBACK)
+    // =========================================================================
+    const KEY_LEARN = "piai_learn_progress_v1";
+    const KEY_TOPICS = "piai_learn_topics_v1";
+    const KEY_FEEDBACK = "piai_learn_feedback_v1";
+
+    const DEFAULT_TOPICS = [
+      { id: "t1", title: "How to Read Option Chain OI & Put-Call Ratio (PCR)", votes: 5 },
+      { id: "t2", title: "Decoding FII / DII Cash & Index Futures Data", votes: 4 },
+      { id: "t3", title: "When & How to Adjust an Iron Condor When One Side Is Tested", votes: 4 },
+      { id: "t4", title: "Indian Tax-Loss Harvesting (LTCG / STCG / F&O Offset Rules)", votes: 3 },
+      { id: "t5", title: "Top 5 Candlestick Reversal Traps at Key Support/Resistance", votes: 3 }
+    ];
+
+    function loadLearnState() {
+      try {
+        const raw = localStorage.getItem(KEY_LEARN);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { streak: 0, lastCompletedDate: "", dailyDoneByDate: {}, masteredIds: [], reminderTime: "08:30", bestQuizPct: null };
+    }
+    function saveLearnState(st) {
+      try { localStorage.setItem(KEY_LEARN, JSON.stringify(st)); } catch (e) {}
+    }
+
+    let learnState = loadLearnState();
+    let activeCat = "ALL";
+    let filteredCards = FLASHCARDS.slice();
+    let cardIdx = 0;
+
+    function updateDailyProgressUI() {
+      const today = getTodayISTKey();
+      const doneList = Array.isArray(learnState.dailyDoneByDate[today]) ? learnState.dailyDoneByDate[today] : [];
+      const count = doneList.length;
+      const pct = Math.min(100, Math.round((count / 5) * 100));
+
+      const fill = document.getElementById("daily-progress-fill");
+      const badge = document.getElementById("daily-goal-badge");
+      const sub = document.getElementById("daily-goal-sub");
+      const hdr = document.getElementById("hdr-streak-pill");
+
+      if (fill) fill.style.width = pct + "%";
+      if (badge) {
+        badge.textContent = count >= 5 ? `✅ ${count} / 5 Daily Goal Hit!` : `${count} / 5 Completed Today`;
+        badge.className = count >= 5 ? "badge badge-green" : "badge badge-blue";
+      }
+      if (sub) {
+        sub.textContent = count >= 5
+          ? `Awesome consistency! You completed your daily 5 flashcards (${learnState.streak}-day streak). Test yourself in Tab 3 (Quiz)!`
+          : `${Math.max(0, 5 - count)} more flashcard${5 - count === 1 ? "" : "s"} to complete today's habit and extend your streak.`;
+      }
+      if (hdr) hdr.textContent = `🔥 ${learnState.streak}-Day Streak · ${count}/5 Today`;
+
+      const remInput = document.getElementById("in-rem-time");
+      if (remInput && learnState.reminderTime) remInput.value = learnState.reminderTime;
+      const remBadge = document.getElementById("reminder-status-badge");
+      if (remBadge && learnState.reminderTime) remBadge.textContent = `Scheduled: ${learnState.reminderTime} IST`;
+
+      const bestBadge = document.getElementById("quiz-best-badge");
+      if (bestBadge && learnState.bestQuizPct !== null) bestBadge.textContent = `Best Score: ${learnState.bestQuizPct}%`;
+    }
+
+    function setFlashcardCategory(cat, btnEl) {
+      activeCat = cat;
+      filteredCards = cat === "ALL" ? FLASHCARDS.slice() : FLASHCARDS.filter(c => c.cat === cat);
+      cardIdx = 0;
+      document.querySelectorAll("#fc-filter-row .chip").forEach(c => c.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      renderFlashcard();
+    }
+
+    function renderFlashcard() {
+      if (!filteredCards.length) return;
+      const c = filteredCards[cardIdx % filteredCards.length];
+      const box = document.getElementById("flashcard-stage");
+      if (box) box.classList.remove("flipped");
+      document.getElementById("fc-counter-badge").textContent = `Card ${(cardIdx % filteredCards.length) + 1} of ${filteredCards.length}`;
+      document.getElementById("fc-cat-tag").textContent = c.cat;
+      document.getElementById("fc-question").textContent = c.q;
+      document.getElementById("fc-answer-text").textContent = c.a;
+      document.getElementById("fc-example-text").textContent = "💡 " + c.ex;
+      const isMastered = (learnState.masteredIds || []).includes(c.id);
+      document.getElementById("fc-mastered-tag").textContent = isMastered ? "Status: ✅ Mastered" : "Status: 📘 Learning";
+      document.getElementById("fc-tap-hint").textContent = "👆 Tap card to reveal answer";
+    }
+
+    function toggleFlipFlashcard() {
+      const box = document.getElementById("flashcard-stage");
+      if (!box) return;
+      const flipped = box.classList.toggle("flipped");
+      document.getElementById("fc-tap-hint").textContent = flipped ? "✅ Answer Revealed — Tap 'Got It' below" : "👆 Tap card to reveal answer";
+    }
+
+    function nextFlashcard() {
+      cardIdx = (cardIdx + 1) % filteredCards.length;
+      renderFlashcard();
+    }
+
+    function prevFlashcard() {
+      cardIdx = (cardIdx - 1 + filteredCards.length) % filteredCards.length;
+      renderFlashcard();
+    }
+
+    function markCurrentCardLearned() {
+      const c = filteredCards[cardIdx % filteredCards.length];
+      const today = getTodayISTKey();
+      if (!learnState.dailyDoneByDate) learnState.dailyDoneByDate = {};
+      if (!Array.isArray(learnState.dailyDoneByDate[today])) learnState.dailyDoneByDate[today] = [];
+      if (!learnState.dailyDoneByDate[today].includes(c.id)) {
+        learnState.dailyDoneByDate[today].push(c.id);
+      }
+      if (!Array.isArray(learnState.masteredIds)) learnState.masteredIds = [];
+      if (!learnState.masteredIds.includes(c.id)) learnState.masteredIds.push(c.id);
+
+      // Update streak when hitting 5 cards today
+      if (learnState.dailyDoneByDate[today].length >= 5 && learnState.lastCompletedDate !== today) {
+        const yest = new Date(Date.now() - 86400000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+        learnState.streak = (learnState.lastCompletedDate === yest) ? (learnState.streak + 1) : Math.max(1, learnState.streak + (learnState.lastCompletedDate ? 0 : 1));
+        if (learnState.lastCompletedDate && learnState.lastCompletedDate !== yest) learnState.streak = 1;
+        learnState.lastCompletedDate = today;
+      }
+      saveLearnState(learnState);
+      updateDailyProgressUI();
+      nextFlashcard();
+    }
+
+    // =========================================================================
+    // DAILY REMINDER (LOCAL + NTFY PHONE PUSH + RECURRING IPHONE .ICS CALENDAR)
+    // =========================================================================
+    function getSavedNtfyTopic() {
+      try {
+        const raw = localStorage.getItem("piai_secure_alert_contacts_v1");
+        if (raw) {
+          const obj = JSON.parse(raw);
+          if (obj && obj.ntfyTopic) return String(obj.ntfyTopic).replace(/[^a-zA-Z0-9_-]/g, "");
+        }
+      } catch (e) {}
+      return "";
+    }
+
+    function saveDailyReminder() {
+      const val = document.getElementById("in-rem-time")?.value || "08:30";
+      learnState.reminderTime = val;
+      saveLearnState(learnState);
+      updateDailyProgressUI();
+      const msg = document.getElementById("reminder-msg");
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+      }
+      if (msg) msg.innerHTML = `<span style="color:#059669; font-weight:700;">✅ Daily reminder saved for ${val} IST. Tip: Tap 'Add Recurring iPhone Calendar Alert (.ics)' so iOS rings even when Chrome is closed!</span>`;
+    }
+
+    async function sendNtfyLearningReminder() {
+      const msg = document.getElementById("reminder-msg");
+      const topic = getSavedNtfyTopic();
+      if (!topic) {
+        if (msg) msg.innerHTML = '<span style="color:#d97706; font-weight:700;">⚠️ No ntfy topic saved yet—set your ntfy topic in Admin → Tab 4 (Dynamic Alerts) first.</span>';
+        return;
+      }
+      const today = getTodayISTKey();
+      const done = (learnState.dailyDoneByDate[today] || []).length;
+      const body = `🎓 PIAI Daily 5-Flashcard Reminder (${done}/5 done today · ${learnState.streak}-day streak)\nTake 3 minutes before market open to review 5 indicator & risk flashcards!`;
+      try {
+        const res = await fetch("https://ntfy.sh/" + encodeURIComponent(topic), {
+          method: "POST",
+          headers: { "Title": "🎓 Daily 5 Flashcards Reminder · PIAI", "Priority": "default", "Tags": "books,bell" },
+          body
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        if (msg) msg.innerHTML = `<span style="color:#059669; font-weight:700;">✅ Sent learning reminder to your phone via ntfy (<code>${topic}</code>)!</span>`;
+      } catch (e) {
+        if (msg) msg.innerHTML = `<span style="color:#dc2626; font-weight:700;">🔴 Could not send ntfy push: ${e.message}</span>`;
+      }
+    }
+
+    function downloadDailyReminderICS() {
+      const tVal = (document.getElementById("in-rem-time")?.value || "08:30").replace(":", "");
+      const todayCompact = getTodayISTKey().replace(/-/g, "");
+      const ics = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//PIAI Academy//Daily Flashcards//EN",
+        "BEGIN:VEVENT",
+        `DTSTART;TZID=Asia/Kolkata:${todayCompact}T${tVal}00`,
+        "DURATION:PT10M",
+        "RRULE:FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR",
+        "SUMMARY:🎓 PIAI Daily 5 Stock Market Flashcards",
+        "DESCRIPTION:Open PIAI -> Learn tab and complete your 5 daily flashcards on indicators, key levels, and options risk rules.",
+        "BEGIN:VALARM",
+        "TRIGGER:PT0M",
+        "ACTION:DISPLAY",
+        "DESCRIPTION:Time for your 5 daily PIAI stock market flashcards!",
+        "END:VALARM",
+        "END:VEVENT",
+        "END:VCALENDAR"
+      ].join("\r\n");
+      const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "PIAI_Daily_5_Flashcards_Reminder.ics";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const msg = document.getElementById("reminder-msg");
+      if (msg) msg.innerHTML = '<span style="color:#059669; font-weight:700;">📅 Downloaded recurring Mon–Fri calendar reminder (.ics). Open it on iPhone to add to Apple Calendar!</span>';
+    }
+
+    // =========================================================================
+    // INTERACTIVE QUIZ ENGINE
+    // =========================================================================
+    let quizQs = [];
+    let quizPos = 0;
+    let quizScore = 0;
+    let quizAnswered = false;
+
+    function startQuiz(count = 5) {
+      const pool = QUIZ_BANK.slice().sort(() => Math.random() - 0.5);
+      quizQs = pool.slice(0, Math.min(count, pool.length));
+      quizPos = 0;
+      quizScore = 0;
+      quizAnswered = false;
+      renderQuizQuestion();
+    }
+
+    function renderQuizQuestion() {
+      const stage = document.getElementById("quiz-stage");
+      if (!stage) return;
+      if (quizPos >= quizQs.length) {
+        const pct = Math.round((quizScore / quizQs.length) * 100);
+        if (learnState.bestQuizPct === null || pct > learnState.bestQuizPct) {
+          learnState.bestQuizPct = pct;
+          saveLearnState(learnState);
+          updateDailyProgressUI();
+        }
+        const verdict = pct >= 80 ? "🏆 Sharp instincts—you're ready for disciplined live execution!" : pct >= 60 ? "👍 Solid foundation—review the missed cards in Tab 1!" : "📘 Good warmup—run through 5 flashcards in Tab 1 and retry!";
+        stage.innerHTML = `
+          <div style="text-align:center; padding:18px 10px;">
+            <div style="font-size:1.5rem; font-weight:800; color:${pct >= 80 ? "#059669" : "#2563eb"};">Score: ${quizScore} / ${quizQs.length} (${pct}%)</div>
+            <p style="font-size:0.86rem; color:#334155; margin:8px 0 14px;">${verdict}</p>
+            <button type="button" class="btn btn-primary" onclick="startQuiz(${quizQs.length})">🔁 Retake Quiz</button>
+            <button type="button" class="btn btn-emerald" onclick="switchLearnTab('cards')">🃏 Back to Flashcards</button>
+          </div>`;
+        return;
+      }
+      const qObj = quizQs[quizPos];
+      quizAnswered = false;
+      stage.innerHTML = `
+        <div style="display:flex; justify-content:space-between; font-size:0.76rem; font-weight:700; color:#475569; margin-bottom:8px;">
+          <span>Question ${quizPos + 1} of ${quizQs.length}</span>
+          <span>Current Score: ${quizScore}</span>
+        </div>
+        <div style="font-size:0.95rem; font-weight:800; color:#0f172a; margin-bottom:12px;">${qObj.q}</div>
+        <div id="quiz-opts-wrap">
+          ${qObj.opts.map((o, idx) => `<button type="button" class="quiz-opt" id="qopt-${idx}" onclick="selectQuizOption(${idx})">${String.fromCharCode(65 + idx)}. ${o}</button>`).join("")}
+        </div>
+        <div id="quiz-exp-box" style="display:none; margin-top:10px; padding:10px 12px; border-radius:10px; font-size:0.8rem;"></div>
+        <div style="margin-top:10px; display:flex; justify-content:flex-end;">
+          <button type="button" class="btn btn-primary" id="btn-quiz-next" style="display:none;" onclick="nextQuizQuestion()">Next Question ➡️</button>
+        </div>`;
+    }
+
+    function selectQuizOption(idx) {
+      if (quizAnswered) return;
+      quizAnswered = true;
+      const qObj = quizQs[quizPos];
+      const isRight = idx === qObj.ans;
+      if (isRight) quizScore++;
+
+      qObj.opts.forEach((_, i) => {
+        const b = document.getElementById("qopt-" + i);
+        if (!b) return;
+        b.disabled = true;
+        if (i === qObj.ans) b.classList.add("correct");
+        else if (i === idx && !isRight) b.classList.add("wrong");
+      });
+
+      const exp = document.getElementById("quiz-exp-box");
+      if (exp) {
+        exp.style.display = "block";
+        exp.style.background = isRight ? "#ecfdf5" : "#fef2f2";
+        exp.style.border = isRight ? "1px solid #a7f3d0" : "1px solid #fecaca";
+        exp.style.color = isRight ? "#065f46" : "#991b1b";
+        exp.innerHTML = `<strong>${isRight ? "✅ Correct!" : "❌ Not quite."}</strong> ${qObj.exp}`;
+      }
+      const nextBtn = document.getElementById("btn-quiz-next");
+      if (nextBtn) {
+        nextBtn.style.display = "inline-flex";
+        nextBtn.textContent = quizPos + 1 >= quizQs.length ? "🏁 View Final Score" : "Next Question ➡️";
+      }
+    }
+
+    function nextQuizQuestion() {
+      quizPos++;
+      renderQuizQuestion();
+    }
+
+    // =========================================================================
+    // TOPIC SUGGESTIONS & FEEDBACK MECHANISM
+    // =========================================================================
+    function loadTopics() {
+      try {
+        const raw = localStorage.getItem(KEY_TOPICS);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return DEFAULT_TOPICS.slice();
+    }
+    function saveTopics(list) {
+      try { localStorage.setItem(KEY_TOPICS, JSON.stringify(list)); } catch (e) {}
+    }
+
+    function renderTopics() {
+      const list = loadTopics().sort((a, b) => b.votes - a.votes);
+      const wrap = document.getElementById("topics-list-container");
+      if (!wrap) return;
+      wrap.innerHTML = list.map(t => `
+        <div class="topic-row">
+          <div style="font-size:0.82rem; font-weight:700; color:#0f172a;">${t.title}</div>
+          <button type="button" class="btn btn-secondary" style="padding:4px 10px; font-size:0.74rem;" onclick="upvoteTopic('${t.id}')">👍 ${t.votes}</button>
+        </div>
+      `).join("");
+    }
+
+    function upvoteTopic(id) {
+      const list = loadTopics();
+      const item = list.find(t => t.id === id);
+      if (item) { item.votes = (item.votes || 0) + 1; saveTopics(list); renderTopics(); }
+    }
+
+    function addCustomTopicSuggestion() {
+      const inp = document.getElementById("in-new-topic");
+      const val = (inp?.value || "").trim();
+      if (!val) return;
+      const list = loadTopics();
+      list.unshift({ id: "u_" + Date.now(), title: val, votes: 1 });
+      saveTopics(list);
+      inp.value = "";
+      renderTopics();
+    }
+
+    let selectedRating = 5;
+    function setRating(n) {
+      selectedRating = n;
+      document.querySelectorAll("#star-row .star-btn").forEach((b, i) => {
+        b.classList.toggle("lit", i < n);
+      });
+    }
+
+    function loadFeedbackList() {
+      try {
+        const raw = localStorage.getItem(KEY_FEEDBACK);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return [];
+    }
+
+    function renderFeedbackHistory() {
+      const list = loadFeedbackList();
+      const wrap = document.getElementById("fb-history-list");
+      if (!wrap) return;
+      if (!list.length) {
+        wrap.innerHTML = '<div style="font-size:0.75rem; color:#64748b;">No feedback saved yet.</div>';
+        return;
+      }
+      wrap.innerHTML = list.slice(0, 10).map(f => `
+        <div style="padding:8px 10px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; margin-bottom:6px; font-size:0.77rem;">
+          <div style="display:flex; justify-content:space-between; font-weight:700; color:#0f172a;">
+            <span>${"★".repeat(f.rating)} · ${f.area}</span>
+            <span style="color:#64748b; font-weight:500;">${f.date}</span>
+          </div>
+          <div style="color:#334155; margin-top:3px;">${f.text}</div>
+        </div>
+      `).join("");
+    }
+
+    async function submitFeedback(pushNtfy = false) {
+      const area = document.getElementById("sel-fb-area")?.value || "General";
+      const text = (document.getElementById("in-fb-text")?.value || "").trim();
+      const st = document.getElementById("fb-status-msg");
+      if (!text) {
+        if (st) { st.style.color = "#dc2626"; st.textContent = "⚠️ Please write a short comment or note before saving."; }
+        return;
+      }
+      const entry = {
+        rating: selectedRating,
+        area,
+        text,
+        date: new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+      };
+      const list = loadFeedbackList();
+      list.unshift(entry);
+      try { localStorage.setItem(KEY_FEEDBACK, JSON.stringify(list)); } catch (e) {}
+      document.getElementById("in-fb-text").value = "";
+      renderFeedbackHistory();
+
+      if (pushNtfy) {
+        const topic = getSavedNtfyTopic();
+        if (topic) {
+          try {
+            await fetch("https://ntfy.sh/" + encodeURIComponent(topic), {
+              method: "POST",
+              headers: { "Title": `💬 PIAI Learn Feedback (${selectedRating}★ · ${area})`, "Priority": "low" },
+              body: text
+            });
+            if (st) { st.style.color = "#059669"; st.textContent = "✅ Feedback saved locally & pushed to ntfy!"; }
+            return;
+          } catch (e) {}
+        }
+      }
+      if (st) { st.style.color = "#059669"; st.textContent = "✅ Feedback saved locally!"; }
+    }
+
+    function copyFeedbackSummary() {
+      const fb = loadFeedbackList();
+      const topics = loadTopics();
+      const txt = [
+        "=== PIAI ACADEMY FEEDBACK & TOPIC REQUESTS ===",
+        "Top Voted Topics:",
+        ...topics.slice(0, 8).map(t => `  • [${t.votes} votes] ${t.title}`),
+        "",
+        "Saved Feedback:",
+        ...(fb.length ? fb.map(f => `  • (${f.rating}★ | ${f.area} | ${f.date}): ${f.text}`) : ["  • None yet"])
+      ].join("\n");
+      try { navigator.clipboard.writeText(txt); } catch (e) {}
+      const st = document.getElementById("fb-status-msg");
+      if (st) { st.style.color = "#2563eb"; st.textContent = "📋 Copied all feedback & topic suggestions to clipboard!"; }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      updateISTClock();
+      setInterval(updateISTClock, 30000);
+      updateDailyProgressUI();
+      renderFlashcard();
+      startQuiz(5);
+      renderTopics();
+      renderFeedbackHistory();
+    });
+  </script>
+</body>
+</html>
