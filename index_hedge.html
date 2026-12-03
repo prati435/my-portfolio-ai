@@ -6048,7 +6048,7 @@
 
     const expInfo = pickMonthlyPlusExpiryForHedge(spec, minDte);
     const expBadge = document.getElementById("hedge-expiry-badge");
-    if (expBadge) expBadge.textContent = `${uKey} ${spot.toLocaleString("en-IN")} (VIX ${vix.toFixed(1)}) · ${expInfo.label} (${expInfo.dte} DTE)`;
+    if (expBadge) expBadge.textContent = `${(spotObj && spotObj.isLive) ? "🟢 LIVE" : "⚠️ SYNCING"} ${uKey} ${spot.toLocaleString("en-IN")} (VIX ${vix.toFixed(1)}) · ${expInfo.label} (${expInfo.dte} DTE)`;
 
     const notionalPerLot = spot * spec.lot;
     const betaAdjustedExposure = portVal * beta;

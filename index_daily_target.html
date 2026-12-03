@@ -321,6 +321,20 @@
 
   <main class="container">
     <!-- Dynamic Risk Reality Banner -->
+    <!-- FOOLPROOF LIVE ACTION VERDICT (ZERO STALE DATA) -->
+    <section id="foolproof-verdict-card" class="card" style="border:2px solid #dc2626; background:#fef2f2; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span id="verdict-badge" style="font-size:0.86rem; font-weight:800; padding:4px 10px; border-radius:999px; background:#dc2626; color:#fff;">🔴 SYNCING LIVE PRICE...</span>
+          <span id="verdict-freshness" style="font-size:0.74rem; font-weight:700; color:#991b1b;">Waiting for live Cloudflare Worker feed</span>
+        </div>
+        <button type="button" class="btn btn-primary" style="padding:5px 11px; font-size:0.74rem;" onclick="syncDailyLiveSpot(true)">🔄 Sync Live Now</button>
+      </div>
+      <div id="verdict-headline" style="font-size:0.88rem; font-weight:800; color:#0f172a; margin-bottom:4px;">Execution locked until live index spot is verified.</div>
+      <div id="verdict-reason" style="font-size:0.76rem; color:#334155; line-height:1.45;"></div>
+      <div id="foolproof-steps-box" style="margin-top:10px; padding:10px 12px; border-radius:10px; background:#ffffff; border:1px solid #cbd5e1; font-size:0.76rem; color:#0f172a; line-height:1.55;"></div>
+    </section>
+
     <div id="risk-reality-banner" class="alert-strip" style="background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46;"></div>
 
     <!-- Top 4 Daily Profit-Booking KPIs -->
@@ -560,6 +574,8 @@
     let dailySpotManuallyEdited = false;
     let dailyBiasManuallyEdited = false;
     let lastLiveTrendNote = "";
+    let lastLiveSpotTs = 0;
+    let lastLiveDetectedObj = null;
 
     function markDailySpotManual() {
       dailySpotManuallyEdited = true;
@@ -672,7 +688,9 @@
           const nowT = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
           if (pill) { pill.textContent = `🟢 Live ${rounded.toLocaleString("en-IN")} · ${nowT}`; pill.style.color = "#059669"; }
 
+          lastLiveSpotTs = Date.now();
           const detected = detectAutoMarketBias(closes, rounded, prevClose, dayHigh, dayLow);
+          lastLiveDetectedObj = { ...detected, price: rounded, prevClose, dayHigh, dayLow };
           lastLiveTrendNote = `${detected.reason}.${detected.reversalWarn}`;
           if (!dailyBiasManuallyEdited) {
             const biasEl = document.getElementById("sel-bias");
@@ -809,6 +827,108 @@
       return { atm, legs };
     }
 
+
+    function getISTMinutesNow() {
+      const istStr = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false });
+      const [hh, mm] = istStr.split(":").map(Number);
+      return (hh * 60) + mm;
+    }
+
+    function renderFoolproofVerdict(p) {
+      const card = document.getElementById("foolproof-verdict-card");
+      const badge = document.getElementById("verdict-badge");
+      const fresh = document.getElementById("verdict-freshness");
+      const head = document.getElementById("verdict-headline");
+      const reason = document.getElementById("verdict-reason");
+      const stepsBox = document.getElementById("foolproof-steps-box");
+      if (!card || !badge || !head || !stepsBox) return;
+
+      const ageSec = lastLiveSpotTs > 0 ? Math.floor((Date.now() - lastLiveSpotTs) / 1000) : 9999;
+      const isFresh = (lastLiveSpotTs > 0 && ageSec <= 120) || dailySpotManuallyEdited;
+      const istMins = getISTMinutesNow();
+      const isPreOpenOrWhip = istMins >= (9 * 60 + 15) && istMins < (9 * 60 + 30);
+      const isTooLate = istMins >= (14 * 60 + 15) && istMins <= (15 * 60 + 30);
+      const isExtended = !!(lastLiveDetectedObj && lastLiveDetectedObj.reversalWarn && lastLiveDetectedObj.reversalWarn.includes("Extended"));
+      const isGapFade = !!(lastLiveDetectedObj && lastLiveDetectedObj.reversalWarn && lastLiveDetectedObj.reversalWarn.includes("Gap-up fade"));
+
+      // Check if today's session kill-switch was hit in logger
+      let killSwitchHit = false;
+      try {
+        const log = typeof loadDailySessionLog === "function" ? loadDailySessionLog() : null;
+        if (log && Array.isArray(log.trades)) {
+          const dayPnl = log.trades.reduce((a, t) => a + (Number(t.pnl) || 0), 0);
+          if (dayPnl <= -p.netSlRs || dayPnl >= p.netTargetRs) killSwitchHit = true;
+        }
+      } catch (e) {}
+
+      let state = "GO"; // GO | WAIT | STOP
+      let headlineTxt = "";
+      let reasonTxt = "";
+
+      if (!isFresh) {
+        state = "STOP";
+        headlineTxt = "DO NOT ENTER — Live price is stale or not synced yet.";
+        reasonTxt = "Tap '🔄 Sync Live Now' (and ensure your Cloudflare Worker URL is saved in Admin Tab 1). Never place options off an outdated spot price.";
+      } else if (killSwitchHit) {
+        state = "STOP";
+        headlineTxt = "DO NOT ENTER — Today's Daily Target or Kill-Switch SL is already hit.";
+        reasonTxt = "Protect your capital—no second trades or revenge trades today. Come back fresh tomorrow at 9:30 AM.";
+      } else if (isTooLate) {
+        state = "STOP";
+        headlineTxt = "DO NOT ENTER — Past 2:15 PM IST (too late for new intraday spreads).";
+        reasonTxt = "Manage/exit existing positions by 2:50–3:10 PM IST to avoid closing volatility and overnight gap risk.";
+      } else if (isPreOpenOrWhip) {
+        state = "WAIT";
+        headlineTxt = "WAIT UNTIL 9:30 AM IST — Opening volatility window.";
+        reasonTxt = "Let the first 15-minute candle close before choosing Bullish vs Bearish strikes.";
+      } else if (isExtended || isGapFade) {
+        state = "WAIT";
+        headlineTxt = "WAIT FOR PULLBACK — Move is already extended (do not chase).";
+        reasonTxt = lastLiveTrendNote || "Wait for a pullback toward EMA(9) so the bounce is your entry instead of your stop-loss.";
+      } else if (p.isSell && p.slPctOfCredit < 28) {
+        state = "WAIT";
+        headlineTxt = `ADJUST SL BEFORE ENTERING — Current SL is too tight (${p.slPctOfCredit.toFixed(0)}% of credit).`;
+        reasonTxt = `A <28% SL gets tagged by normal intraday bounces. Widen SL to ~32% (-₹${p.noiseSafeSlRs.toLocaleString("en-IN")}) or switch to 1 Lot, or use Kotak's Spike-Proof Underlying Exit below.`;
+      } else {
+        state = "GO";
+        headlineTxt = `READY TO ENTER — ${p.idx} ${p.spot.toLocaleString("en-IN")} (${p.bias} · Live Verified).`;
+        reasonTxt = lastLiveTrendNote || "Live trend aligned, noise-safe OTM strikes selected, and risk capped.";
+      }
+
+      if (state === "GO") {
+        card.style.borderColor = "#059669"; card.style.background = "#ecfdf5";
+        badge.style.background = "#059669"; badge.textContent = "🟢 GO — SAFE TO ENTER";
+      } else if (state === "WAIT") {
+        card.style.borderColor = "#d97706"; card.style.background = "#fffbeb";
+        badge.style.background = "#d97706"; badge.textContent = "🟡 WAIT — DO NOT CHASE";
+      } else {
+        card.style.borderColor = "#dc2626"; card.style.background = "#fef2f2";
+        badge.style.background = "#dc2626"; badge.textContent = "🔴 NO TRADE — LOCKED";
+      }
+
+      if (fresh) {
+        fresh.textContent = dailySpotManuallyEdited
+          ? `✏️ Manual Spot: ${p.spot.toLocaleString("en-IN")}`
+          : (lastLiveSpotTs > 0 ? `🟢 Live ${p.spot.toLocaleString("en-IN")} (${ageSec}s ago)` : "🔴 Not synced yet");
+        fresh.style.color = isFresh ? "#065f46" : "#991b1b";
+      }
+      head.textContent = headlineTxt;
+      reason.textContent = reasonTxt;
+
+      // Render crystal-clear 4-step Kotak Strategy Bot guide right on screen
+      const legsList = (p.chainLegs || []).map(l => `<strong>${l.order}:</strong> ${l.action} <code>${l.contract}</code> (${l.qtyText})`).join("<br>");
+      stepsBox.innerHTML = `
+        <div style="font-weight:800; color:#1e3a8a; margin-bottom:6px;">📋 Foolproof 4-Step Kotak Strategy Bot Checklist (${p.lots} Lot${p.lots > 1 ? "s" : ""} = ${p.totalQty} Qty):</div>
+        <div><strong>Step 1 — Add Legs (Exact Order):</strong><br>${legsList}</div>
+        <div style="margin-top:5px;"><strong>Step 2 — Entry Tab:</strong> Keep <em>Trigger based on</em> = <strong>Price</strong> → Limit near live <code>Strategy LTP</code> (never Market).</div>
+        <div style="margin-top:5px;"><strong>Step 3 — Exit Tab (Pick ONE):</strong><br>
+          • <strong>Points/Rupees:</strong> Take Profit <strong>+₹${(p.netTargetRs + p.approxCharges).toLocaleString("en-IN")}</strong> · Stop Loss <strong>-₹${(p.isSell && p.slPctOfCredit < 28 ? p.noiseSafeSlRs : p.netSlRs).toLocaleString("en-IN")}</strong><br>
+          • <strong>Spike-Proof Underlying (Spot):</strong> <strong>${p.underlyingExitLabel}</strong>
+        </div>
+        <div style="margin-top:5px;"><strong>Step 4 — Auto Time-Exit:</strong> Set Exit Time to <strong>02:50 PM IST</strong> today (zero overnight gap risk). Always square off inside Strategy Bot.</div>
+      `;
+    }
+
     function recalcDailyPlan() {
       const tradeCap = Math.max(25000, parseFloat(document.getElementById("in-cap").value) || 100000);
       const totalAcct = Math.max(tradeCap, parseFloat(document.getElementById("in-total-acct").value) || 500000);
@@ -899,37 +1019,46 @@
       const expBadgeEl = document.getElementById("chain-expiry-badge");
       if (expBadgeEl) expBadgeEl.textContent = `${idx} · ${exp.label} (${exp.kind} · ${exp.dte} DTE)`;
 
-      // Underlying Spot-Based Exit (Spike-Proof SL for Kotak Strategy Bot)
+      // Underlying Spot-Based Exit (Exact Kotak Strategy Bot TP & SL Dropdown Values)
       const spotBuf = idx === "NIFTY" ? 100 : idx === "BANKNIFTY" ? 200 : 300;
+      const tpMovePts = idx === "NIFTY" ? 130 : idx === "BANKNIFTY" ? 280 : 420;
       const otmDistCalc = idx === "NIFTY" ? 300 : idx === "BANKNIFTY" ? 600 : 900;
       let underlyingExitLabel = "";
       let underlyingExitRule = "";
-      if (mode === "BUY_OPT") {
-        const stopPts = Math.round(spot * 0.0045);
-        if (bias === "BEARISH") {
-          const lvl = Math.round(spot + stopPts);
-          underlyingExitLabel = `${idx} Spot ≥ ${lvl.toLocaleString("en-IN")}`;
-          underlyingExitRule = `Kotak Strategy Bot → Exit → Underlying: exit if ${idx} Spot closes above ${lvl.toLocaleString("en-IN")} (ignores fake option wicks).`;
-        } else {
-          const lvl = Math.round(spot - stopPts);
-          underlyingExitLabel = `${idx} Spot ≤ ${lvl.toLocaleString("en-IN")}`;
-          underlyingExitRule = `Kotak Strategy Bot → Exit → Underlying: exit if ${idx} Spot closes below ${lvl.toLocaleString("en-IN")} (ignores fake option wicks).`;
-        }
-      } else if (bias === "BEARISH") {
-        const shortCE = chainObj.atm + otmDistCalc;
-        const trigLvl = shortCE - spotBuf;
-        underlyingExitLabel = `${idx} Spot ≥ ${trigLvl.toLocaleString("en-IN")}`;
-        underlyingExitRule = `Kotak Strategy Bot → Exit → Underlying: exit if ${idx} Spot ≥ ${trigLvl.toLocaleString("en-IN")} (${spotBuf} pts before short ${shortCE} CE). Filters out fake option IV spikes.`;
+      let kotakUnderlyingLines = [];
+      const rnd5 = v => Math.round(v / 5) * 5;
+
+      if (bias === "BEARISH") {
+        const tpLvl = rnd5(spot - tpMovePts);
+        const slLvl = mode === "BUY_OPT" ? rnd5(spot + spotBuf) : (chainObj.atm + otmDistCalc - spotBuf);
+        underlyingExitLabel = `TP: ≤ ${tpLvl.toLocaleString("en-IN")} | SL: ≥ ${slLvl.toLocaleString("en-IN")}`;
+        underlyingExitRule = `Kotak Exit → Underlying: Take Profit = Below or equal to ${tpLvl} | Stop Loss = Above or equal to ${slLvl}.`;
+        kotakUnderlyingLines = [
+          `   [OR Option B — Spike-Proof Underlying Exit in Strategy Bot]:`,
+          `   - Set "TP/SL based on" -> Underlying (Spot):`,
+          `     • Take Profit:  Execute when [Below or equal to] -> ${tpLvl}  (NIFTY drops -> Call Spread wins)`,
+          `     • Stop Loss:    Execute when [Above or equal to] -> ${slLvl}  (NIFTY rises -> Exit before short call)`
+        ];
       } else if (bias === "BULLISH") {
-        const shortPE = chainObj.atm - otmDistCalc;
-        const trigLvl = shortPE + spotBuf;
-        underlyingExitLabel = `${idx} Spot ≤ ${trigLvl.toLocaleString("en-IN")}`;
-        underlyingExitRule = `Kotak Strategy Bot → Exit → Underlying: exit if ${idx} Spot ≤ ${trigLvl.toLocaleString("en-IN")} (${spotBuf} pts before short ${shortPE} PE). Filters out fake option IV spikes.`;
+        const tpLvl = rnd5(spot + tpMovePts);
+        const slLvl = mode === "BUY_OPT" ? rnd5(spot - spotBuf) : (chainObj.atm - otmDistCalc + spotBuf);
+        underlyingExitLabel = `TP: ≥ ${tpLvl.toLocaleString("en-IN")} | SL: ≤ ${slLvl.toLocaleString("en-IN")}`;
+        underlyingExitRule = `Kotak Exit → Underlying: Take Profit = Above or equal to ${tpLvl} | Stop Loss = Below or equal to ${slLvl}.`;
+        kotakUnderlyingLines = [
+          `   [OR Option B — Spike-Proof Underlying Exit in Strategy Bot]:`,
+          `   - Set "TP/SL based on" -> Underlying (Spot):`,
+          `     • Take Profit:  Execute when [Above or equal to] -> ${tpLvl}  (NIFTY rises -> Put Spread wins)`,
+          `     • Stop Loss:    Execute when [Below or equal to] -> ${slLvl}  (NIFTY drops -> Exit before short put)`
+        ];
       } else {
         const loTrig = (chainObj.atm - otmDistCalc) + spotBuf;
         const hiTrig = (chainObj.atm + otmDistCalc) - spotBuf;
-        underlyingExitLabel = `Spot ≤ ${loTrig.toLocaleString("en-IN")} or ≥ ${hiTrig.toLocaleString("en-IN")}`;
-        underlyingExitRule = `Kotak Strategy Bot → Exit → Underlying: exit if ${idx} Spot breaks outside ${loTrig.toLocaleString("en-IN")}–${hiTrig.toLocaleString("en-IN")}. Filters out option noise.`;
+        underlyingExitLabel = `SL Range: ≤ ${loTrig.toLocaleString("en-IN")} or ≥ ${hiTrig.toLocaleString("en-IN")}`;
+        underlyingExitRule = `Iron Condor is rangebound—use Points/Rupees TP & SL in Kotak, and exit manually if Spot breaks ${loTrig}–${hiTrig}.`;
+        kotakUnderlyingLines = [
+          `   [Range Guard for Iron Condor]:`,
+          `   - Keep "TP/SL based on" -> Points/Rupees (Underlying only supports 1 direction); exit if ${idx} Spot breaks ${loTrig} or ${hiTrig}.`
+        ];
       }
 
       const ladderEl = document.getElementById("ladder-tbody");
@@ -973,7 +1102,8 @@
         `).join("");
       }
 
-      lastComputedPlan = { idx, spot, bias, exp, chainLegs: chainObj.legs, lots, totalQty, mode, isSell, slPctOfCredit, noiseSafeSlPts, noiseSafeSlRs, underlyingExitLabel, underlyingExitRule, entryPrem, tgtPrice, slPrice, slLimitPrice, netTargetRs, netSlRs, ptsForTarget, ptsForSl, approxCharges, trailTriggerPrice };
+      lastComputedPlan = { idx, spot, bias, exp, chainLegs: chainObj.legs, lots, totalQty, mode, isSell, slPctOfCredit, noiseSafeSlPts, noiseSafeSlRs, underlyingExitLabel, underlyingExitRule, kotakUnderlyingLines, entryPrem, tgtPrice, slPrice, slLimitPrice, netTargetRs, netSlRs, ptsForTarget, ptsForSl, approxCharges, trailTriggerPrice };
+      renderFoolproofVerdict(lastComputedPlan);
 
       // Render 20-Day Deterministic Interleaved Win/Loss Curve
       const days = [];
@@ -1136,7 +1266,7 @@
         `   - Book Profit (Rupees): +₹${(p.netTargetRs + p.approxCharges).toLocaleString("en-IN")} (Nets +₹${p.netTargetRs.toLocaleString("en-IN")})`,
         `   - Stop-Loss (Rupees):   -₹${p.netSlRs.toLocaleString("en-IN")}${p.isSell && p.slPctOfCredit < 28 ? ` (⚠️ Only ${p.slPctOfCredit.toFixed(0)}% of credit — noise-safe 32% SL is -₹${p.noiseSafeSlRs.toLocaleString("en-IN")} / ${p.noiseSafeSlPts} pts)` : ""}`,
         ...(lastLiveTrendNote ? [`   - Live Entry Gate:      ${lastLiveTrendNote}`] : []),
-        `   - Underlying Exit (Spike-Proof): ${p.underlyingExitLabel} (Exit → Underlying in Strategy Bot; ignores brief option IV spikes while Hard SL stays as disaster seat belt)`,
+        ...(p.kotakUnderlyingLines || []),
         `   - Global Exit (All Strategies): Set Daily MTM Cap to -₹${p.netSlRs.toLocaleString("en-IN")} & Exit Time 15:10 IST.`
       ].join("\n");
       document.getElementById("daily-popup-status").textContent = "";
