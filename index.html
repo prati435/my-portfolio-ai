@@ -2846,7 +2846,7 @@
           reason: `Trading ${discPct}% below your Buy Avg (₹${avg.toFixed(1)}) while holding above SL (₹${sl.toFixed(1)}). Adding ~${addQty} sh lowers Avg to ₹${newAvg}.`
         });
         seen.add(h.n);
-      } else if (!seen.has(h.n) && ((dayPct <= -1.0) || ((h.today || 0) < 0 && pct > 0 && Math.abs(h.today) >= (h.cur || 1) * 0.012))) {
+      } else if (!seen.has(h.n) && pct > -8.0 && ltp > sl && ((dayPct <= -1.0) || ((h.today || 0) < 0 && pct > 0 && Math.abs(h.today) >= (h.cur || 1) * 0.012))) {
         const dipStr = dayPct < 0 ? `${dayPct.toFixed(1)}% today` : `₹${Math.abs(Math.round(h.today || 0))} dip today`;
         const addQty = Math.max(1, Math.round((h.qty || 1) * 0.15));
         recs.push({
@@ -4752,34 +4752,29 @@
     const scaleBuys = targetKeys.filter(k => currentMap[k].cat === "SCALE_BUY").map(k => currentMap[k].line);
     const otherSigs = targetKeys.filter(k => ["FNO", "MOCK"].includes(currentMap[k].cat)).map(k => currentMap[k].line);
 
+    const p1Count = exits.length + books.length;
     lines.push("");
-    lines.push(useDelta ? "🔄 *NEW INTRADAY DELTA SIGNALS (ONLY CHANGES SINCE LAST ALERT):*" : "🎯 *TODAY'S DYNAMIC ACTION & BUY RECOMMENDATIONS:*");
-
-    if (exits.length > 0) {
-      lines.push(`🚨 *URGENT SELL / STOP-LOSS EXITS (${exits.length}):*`);
-      exits.slice(0, 6).forEach(l => lines.push("  " + l));
+    if (p1Count > 0) {
+      lines.push(`🚨 *P1 · IMMEDIATE ACTION — HIGH PRIORITY (${p1Count}):*`);
+      exits.slice(0, 6).forEach(l => lines.push("  [SELL / SL] " + l));
+      books.slice(0, 6).forEach(l => lines.push("  [BOOK PROFIT] " + l));
+      lines.push("");
     } else if (!useDelta && typeof holdings !== "undefined" && holdings.length > 0) {
-      lines.push(`✅ *SELL / EXITS:* Zero holdings breaching drawdown limit.`);
-    }
-
-    if (books.length > 0) {
-      lines.push(`🟣 *PROFIT BOOKING CANDIDATES (${books.length}):*`);
-      books.slice(0, 6).forEach(l => lines.push("  " + l));
-    }
-
-    if (discBuys.length > 0) {
-      lines.push(`🟢 *QUALITY STOCKS AT DISCOUNT — BUY RECOMMENDATIONS (${discBuys.length}):*`);
-      discBuys.slice(0, 6).forEach(l => lines.push("  " + l));
-    }
-
-    if (scaleBuys.length > 0) {
-      lines.push(`🚀 *MOMENTUM WINNERS TO SCALE (${scaleBuys.length}):*`);
-      scaleBuys.slice(0, 4).forEach(l => lines.push("  " + l));
+      lines.push(`✅ *P1 · IMMEDIATE ACTION:* None — zero holdings breaching SL.`);
+      lines.push("");
     }
 
     if (otherSigs.length > 0) {
-      lines.push(`⚡ *ACTIVE TRADING SIGNALS:*`);
+      lines.push(`⚠️ *P2 · WATCHLIST & ACTIVE SIGNALS (${otherSigs.length}):*`);
       otherSigs.forEach(l => lines.push("  " + l));
+      lines.push("");
+    }
+
+    const p3Count = discBuys.length + scaleBuys.length;
+    if (p3Count > 0) {
+      lines.push(`🟢 *P3 · OPTIONAL BUY / PULLBACKS (HEALTHY STOCKS ONLY · ${p3Count}):*`);
+      discBuys.slice(0, 6).forEach(l => lines.push("  " + l));
+      scaleBuys.slice(0, 4).forEach(l => lines.push("  " + l));
     }
 
     lines.push("");
