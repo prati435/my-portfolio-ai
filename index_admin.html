@@ -1288,10 +1288,10 @@
     <!-- TRUE TABBED ADMIN NAVIGATION BAR (Clicking a tab renders ONLY that chosen section) -->
   <div class="nav-tabs" style="align-items:center; flex-wrap:wrap; gap:6px;">
     <button type="button" class="tab-btn active" id="btn-admin-tab-brokers" onclick="switchAdminSubSection('brokers')">🔗 1. Broker APIs (Dhan · Kotak · IND · Zerodha)</button>
-    <button type="button" class="tab-btn" id="btn-admin-tab-csv" onclick="switchAdminSubSection('brokers')">📂 2. CSV Import &amp; Diff</button>
+    <button type="button" class="tab-btn" id="btn-admin-tab-csv" onclick="switchAdminSubSection('csv')">📂 2. CSV Import &amp; Diff</button>
     <button type="button" class="tab-btn" id="btn-admin-tab-aliases" onclick="switchAdminSubSection('aliases')">➕ 3. Manual Add &amp; Aliases</button>
     <button type="button" class="tab-btn" id="btn-admin-tab-alerts" onclick="switchAdminSubSection('alerts')">📲 4. Dynamic Alerts</button>
-    <button type="button" class="tab-btn" id="btn-admin-tab-vault" onclick="switchAdminSubSection('vault')">🔒 5. Security Vault</button>
+    <button type="button" class="tab-btn" id="btn-admin-tab-vault" onclick="switchAdminSubSection('vault')">🔒 5. Vault &amp; GitHub Deploy</button>
     <div style="margin-left:auto;">
       
     </div>
@@ -1720,6 +1720,58 @@
 
     <!-- PANEL 5: SECURITY VAULT -->
     <div id="admin-panel-vault" class="admin-sub-panel" style="display:none;">
+      <!-- 🚀 MOBILE 1-TAP GITHUB DEPLOYER (ZIP OR HTML — ZERO LAPTOP REQUIRED) -->
+      <div class="card" id="mobile-github-deploy-card" style="border:2px solid #2563eb; margin-bottom:14px;">
+        <div class="card-title" style="flex-wrap:wrap; gap:8px;">
+          <span>🚀 1-Tap Mobile Deploy to GitHub Pages (ZIP or HTML)</span>
+          <span class="badge badge-blue">iPhone / Mobile Safe · Single Atomic Commit</span>
+        </div>
+        <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:10px; line-height:1.5;">
+          Upload <strong>piai_cloudflare_deploy.zip</strong> (or individual <code>.html</code> files) straight from your iPhone. Uses GitHub's Git API directly—never hangs on <em>"Processing your files..."</em>. Your token stays 100% in this browser's local storage.
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px; margin-bottom:10px;">
+          <div>
+            <label for="gh-deploy-repo" style="display:block; font-size:0.72rem; font-weight:700; color:var(--text-muted); margin-bottom:3px;">GitHub Repo (owner/repo)</label>
+            <input type="text" id="gh-deploy-repo" class="inp-field" value="prati435/prati435.github.io" placeholder="username/username.github.io">
+          </div>
+          <div>
+            <label for="gh-deploy-branch" style="display:block; font-size:0.72rem; font-weight:700; color:var(--text-muted); margin-bottom:3px;">Branch</label>
+            <input type="text" id="gh-deploy-branch" class="inp-field" value="main" placeholder="main">
+          </div>
+          <div>
+            <label for="gh-deploy-token" style="display:block; font-size:0.72rem; font-weight:700; color:var(--text-muted); margin-bottom:3px;">Fine-Grained GitHub Token (Contents: R/W)</label>
+            <input type="password" id="gh-deploy-token" class="inp-field" placeholder="github_pat_...">
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+          <button type="button" class="btn-primary" style="padding:6px 12px; font-size:0.75rem;" onclick="saveGhDeployConfig()">💾 Save Token Locally</button>
+          <button type="button" class="btn-secondary" style="padding:6px 12px; font-size:0.75rem;" onclick="clearGhDeployConfig()">🗑️ Clear Token</button>
+          <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.73rem; color:var(--text-muted); cursor:pointer;">
+            <input type="checkbox" id="gh-skip-worker" checked> Skip <code>piai_cloudflare_worker.js</code>
+          </label>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:10px; border-radius:10px; background:#eff6ff; border:1px dashed #93c5fd;">
+          <input type="file" id="gh-deploy-file-input" multiple accept=".zip,.html,.js,application/zip,text/html" style="display:none;" onchange="handleGhDeployFilesSelected(event)">
+          <button type="button" class="btn-emerald" id="btn-gh-deploy-pick" style="padding:8px 14px; font-size:0.78rem; font-weight:700;" onclick="document.getElementById('gh-deploy-file-input').click()">📦 Select ZIP or HTML Files &amp; Push to GitHub</button>
+          <span style="font-size:0.72rem; color:#1e40af;">Select <code>piai_cloudflare_deploy.zip</code> or any updated <code>.html</code> file(s).</span>
+        </div>
+
+        <div id="gh-deploy-status" style="margin-top:10px; font-size:0.75rem; color:#334155; line-height:1.5;"></div>
+
+        <details style="margin-top:8px; font-size:0.72rem; color:var(--text-muted);">
+          <summary style="cursor:pointer; font-weight:700; color:#2563eb;">🔑 30-Second Setup: How to create a safe Fine-Grained GitHub Token</summary>
+          <ol style="margin:6px 0 0 18px; line-height:1.6;">
+            <li>Open GitHub → <strong>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</strong>.</li>
+            <li>Under <strong>Repository access</strong>, select <strong>Only select repositories</strong> → choose <code>prati435.github.io</code>.</li>
+            <li>Under <strong>Permissions → Repository permissions → Contents</strong>, set to <strong>Read and write</strong>.</li>
+            <li>Tap <strong>Generate token</strong>, paste it above, and tap <strong>💾 Save Token Locally</strong>.</li>
+          </ol>
+        </details>
+      </div>
+
       <!-- 5. PORTFOLIO SECURITY & PRIVACY VAULT (Requirement #12) -->
     <div class="card">
       <div class="card-title">
@@ -7850,12 +7902,215 @@
     reader.readAsText(file);
   });
 
+
+  // ============================================================================
+  // 🚀 1-TAP MOBILE DEPLOY TO GITHUB PAGES (PURE-JS ZIP + GIT TREES ATOMIC COMMIT)
+  // ============================================================================
+  const STORAGE_KEY_GH_DEPLOY = "piai_gh_deploy_cfg_v1";
+
+  function loadGhDeployConfig() {
+    try {
+      const raw = safeGetStorage(STORAGE_KEY_GH_DEPLOY, "");
+      if (!raw) return;
+      const cfg = JSON.parse(raw);
+      if (cfg.repo && document.getElementById("gh-deploy-repo")) document.getElementById("gh-deploy-repo").value = cfg.repo;
+      if (cfg.branch && document.getElementById("gh-deploy-branch")) document.getElementById("gh-deploy-branch").value = cfg.branch;
+      if (cfg.token && document.getElementById("gh-deploy-token")) document.getElementById("gh-deploy-token").value = cfg.token;
+    } catch (e) {}
+  }
+
+  function saveGhDeployConfig() {
+    const repo = (document.getElementById("gh-deploy-repo")?.value || "").trim();
+    const branch = (document.getElementById("gh-deploy-branch")?.value || "main").trim();
+    const token = (document.getElementById("gh-deploy-token")?.value || "").trim();
+    safeSetStorage(STORAGE_KEY_GH_DEPLOY, JSON.stringify({ repo, branch, token }));
+    const st = document.getElementById("gh-deploy-status");
+    if (st) st.innerHTML = '<span style="color:#059669; font-weight:700;">✅ GitHub repo &amp; token saved locally on this device.</span>';
+  }
+
+  function clearGhDeployConfig() {
+    safeSetStorage(STORAGE_KEY_GH_DEPLOY, "");
+    if (document.getElementById("gh-deploy-token")) document.getElementById("gh-deploy-token").value = "";
+    const st = document.getElementById("gh-deploy-status");
+    if (st) st.innerHTML = '<span style="color:#d97706; font-weight:700;">🗑️ Cleared saved GitHub token from this browser.</span>';
+  }
+
+  // Pure-JS ZIP reader (supports STORE=0 and DEFLATE=8 via native browser DecompressionStream)
+  async function extractFilesFromZipBuffer(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer);
+    const dv = new DataView(arrayBuffer);
+    // Find End of Central Directory (EOCD: 0x06054b50)
+    let eocdOffset = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocdOffset = i; break; }
+    }
+    if (eocdOffset === -1) throw new Error("Invalid ZIP file (EOCD header not found).");
+
+    const totalEntries = dv.getUint16(eocdOffset + 10, true);
+    const cdOffset = dv.getUint32(eocdOffset + 16, true);
+    const dec = new TextDecoder("utf-8");
+    const extracted = [];
+    let ptr = cdOffset;
+
+    for (let idx = 0; idx < totalEntries; idx++) {
+      if (dv.getUint32(ptr, true) !== 0x02014b50) break;
+      const compMethod = dv.getUint16(ptr + 10, true);
+      const compSize = dv.getUint32(ptr + 20, true);
+      const nameLen = dv.getUint16(ptr + 28, true);
+      const extraLen = dv.getUint16(ptr + 30, true);
+      const commentLen = dv.getUint16(ptr + 32, true);
+      const localHdrOff = dv.getUint32(ptr + 42, true);
+      const rawName = dec.decode(bytes.subarray(ptr + 46, ptr + 46 + nameLen));
+      ptr += 46 + nameLen + extraLen + commentLen;
+
+      if (rawName.endsWith("/") || rawName.startsWith("__MACOSX/") || rawName.includes("/._")) continue;
+      const baseName = rawName.split("/").pop();
+      if (!/\.(html|htm|js|css|json)$/i.test(baseName)) continue;
+
+      const lNameLen = dv.getUint16(localHdrOff + 26, true);
+      const lExtraLen = dv.getUint16(localHdrOff + 28, true);
+      const dataStart = localHdrOff + 30 + lNameLen + lExtraLen;
+      const compSlice = bytes.subarray(dataStart, dataStart + compSize);
+
+      let contentText = "";
+      if (compMethod === 0) {
+        contentText = dec.decode(compSlice);
+      } else if (compMethod === 8) {
+        if (typeof DecompressionStream === "undefined") {
+          throw new Error("Browser lacks DecompressionStream for ZIP; unzip in Apple Files and select the .html files directly.");
+        }
+        const ds = new DecompressionStream("deflate-raw");
+        const stream = new Blob([compSlice]).stream().pipeThrough(ds);
+        const decompressedBuf = await new Response(stream).arrayBuffer();
+        contentText = dec.decode(decompressedBuf);
+      } else {
+        continue;
+      }
+      extracted.push({ name: baseName, content: contentText });
+    }
+    return extracted;
+  }
+
+  async function ghApiFetch(url, token, method = "GET", bodyObj = null) {
+    const res = await fetch(url, {
+      method,
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "X-GitHub-Api-Version": "2022-11-28"
+      },
+      body: bodyObj ? JSON.stringify(bodyObj) : undefined
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(`GitHub API ${res.status}: ${data.message || res.statusText}`);
+    }
+    return data;
+  }
+
+  async function handleGhDeployFilesSelected(e) {
+    const files = Array.from((e.target && e.target.files) || []);
+    if (!files.length) return;
+    const st = document.getElementById("gh-deploy-status");
+    const btn = document.getElementById("btn-gh-deploy-pick");
+
+    const repo = (document.getElementById("gh-deploy-repo")?.value || "").trim();
+    const branch = (document.getElementById("gh-deploy-branch")?.value || "main").trim();
+    const token = (document.getElementById("gh-deploy-token")?.value || "").trim();
+    const skipWorker = !!document.getElementById("gh-skip-worker")?.checked;
+
+    if (!repo || !repo.includes("/") || !token) {
+      if (st) st.innerHTML = '<span style="color:#dc2626; font-weight:700;">🔴 Enter your GitHub Repo (e.g. prati435/prati435.github.io) and Fine-Grained Token first, then tap Save.</span>';
+      e.target.value = "";
+      return;
+    }
+    saveGhDeployConfig();
+
+    try {
+      if (btn) btn.disabled = true;
+      if (st) st.innerHTML = "⏳ Reading selected file(s)...";
+
+      const toCommit = [];
+      for (const f of files) {
+        if (/\.zip$/i.test(f.name)) {
+          if (st) st.innerHTML = `⏳ Extracting <code>${f.name}</code>...`;
+          const buf = await f.arrayBuffer();
+          const unzipped = await extractFilesFromZipBuffer(buf);
+          unzipped.forEach(item => {
+            if (skipWorker && item.name === "piai_cloudflare_worker.js") return;
+            toCommit.push(item);
+          });
+        } else {
+          if (skipWorker && f.name === "piai_cloudflare_worker.js") continue;
+          const text = await f.text();
+          toCommit.push({ name: f.name, content: text });
+        }
+      }
+
+      if (!toCommit.length) {
+        if (st) st.innerHTML = '<span style="color:#d97706; font-weight:700;">⚠️ No deployable .html/.js files found in selection.</span>';
+        return;
+      }
+
+      const apiBase = `https://api.github.com/repos/${repo}`;
+      if (st) st.innerHTML = `⏳ Connecting to <code>${repo}</code> (${branch})...`;
+      const refData = await ghApiFetch(`${apiBase}/git/ref/heads/${encodeURIComponent(branch)}`, token);
+      const latestCommitSha = refData.object.sha;
+      const commitData = await ghApiFetch(`${apiBase}/git/commits/${latestCommitSha}`, token);
+      const baseTreeSha = commitData.tree.sha;
+
+      const treeEntries = [];
+      for (let i = 0; i < toCommit.length; i++) {
+        const item = toCommit[i];
+        if (st) st.innerHTML = `⏳ Uploading ${i + 1}/${toCommit.length}: <code>${item.name}</code>...`;
+        const blob = await ghApiFetch(`${apiBase}/git/blobs`, token, "POST", {
+          content: item.content,
+          encoding: "utf-8"
+        });
+        treeEntries.push({ path: item.name, mode: "100644", type: "blob", sha: blob.sha });
+      }
+
+      if (st) st.innerHTML = `⏳ Creating single atomic commit for ${toCommit.length} file(s)...`;
+      const newTree = await ghApiFetch(`${apiBase}/git/trees`, token, "POST", {
+        base_tree: baseTreeSha,
+        tree: treeEntries
+      });
+
+      const msg = `Mobile deploy (${toCommit.length} file${toCommit.length > 1 ? "s" : ""}: ${toCommit.slice(0, 3).map(x => x.name).join(", ")}${toCommit.length > 3 ? "..." : ""})`;
+      const newCommit = await ghApiFetch(`${apiBase}/git/commits`, token, "POST", {
+        message: msg,
+        tree: newTree.sha,
+        parents: [latestCommitSha]
+      });
+
+      await ghApiFetch(`${apiBase}/git/refs/heads/${encodeURIComponent(branch)}`, token, "PATCH", {
+        sha: newCommit.sha,
+        force: false
+      });
+
+      const shortSha = String(newCommit.sha || "").slice(0, 7);
+      if (st) {
+        st.innerHTML = `<div style="padding:8px 10px; border-radius:8px; background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; font-weight:700;">✅ Pushed ${toCommit.length} file(s) to <code>${repo}</code> (commit <code>${shortSha}</code>)!<div style="font-weight:500; margin-top:3px;">Files: ${toCommit.map(x => x.name).join(", ")}. GitHub Pages will update in ~1–2 mins (open with <code>?v=${Date.now().toString().slice(-4)}</code> to bypass browser cache).</div></div>`;
+      }
+    } catch (err) {
+      if (st) st.innerHTML = `<span style="color:#dc2626; font-weight:700;">🔴 Deploy failed: ${err.message || err}</span>`;
+    } finally {
+      if (btn) btn.disabled = false;
+      e.target.value = "";
+    }
+  }
+  window.saveGhDeployConfig = saveGhDeployConfig;
+  window.clearGhDeployConfig = clearGhDeployConfig;
+  window.handleGhDeployFilesSelected = handleGhDeployFilesSelected;
+
   function initApp() {
     const vAdmin = document.getElementById("view-admin");
     if (vAdmin) vAdmin.style.display = "block";
     switchAdminSubSection("brokers");
     try { populateSecureAlertInputs(); } catch (e) {}
     try { loadSymbolAliasesAndCollapsed(); } catch (e) {}
+    try { loadGhDeployConfig(); } catch (e) {}
     try { loadPersistedState(); } catch (e) {}
     try { renderSavedAliasesList(); } catch (e) {}
     try { updateHeaderClock(); setInterval(updateHeaderClock, 1000); } catch (e) {}
