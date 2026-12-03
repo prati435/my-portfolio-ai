@@ -242,14 +242,14 @@
     <div class="btn-row">
       <button type="button" class="btn-green" id="btnLiveSync">🔄 Live Sync (Worker)</button>
       <button type="button" class="btn-voice" id="btnSpeak">🔊 Speak Command</button>
-      <button type="button" class="btn-stop" id="btnStopVoice">⏹ Stop</button>
+      
       <button type="button" class="btn-purple" id="btnPushPhone">📲 Push (ntfy)</button>
       <button type="button" class="btn-blue" id="btnCopyPlan">📋 Copy Plan</button>
       <button type="button" class="btn-outline" id="btnResetAll">↺ Reset</button>
     </div>
 
     <div class="btn-row" style="margin-top:8px;">
-      <button type="button" class="btn-outline active" data-preset="verified">30 Nov Verified</button>
+      
       <button type="button" class="btn-outline" data-preset="bull">Bullish Gap-Up</button>
       <button type="button" class="btn-outline" data-preset="riskoff">High-VIX Risk-Off</button>
       <button type="button" class="btn-outline" data-preset="theta">Low-VIX Theta Day</button>
@@ -1094,8 +1094,25 @@ function navigateToModule(targetFile) {
     }
   }
 
+  let isSpeakingCmd = false;
+  function setSpeakBtnState(speaking) {
+    isSpeakingCmd = !!speaking;
+    const b = $('btnSpeak');
+    if (!b) return;
+    if (isSpeakingCmd) {
+      b.textContent = '⏹ Stop Voice';
+      b.classList.remove('btn-voice');
+      b.classList.add('btn-stop');
+    } else {
+      b.textContent = '🔊 Speak Command';
+      b.classList.remove('btn-stop');
+      b.classList.add('btn-voice');
+    }
+  }
+
   function speakCommand() {
     if (!('speechSynthesis' in window)) { showToast('Voice not supported on this browser'); return; }
+    if (isSpeakingCmd || window.speechSynthesis.speaking) { window.speechSynthesis.cancel(); setSpeakBtnState(false); showToast('⏹ Voice Stopped'); return; }
     window.speechSynthesis.cancel();
     const s = lastSnapshot;
     const lines = [
@@ -1143,10 +1160,7 @@ function navigateToModule(targetFile) {
   $('btnLiveSync').addEventListener('click', syncLiveFeedsViaWorker);
   $('btnPushPhone').addEventListener('click', pushToNtfy);
   $('btnSpeak').addEventListener('click', speakCommand);
-  $('btnStopVoice').addEventListener('click', () => {
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    showToast('⏹ Voice Stopped');
-  });
+
   $('btnCopyPlan').addEventListener('click', copyTradePlan);
   $('btnClearGate').addEventListener('click', () => {
     gateState = { orb: 0, vwap: 0, oi: 0, pcr: 0, heavy: 0, vixlive: 0, vixAbort: false };
