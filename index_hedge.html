@@ -7507,6 +7507,7 @@ print("Dhan F&O Order Response:", res)`;
       try { if (typeof recomputeAllOptionModels === "function") recomputeAllOptionModels(); } catch (e) {}
       try { if (typeof renderOptionSellingIncomeDesk === "function") renderOptionSellingIncomeDesk(); } catch (e) {}
       try { if (typeof renderPortfolioHedgeEngine === "function") renderPortfolioHedgeEngine(); } catch (e) {}
+      try { updatePiaiVixSafeguardBanner(); } catch (e) {}
     }
   }
   window.addEventListener("DOMContentLoaded", () => {
@@ -7515,6 +7516,41 @@ print("Dhan F&O Order Response:", res)`;
       setInterval(syncLiveIndexSpotsViaWorker, 30000);
     }, 400);
   });
+
+
+  function updatePiaiVixSafeguardBanner() {
+    const el = document.getElementById("piai-vix-safeguard-banner");
+    if (!el) return;
+    const vObj = (typeof liveSpotMap !== "undefined" && liveSpotMap.INDIAVIX) ? liveSpotMap.INDIAVIX : null;
+    if (!vObj || !vObj.ltp) return;
+    const vix = Number(vObj.ltp);
+    const vPct = Number(vObj.pct || 0);
+    const sign = vPct >= 0 ? "+" : "";
+    const isHedgePage = window.location.pathname.includes("index_hedge");
+    if (isHedgePage) {
+      if (vix > 16 || vPct >= 5.0) {
+        el.style.background = "#fef2f2"; el.style.borderColor = "#fca5a5"; el.style.color = "#991b1b";
+        el.innerHTML = `🔴 VIX SAFEGUARD — EXPENSIVE HEDGE / IV-CRUSH RISK: India VIX ${vix.toFixed(2)} (${sign}${vPct.toFixed(1)}% today). Avoid buying fresh OTM crash puts on a panic spike—wait for VIX to cool below 14–15 so you don't lose 25% to IV crush.`;
+      } else if (vix < 13.5 && vPct < 3.0) {
+        el.style.background = "#ecfdf5"; el.style.borderColor = "#a7f3d0"; el.style.color = "#065f46";
+        el.innerHTML = `🟢 VIX SAFEGUARD — CHEAP INSURANCE ZONE: India VIX ${vix.toFixed(2)} (${sign}${vPct.toFixed(1)}% today). Ideal low-IV window to buy 1+ month 500-pt OTM Put crash cover.`;
+      } else {
+        el.style.background = "#fffbeb"; el.style.borderColor = "#fde68a"; el.style.color = "#92400e";
+        el.innerHTML = `🟡 VIX SAFEGUARD — FAIR HEDGE PRICING: India VIX ${vix.toFixed(2)} (${sign}${vPct.toFixed(1)}% today). Reasonable pricing—verify tight Bid/Ask in Market Depth before placing NRML Limit.`;
+      }
+    } else {
+      if (vix >= 18 || vPct >= 5.0) {
+        el.style.background = "#fef2f2"; el.style.borderColor = "#fca5a5"; el.style.color = "#991b1b";
+        el.innerHTML = `🔴 VIX SPIKE SAFEGUARD: India VIX ${vix.toFixed(2)} (${sign}${vPct.toFixed(1)}% today). High whip-saw risk—pause new short-option spreads or halve lot size with wider 32% SL.`;
+      } else if (vix < 10.5) {
+        el.style.background = "#fffbeb"; el.style.borderColor = "#fde68a"; el.style.color = "#92400e";
+        el.innerHTML = `🟡 LOW-VIX SAFEGUARD: India VIX ${vix.toFixed(2)} (${sign}${vPct.toFixed(1)}% today). Premiums are thin—avoid tight short strikes due to sudden VIX-pop risk.`;
+      } else {
+        el.style.background = "#ecfdf5"; el.style.borderColor = "#a7f3d0"; el.style.color = "#065f46";
+        el.innerHTML = `🟢 VIX SAFEGUARD OPTIMAL: India VIX ${vix.toFixed(2)} (${sign}${vPct.toFixed(1)}% today). Healthy volatility regime for defined-risk option strategies.`;
+      }
+    }
+  }
 
 </script>
 

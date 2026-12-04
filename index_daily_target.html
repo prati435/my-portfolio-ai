@@ -327,6 +327,7 @@
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <span id="verdict-badge" style="font-size:0.86rem; font-weight:800; padding:4px 10px; border-radius:999px; background:#dc2626; color:#fff;">🔴 SYNCING LIVE PRICE...</span>
           <span id="verdict-freshness" style="font-size:0.74rem; font-weight:700; color:#991b1b;">Waiting for live Cloudflare Worker feed</span>
+          <span id="verdict-vix-pill" style="font-size:0.72rem; font-weight:800; padding:3px 9px; border-radius:999px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;">VIX: Syncing...</span>
         </div>
         <button type="button" class="btn btn-primary" style="padding:5px 11px; font-size:0.74rem;" onclick="syncDailyLiveSpot(true)">🔄 Sync Live Now</button>
       </div>
@@ -576,6 +577,8 @@
     let lastLiveTrendNote = "";
     let lastLiveSpotTs = 0;
     let lastLiveDetectedObj = null;
+    let lastLiveVix = 0;
+    let lastLiveVixPct = 0;
 
     function markDailySpotManual() {
       dailySpotManuallyEdited = true;
@@ -672,9 +675,25 @@
         const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=5m&range=2d`;
         const ctrl = new AbortController();
         const tid = setTimeout(() => ctrl.abort(), 7000);
-        const res = await fetch(`${workerBase}/?url=${encodeURIComponent(yUrl)}`, { signal: ctrl.signal });
+        const vixUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent("^INDIAVIX")}?interval=5m&range=1d`;
+        const [res, vixRes] = await Promise.all([
+          fetch(`${workerBase}/?url=${encodeURIComponent(yUrl)}`, { signal: ctrl.signal }),
+          fetch(`${workerBase}/?url=${encodeURIComponent(vixUrl)}`, { signal: ctrl.signal }).catch(() => null)
+        ]);
         clearTimeout(tid);
         const json = await res.json();
+        try {
+          if (vixRes && vixRes.ok) {
+            const vJson = await vixRes.json();
+            const vMeta = vJson?.chart?.result?.[0]?.meta;
+            const vPrice = Number(vMeta?.regularMarketPrice || 0);
+            const vPrev = Number(vMeta?.chartPreviousClose || vMeta?.previousClose || vPrice);
+            if (vPrice > 0) {
+              lastLiveVix = +(vPrice.toFixed(2));
+              lastLiveVixPct = vPrev > 0 ? +(((vPrice - vPrev) / vPrev) * 100).toFixed(2) : 0;
+            }
+          }
+        } catch (ve) {}
         const result = json?.chart?.result?.[0];
         const meta = result?.meta;
         const closes = result?.indicators?.quote?.[0]?.close || [];
@@ -878,10 +897,18 @@
         state = "STOP";
         headlineTxt = "DO NOT ENTER — Today's Daily Target or Kill-Switch SL is already hit.";
         reasonTxt = "Protect your capital—no second trades or revenge trades today. Come back fresh tomorrow at 9:30 AM.";
+      } else if (lastLiveVix >= 18 || lastLiveVixPct >= 5.0) {
+        state = "STOP";
+        headlineTxt = `DO NOT ENTER — VIX SPIKE LOCK (India VIX ${lastLiveVix.toFixed(2)}, ${lastLiveVixPct >= 0 ? "+" : ""}${lastLiveVixPct.toFixed(1)}% today).`;
+        reasonTxt = "Sudden VIX spikes inflate option prices and shred intraday stop-losses. Pause option selling until VIX cools down.";
       } else if (isTooLate) {
         state = "STOP";
         headlineTxt = "DO NOT ENTER — Past 2:15 PM IST (too late for new intraday spreads).";
         reasonTxt = "Manage/exit existing positions by 2:50–3:10 PM IST to avoid closing volatility and overnight gap risk.";
+      } else if (lastLiveVix > 0 && lastLiveVix < 10.5 && p.isSell) {
+        state = "WAIT";
+        headlineTxt = `CAUTION — Ultra-Low VIX (${lastLiveVix.toFixed(2)}): Thin option selling premiums.`;
+        reasonTxt = "Below VIX 10.5, credit spreads pay minimal premium while carrying sudden volatility-expansion risk. Reduce size or skip.";
       } else if (isPreOpenOrWhip) {
         state = "WAIT";
         headlineTxt = "WAIT UNTIL 9:30 AM IST — Opening volatility window.";
@@ -915,6 +942,18 @@
         badge.style.background = "#dc2626"; badge.textContent = "🔴 NO TRADE — LOCKED";
       }
 
+      const vixPill = document.getElementById("verdict-vix-pill");
+      if (vixPill) {
+        if (lastLiveVix > 0) {
+          const sign = lastLiveVixPct >= 0 ? "+" : "";
+          const isDanger = lastLiveVix >= 18 || lastLiveVixPct >= 5.0;
+          const isLow = lastLiveVix < 10.5;
+          vixPill.textContent = `${isDanger ? "🔴" : isLow ? "🟡" : "🟢"} VIX ${lastLiveVix.toFixed(2)} (${sign}${lastLiveVixPct.toFixed(1)}%)`;
+          vixPill.style.background = isDanger ? "#fef2f2" : isLow ? "#fffbeb" : "#ecfdf5";
+          vixPill.style.color = isDanger ? "#991b1b" : isLow ? "#b45309" : "#065f46";
+          vixPill.style.borderColor = isDanger ? "#fca5a5" : isLow ? "#fde68a" : "#a7f3d0";
+        }
+      }
       if (fresh) {
         fresh.textContent = dailySpotManuallyEdited
           ? `✏️ Manual Spot: ${p.spot.toLocaleString("en-IN")}`

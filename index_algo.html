@@ -1282,6 +1282,47 @@
 
 <div class="container">
 
+  <!-- 🚀 2:30 PM MULTI-DAY STOCK SWING SCANNER (BREAKOUT > PREV HIGH · 9:20 AM PREV-LOW TRAIL) -->
+  <div class="card" id="swing-230-scanner-card" style="border:2px solid #059669; margin-bottom:14px;">
+    <div class="card-title" style="flex-wrap:wrap; gap:8px;">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span>🚀 2:30 PM Multi-Day Stock Swing Scanner (High-Probability Breakout)</span>
+        <span class="badge badge-emerald" id="swing-window-badge">Entry Window: 2:30–3:10 PM IST</span>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+        <label style="font-size:0.72rem; font-weight:700; color:#475569;">Capital/Swing ₹:</label>
+        <input type="number" id="swing-cap-input" value="50000" step="10000" min="10000" style="width:92px; padding:4px 7px; border:1px solid #cbd5e1; border-radius:7px; font-size:0.76rem; font-weight:700;">
+        <button type="button" class="btn-emerald" id="btn-run-swing-scan" style="padding:5px 12px; font-size:0.74rem;" onclick="runMultiDaySwingScanner()">🔄 Scan 20 NIFTY Leaders Live</button>
+      </div>
+    </div>
+
+    <div id="swing-regime-banner" style="padding:8px 11px; border-radius:9px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; font-size:0.76rem; font-weight:700; margin-bottom:10px;">
+      📋 Rules: Buy at <strong>2:30–3:10 PM</strong> when Live Price &gt; Prev Day High, up <strong>+1.0% to +4.5%</strong>, top 25% of range, Vol ≥ 1.2×, &gt; 20-EMA, VIX &lt; 16. Exit at <strong>9:20 AM</strong> (5m close) if &lt; Prev Day Low; book 50% at <strong>+4.5%</strong> and trail rest by each new Prev Day Low.
+    </div>
+
+    <div id="swing-scan-status" style="font-size:0.75rem; color:#475569; margin-bottom:8px;">Tap <strong>🔄 Scan 20 NIFTY Leaders Live</strong> around 2:30 PM IST to score all 5 filters live via your Cloudflare Worker.</div>
+
+    <div style="overflow-x:auto;">
+      <table style="width:100%; border-collapse:collapse; font-size:0.75rem;">
+        <thead>
+          <tr style="background:#f8fafc; border-bottom:1px solid #cbd5e1; text-align:left;">
+            <th style="padding:7px 8px;">Verdict</th>
+            <th style="padding:7px 8px;">Stock &amp; LTP</th>
+            <th style="padding:7px 8px;">Prev High / 20-EMA</th>
+            <th style="padding:7px 8px;">Vol &amp; Score</th>
+            <th style="padding:7px 8px;">9:20 AM SL (Prev Low)</th>
+            <th style="padding:7px 8px;">50% Target (+4.5%)</th>
+            <th style="padding:7px 8px;">Action</th>
+          </tr>
+        </thead>
+        <tbody id="swing-results-tbody">
+          <tr><td colspan="7" style="padding:12px; text-align:center; color:#64748b;">No scan run yet. Tap <strong>Scan 20 NIFTY Leaders Live</strong> above.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+
   <div class="upload-card" style="display:none;">
     <div>
       <div style="font-weight: 700; font-size: 0.88rem; color: #0f172a;">Portfolio Data &amp; Live Market Feed</div>
@@ -7447,6 +7488,199 @@ dhan.place_order(security_id="${secId}", exchange_segment=dhan.NSE, transaction_
       if (st) st.textContent = "✅ Copied Zerodha Kite blueprint/script!";
     }
   }
+
+
+  // ============================================================================
+  // 🚀 2:30 PM MULTI-DAY STOCK SWING SCANNER (5-FILTER HIGH-PROBABILITY ENGINE)
+  // ============================================================================
+  const SWING_NIFTY_LEADERS = [
+    "RELIANCE","HDFCBANK","ICICIBANK","INFY","TCS","SBIN","BHARTIARTL","LT",
+    "AXISBANK","KOTAKBANK","ITC","M&M","SUNPHARMA","BAJFINANCE","MARUTI",
+    "TITAN","NTPC","TRENT","BEL","TATAPOWER"
+  ];
+
+  function calcDailyEma(arr, period) {
+    if (!arr || arr.length === 0) return 0;
+    const k = 2 / (period + 1);
+    let ema = arr[0];
+    for (let i = 1; i < arr.length; i++) ema = arr[i] * k + ema * (1 - k);
+    return ema;
+  }
+
+  function evaluateMultiDaySwingCandidate(sym, dailyBars, marketRegimeOk) {
+    // dailyBars: array of { open, high, low, close, volume } sorted oldest -> newest
+    const valid = (dailyBars || []).filter(b => b && b.close > 0 && b.high > 0 && b.low > 0);
+    if (valid.length < 12) return null;
+    const cur = valid[valid.length - 1];
+    const prev = valid[valid.length - 2];
+    const closes = valid.map(b => b.close);
+    const ema20 = calcDailyEma(closes, Math.min(20, closes.length));
+    const priorVols = valid.slice(-12, -1).map(b => b.volume || 0).filter(v => v > 0);
+    const avgVol10 = priorVols.length ? (priorVols.reduce((a, b) => a + b, 0) / priorVols.length) : 0;
+
+    const ltp = cur.close;
+    const dayPct = prev.close > 0 ? ((ltp - prev.close) / prev.close) * 100 : 0;
+    const dayRange = Math.max(0.01, cur.high - cur.low);
+    const posInRange = (ltp - cur.low) / dayRange; // >= 0.75 means top 25% of today's range
+    const volRatio = avgVol10 > 0 ? (cur.volume / avgVol10) : 1.0;
+    const riskPct = ltp > 0 ? ((ltp - prev.low) / ltp) * 100 : 99;
+
+    const cBreakout = ltp > prev.high && posInRange >= 0.70;
+    const cNotExhausted = dayPct >= 1.0 && dayPct <= 4.5;
+    const cVolume = volRatio >= 1.2;
+    const cTrend = ltp > ema20;
+    const cRisk = riskPct > 0.4 && riskPct <= 4.0;
+
+    const score = [cBreakout, cNotExhausted, cVolume, cTrend, cRisk && marketRegimeOk].filter(Boolean).length;
+    const verdict = (score === 5 && marketRegimeOk) ? "GO" : (cBreakout && cTrend && score >= 3) ? "WATCH" : "SKIP";
+
+    return {
+      sym, ltp: +ltp.toFixed(2), dayPct: +dayPct.toFixed(2),
+      prevHigh: +prev.high.toFixed(2), prevLow: +prev.low.toFixed(2),
+      ema20: +ema20.toFixed(2), volRatio: +volRatio.toFixed(2),
+      riskPct: +riskPct.toFixed(2), target45: +(ltp * 1.045).toFixed(2),
+      score, verdict, flags: { cBreakout, cNotExhausted, cVolume, cTrend, cRisk }
+    };
+  }
+
+  async function fetchYahooDailyViaWorker(workerBase, yahooSym) {
+    const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?interval=1d&range=2mo`;
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 8000);
+    const res = await fetch(`${workerBase}/?url=${encodeURIComponent(yUrl)}`, { signal: ctrl.signal });
+    clearTimeout(tid);
+    const json = await res.json();
+    const r = json?.chart?.result?.[0];
+    const q = r?.indicators?.quote?.[0];
+    if (!q || !Array.isArray(q.close)) return null;
+    const bars = [];
+    for (let i = 0; i < q.close.length; i++) {
+      if (q.close[i] != null && q.high[i] != null && q.low[i] != null) {
+        bars.push({ open: q.open[i] || q.close[i], high: q.high[i], low: q.low[i], close: q.close[i], volume: q.volume[i] || 0 });
+      }
+    }
+    const meta = r?.meta || {};
+    return { bars, meta };
+  }
+
+  let lastSwingScanMap = {};
+
+  function stageSwingOrderPlan(sym) {
+    const item = lastSwingScanMap[sym];
+    if (!item) return;
+    const cap = Math.max(10000, Number(document.getElementById("swing-cap-input")?.value) || 50000);
+    const qty = Math.max(1, Math.floor(cap / item.ltp));
+    if (typeof openAlgoZerodhaStageModal === "function") {
+      openAlgoZerodhaStageModal(sym, "BUY", qty, item.ltp, item.prevLow, item.target45);
+      return;
+    }
+    const planTxt = [
+      `=== 2:30 PM MULTI-DAY SWING PLAN: ${sym} ===`,
+      `1. Entry (2:30–3:10 PM CNC Limit): BUY ${qty} Qty @ ₹${item.ltp} (~₹${Math.round(qty * item.ltp).toLocaleString("en-IN")})`,
+      `2. 9:20 AM Trailing SL (5m close): ₹${item.prevLow} (-${item.riskPct}% · Prev Day Low)`,
+      `3. Partial Profit Book (50% Qty = ${Math.max(1, Math.floor(qty/2))} sh): ₹${item.target45} (+4.5%), then move SL on rest to ₹${item.ltp}`,
+      `4. Trail remaining 50% up daily to each new Previous Day Low (5-day time-stop if flat).`
+    ].join("\n");
+    try { navigator.clipboard.writeText(planTxt); } catch (e) {}
+    const st = document.getElementById("swing-scan-status");
+    if (st) st.innerHTML = `<span style="color:#059669; font-weight:700;">📋 Copied multi-day swing blueprint for <strong>${sym}</strong> (${qty} qty @ ₹${item.ltp}, 9:20 AM SL ₹${item.prevLow})!</span>`;
+  }
+
+  async function runMultiDaySwingScanner() {
+    const st = document.getElementById("swing-scan-status");
+    const regEl = document.getElementById("swing-regime-banner");
+    const tbody = document.getElementById("swing-results-tbody");
+    const btn = document.getElementById("btn-run-swing-scan");
+    const workerBase = (localStorage.getItem("piai_cf_worker_v4") || "").replace(/\?url=.*$/i, "").replace(/\/$/, "");
+
+    if (!workerBase) {
+      if (st) st.innerHTML = '<span style="color:#dc2626; font-weight:700;">🔴 Save your Cloudflare Worker URL in Admin Tab 1 first.</span>';
+      return;
+    }
+
+    try {
+      if (btn) btn.disabled = true;
+      if (st) st.innerHTML = "⏳ Checking live India VIX &amp; NIFTY regime, then scanning 20 NIFTY Leaders...";
+
+      const [vixData, niftyData] = await Promise.all([
+        fetchYahooDailyViaWorker(workerBase, "^INDIAVIX").catch(() => null),
+        fetchYahooDailyViaWorker(workerBase, "^NSEI").catch(() => null)
+      ]);
+
+      const vixVal = Number(vixData?.meta?.regularMarketPrice || 14.0);
+      const vixPrev = Number(vixData?.meta?.chartPreviousClose || vixVal);
+      const vixPct = vixPrev > 0 ? ((vixVal - vixPrev) / vixPrev) * 100 : 0;
+
+      const niftyVal = Number(niftyData?.meta?.regularMarketPrice || 25700);
+      const niftyPrev = Number(niftyData?.meta?.chartPreviousClose || niftyVal);
+      const niftyPct = niftyPrev > 0 ? ((niftyVal - niftyPrev) / niftyPrev) * 100 : 0;
+
+      const vixSafe = vixVal < 16.0 && vixPct < 5.0;
+      const niftySafe = niftyPct > -0.8;
+      const marketRegimeOk = vixSafe && niftySafe;
+
+      if (regEl) {
+        regEl.style.background = marketRegimeOk ? "#ecfdf5" : "#fef2f2";
+        regEl.style.borderColor = marketRegimeOk ? "#a7f3d0" : "#fca5a5";
+        regEl.style.color = marketRegimeOk ? "#065f46" : "#991b1b";
+        regEl.innerHTML = marketRegimeOk
+          ? `🟢 MARKET REGIME SAFE FOR 2:30 PM SWINGS: India VIX <strong>${vixVal.toFixed(2)}</strong> (${vixPct >= 0 ? "+" : ""}${vixPct.toFixed(1)}%) · NIFTY <strong>${niftyVal.toLocaleString("en-IN")}</strong> (${niftyPct >= 0 ? "+" : ""}${niftyPct.toFixed(2)}%).`
+          : `🔴 VIX / MARKET SAFEGUARD ACTIVE — SKIP NEW BREAKOUTS: India VIX <strong>${vixVal.toFixed(2)}</strong> (${vixPct >= 0 ? "+" : ""}${vixPct.toFixed(1)}%) · NIFTY <strong>${niftyVal.toLocaleString("en-IN")}</strong> (${niftyPct >= 0 ? "+" : ""}${niftyPct.toFixed(2)}%). High false-breakout risk.`;
+      }
+
+      const cap = Math.max(10000, Number(document.getElementById("swing-cap-input")?.value) || 50000);
+      const results = [];
+      // Batch 5 at a time so Cloudflare Worker stays fast & clean
+      for (let i = 0; i < SWING_NIFTY_LEADERS.length; i += 5) {
+        const batch = SWING_NIFTY_LEADERS.slice(i, i + 5);
+        const batchRes = await Promise.all(batch.map(async sym => {
+          try {
+            const d = await fetchYahooDailyViaWorker(workerBase, sym + ".NS");
+            if (!d || !d.bars) return null;
+            return evaluateMultiDaySwingCandidate(sym, d.bars, marketRegimeOk);
+          } catch (e) { return null; }
+        }));
+        batchRes.forEach(x => { if (x) results.push(x); });
+      }
+
+      results.sort((a, b) => (b.score - a.score) || (b.volRatio - a.volRatio));
+      lastSwingScanMap = {};
+      results.forEach(r => { lastSwingScanMap[r.sym] = r; });
+
+      const goCount = results.filter(r => r.verdict === "GO").length;
+      const watchCount = results.filter(r => r.verdict === "WATCH").length;
+      const nowT = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+      if (st) st.innerHTML = `✅ Scanned ${results.length} NIFTY Leaders at <strong>${nowT} IST</strong>: <strong>${goCount} 🟢 GO</strong> · <strong>${watchCount} 🟡 WATCH</strong> (showing top setups).`;
+
+      const displayList = results.filter(r => r.verdict !== "SKIP").slice(0, 10);
+      if (!displayList.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="padding:12px; text-align:center; color:#475569;">No NIFTY Leaders currently pass the 2:30 PM breakout filters (Price &gt; Prev High + 1–4.5% gain + Vol ≥ 1.2× + &gt; 20-EMA). Staying in cash protects capital!</td></tr>`;
+      } else {
+        tbody.innerHTML = displayList.map(r => {
+          const qty = Math.max(1, Math.floor(cap / r.ltp));
+          const bdg = r.verdict === "GO"
+            ? '<span class="badge badge-emerald">🟢 GO (5/5)</span>'
+            : `<span class="badge badge-amber">🟡 WATCH (${r.score}/5)</span>`;
+          return `
+            <tr style="border-bottom:1px solid #e2e8f0; background:${r.verdict === "GO" ? "#f0fdf4" : "#ffffff"};">
+              <td style="padding:7px 8px;">${bdg}</td>
+              <td style="padding:7px 8px;"><strong>${r.sym}</strong><br>₹${r.ltp} (<span style="color:${r.dayPct >= 0 ? "#059669" : "#dc2626"}; font-weight:700;">${r.dayPct >= 0 ? "+" : ""}${r.dayPct}%</span>)</td>
+              <td style="padding:7px 8px;">Prev H: ₹${r.prevHigh}<br>20-EMA: ₹${r.ema20}</td>
+              <td style="padding:7px 8px;">Vol: <strong>${r.volRatio}×</strong><br>Qty: ${qty} sh</td>
+              <td style="padding:7px 8px; color:#dc2626; font-weight:700;">₹${r.prevLow}<br>(-${r.riskPct}%)</td>
+              <td style="padding:7px 8px; color:#059669; font-weight:700;">₹${r.target45}<br>(+4.5%)</td>
+              <td style="padding:7px 8px;"><button type="button" class="btn-primary" style="padding:4px 9px; font-size:0.71rem;" onclick="stageSwingOrderPlan('${r.sym}')">🪁 Stage / Copy</button></td>
+            </tr>`;
+        }).join("");
+      }
+    } catch (err) {
+      if (st) st.innerHTML = `<span style="color:#dc2626; font-weight:700;">🔴 Swing scan error: ${err.message || err}</span>`;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+  window.runMultiDaySwingScanner = runMultiDaySwingScanner;
+  window.stageSwingOrderPlan = stageSwingOrderPlan;
 
 </script>
 
