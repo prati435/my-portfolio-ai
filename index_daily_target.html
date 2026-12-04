@@ -613,23 +613,27 @@
       let bias = "SIDEWAYS";
       let reason = "Mixed / Rangebound";
 
+      let isMixedPullback = false;
       if (ema9 && ema26) {
         const spreadPct = ((ema9 - ema26) / ema26) * 100;
-        if (price < ema9 && ema9 < ema26 && spreadPct <= -0.05) {
+        if (price < ema9 && price < ema26 && ema9 < ema26 && spreadPct <= -0.05) {
           bias = "BEARISH";
-          reason = `Spot < EMA9 (${ema9.toFixed(0)}) < EMA26 (${ema26.toFixed(0)})`;
-        } else if (price > ema9 && ema9 > ema26 && spreadPct >= 0.05) {
+          reason = `Confirmed Bearish: Spot < EMA9 (${ema9.toFixed(0)}) < EMA26 (${ema26.toFixed(0)})`;
+        } else if (price > ema9 && price > ema26 && ema9 > ema26 && spreadPct >= 0.05) {
           bias = "BULLISH";
-          reason = `Spot > EMA9 (${ema9.toFixed(0)}) > EMA26 (${ema26.toFixed(0)})`;
-        } else if (dropFromHighPct >= 0.35 && price < ema9) {
-          bias = "BEARISH";
-          reason = `Reversal -${dropFromHighPct.toFixed(2)}% off day high`;
-        } else if (bounceFromLowPct >= 0.35 && price > ema9) {
-          bias = "BULLISH";
-          reason = `Rebound +${bounceFromLowPct.toFixed(2)}% off day low`;
+          reason = `Confirmed Bullish: Spot > EMA9 (${ema9.toFixed(0)}) > EMA26 (${ema26.toFixed(0)})`;
+        } else if (dropFromHighPct >= 0.35 && price < ema9 && price >= ema26) {
+          bias = "SIDEWAYS";
+          isMixedPullback = true;
+          reason = `Green-day pullback (-${dropFromHighPct.toFixed(2)}% off high ${dayHigh.toFixed(0)}), still above EMA26 (${ema26.toFixed(0)}) — wait for EMA26 break or reclaim of EMA9 (${ema9.toFixed(0)})`;
+        } else if (bounceFromLowPct >= 0.35 && price > ema9 && price <= ema26) {
+          bias = "SIDEWAYS";
+          isMixedPullback = true;
+          reason = `Red-day bounce (+${bounceFromLowPct.toFixed(2)}% off low ${dayLow.toFixed(0)}), still below EMA26 (${ema26.toFixed(0)}) — wait for EMA26 break or rejection below EMA9 (${ema9.toFixed(0)})`;
         } else {
           bias = "SIDEWAYS";
-          reason = `Choppy near EMA9 (${ema9.toFixed(0)}) / EMA26 (${ema26.toFixed(0)})`;
+          isMixedPullback = Math.abs(spreadPct) < 0.05;
+          reason = `Choppy / mixed near EMA9 (${ema9.toFixed(0)}) & EMA26 (${ema26.toFixed(0)})`;
         }
       } else {
         if (chgPct >= 0.35 && dropFromHighPct < 0.25) { bias = "BULLISH"; reason = `+${chgPct.toFixed(2)}% vs prev close`; }
@@ -647,7 +651,7 @@
         reversalWarn = ` ⚠️ Gap-up fade (-${dropFromHighPct.toFixed(2)}% off day high ${dayHigh.toFixed(0)}) — avoid selling puts until bounce confirms.`;
       }
 
-      return { bias, reason, reversalWarn };
+      return { bias, reason, reversalWarn, isMixedPullback };
     }
 
     async function syncDailyLiveSpot(force = false) {
@@ -850,6 +854,7 @@
       const isTooLate = istMins >= (14 * 60 + 15) && istMins <= (15 * 60 + 30);
       const isExtended = !!(lastLiveDetectedObj && lastLiveDetectedObj.reversalWarn && lastLiveDetectedObj.reversalWarn.includes("Extended"));
       const isGapFade = !!(lastLiveDetectedObj && lastLiveDetectedObj.reversalWarn && lastLiveDetectedObj.reversalWarn.includes("Gap-up fade"));
+      const isMixedPullback = !!(lastLiveDetectedObj && lastLiveDetectedObj.isMixedPullback && !dailyBiasManuallyEdited);
 
       // Check if today's session kill-switch was hit in logger
       let killSwitchHit = false;
@@ -885,6 +890,10 @@
         state = "WAIT";
         headlineTxt = "WAIT FOR PULLBACK — Move is already extended (do not chase).";
         reasonTxt = lastLiveTrendNote || "Wait for a pullback toward EMA(9) so the bounce is your entry instead of your stop-loss.";
+      } else if (isMixedPullback) {
+        state = "WAIT";
+        headlineTxt = "WAIT FOR CONFIRMATION — Mixed EMA9 / EMA26 pullback (do not fight the day trend).";
+        reasonTxt = lastLiveTrendNote || "Spot dipped below EMA9 but is still above EMA26. Wait for clean EMA9/EMA26 alignment before entering.";
       } else if (p.isSell && p.slPctOfCredit < 28) {
         state = "WAIT";
         headlineTxt = `ADJUST SL BEFORE ENTERING — Current SL is too tight (${p.slPctOfCredit.toFixed(0)}% of credit).`;
