@@ -1344,6 +1344,22 @@
       </div>
     </div>
 
+    <div class="card" id="dash-critical-stock-news-card" style="border-color:#dc2626;">
+      <div class="card-title" style="align-items:center;">
+        <div>
+          <span>🚨 Critical News Alerts for Your Portfolio Stocks</span>
+          <div style="font-size:0.70rem; font-weight:500; color:var(--text-muted); margin-top:2px;">Filters strictly for high-impact catalysts (SEBI, earnings, downgrades, block deals, order wins, splits/buybacks).</div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <span class="badge badge-amber" id="dash-news-live-badge">⏳ Ready</span>
+          <button type="button" class="btn-emerald" id="btn-scan-stock-news" style="padding:4px 10px; font-size:0.72rem;" onclick="scanCriticalPortfolioNews(true)">🔄 Scan Stock News</button>
+        </div>
+      </div>
+      <div id="dash-critical-stock-news-list" style="font-size:0.78rem; color:#334155;">
+        Tap <strong>🔄 Scan Stock News</strong> (or wait a moment on load) to check critical headlines for your holdings.
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-title"><span>⚡ Priority Portfolio Actions</span></div>
       <div id="dash-priority-actions"></div>
@@ -7551,6 +7567,163 @@
 
   
 
+  const criticalStockNewsMap = {}; // cleanSym -> [ { sym, title, link, source, ts, cat } ]
+
+  function classifyCriticalStockNews(title) {
+    const t = String(title || '').toLowerCase();
+    const riskRe = /(sebi|fraud|raid|penalty|fine|probe|investigation|downgrade|usfda|warning letter|resign|ceo exits|default|insolvency|nclt|plunge|crash|tumble|ban|strike|fire|plant shut|loss widens|weak q[1-4]|misses estimates|block deal.*sell|promoter.*sell)/i;
+    const posRe = /(order win|bags order|wins contract|upgrade|buyback|bonus issue|stock split|record profit|profit jumps|profit surges|beats estimates|usfda approval|rbi approval|strong q[1-4]|partnership|launches|expansion|outperform)/i;
+    const eventRe = /(q[1-4]\s*results|quarterly results|earnings|dividend|demerger|merger|acquisition|acquire|block deal|bulk deal|rights issue|qip|fpo|board meet|stake sale|target price)/i;
+    if (riskRe.test(t)) return { level: 'RISK', priority: 3, badge: '🔴 CRITICAL RISK', bg: '#fef2f2', bd: '#fca5a5', col: '#991b1b' };
+    if (posRe.test(t)) return { level: 'POS', priority: 2, badge: '🟢 POSITIVE CATALYST', bg: '#ecfdf5', bd: '#6ee7b7', col: '#065f46' };
+    if (eventRe.test(t)) return { level: 'EVENT', priority: 1, badge: '🟡 CORP ACTION / EVENT', bg: '#fffbeb', bd: '#fcd34d', col: '#92400e' };
+    return null; // ignore generic fluff
+  }
+
+  function renderInlineStockNewsBanner(h) {
+    const sym = String((h.ticker || h.n || '')).replace(/\.(NS|BO)$/i, '').replace(/[^A-Z0-9&-]/gi, '').toUpperCase();
+    const list = criticalStockNewsMap[sym];
+    if (!list || !list.length) return '';
+    const top = list[0];
+    return `<div onclick="event.stopPropagation();" style="margin:6px 0 4px 0; padding:5px 8px; border-radius:7px; background:${top.cat.bg}; border:1px solid ${top.cat.bd}; font-size:0.72rem; line-height:1.35;">
+      <a href="${top.link}" target="_blank" rel="noopener noreferrer" style="text-decoration:none; color:${top.cat.col}; font-weight:700; display:block;">
+        ${top.cat.badge}: <span style="color:#0f172a;">${top.title}</span> <span style="color:#64748b; font-weight:600;">(${top.source || 'News'} · ↗)</span>
+      </a>
+    </div>`;
+  }
+
+  function parseStockNewsRssXml(xmlText) {
+    const items = [];
+    try {
+      const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+      Array.from(doc.querySelectorAll('item')).forEach(n => {
+        const title = (n.querySelector('title')?.textContent || '').trim();
+        const link = (n.querySelector('link')?.textContent || '').trim();
+        const pubDate = (n.querySelector('pubDate')?.textContent || '').trim();
+        const source = (n.querySelector('source')?.textContent || '').trim();
+        if (title && link) items.push({ title, link, pubDate, source, ts: Date.parse(pubDate) || 0 });
+      });
+    } catch (_) {}
+    return items;
+  }
+
+  function formatStockNewsAgo(ts) {
+    if (!ts) return '';
+    const mins = Math.max(1, Math.round((Date.now() - ts) / 60000));
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.round(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    return `${Math.round(hrs / 24)}d ago`;
+  }
+
+  async function scanCriticalPortfolioNews(manual = false) {
+    const listEl = document.getElementById("dash-critical-stock-news-list");
+    const badgeEl = document.getElementById("dash-news-live-badge");
+    const btn = document.getElementById("btn-scan-stock-news");
+    if (!listEl) return;
+
+    const workerRaw = (localStorage.getItem("piai_cf_worker_v4") || "").trim();
+    const baseW = workerRaw.replace(/\?url=.*$/i, "").replace(/\/$/, "");
+    if (!baseW) {
+      if (badgeEl) badgeEl.textContent = "Worker Needed";
+      listEl.innerHTML = '⚠️ Save your Cloudflare Worker URL in <strong>Admin → Tab 1</strong> to scan critical news for your holdings.';
+      return;
+    }
+
+    const eqList = (holdings || []).filter(h => {
+      const nm = String(h?.n || "").trim().toUpperCase();
+      return nm && !/^(NIFTY|BANKNIFTY|FINNIFTY|SENSEX)$/.test(nm) && !/\b(CE|PE|FUT)\b/.test(nm);
+    });
+    if (!eqList.length) {
+      if (badgeEl) badgeEl.textContent = "No Holdings";
+      listEl.innerHTML = 'Upload your broker CSV or sync holdings to scan critical stock news.';
+      return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (badgeEl) { badgeEl.className = "badge badge-amber"; badgeEl.textContent = "⏳ Scanning..."; }
+
+    // Prioritize EXIT/BOOK holdings + top 35 holdings by current value so scan stays fast & relevant
+    const prioritized = [...eqList].sort((a, b) => {
+      const aImp = (String(a.act || '').includes('EXIT') || String(a.act || '').includes('BOOK')) ? 1 : 0;
+      const bImp = (String(b.act || '').includes('EXIT') || String(b.act || '').includes('BOOK')) ? 1 : 0;
+      return (bImp - aImp) || ((b.cur || 0) - (a.cur || 0));
+    }).slice(0, 35);
+
+    const symEntries = prioritized.map(h => {
+      const sym = String(h.ticker || h.n || '').replace(/\.(NS|BO)$/i, '').replace(/[^A-Z0-9&-]/gi, '').toUpperCase();
+      const name = String(h.n || sym).trim();
+      return { sym, name };
+    }).filter(x => x.sym.length >= 2);
+
+    Object.keys(criticalStockNewsMap).forEach(k => delete criticalStockNewsMap[k]);
+    const allCritical = [];
+    const seenTitles = new Set();
+
+    // Batch 5 stocks per Google News RSS query (max 7 requests total -> fast ~2-3s!)
+    const batches = [];
+    for (let i = 0; i < symEntries.length; i += 5) batches.push(symEntries.slice(i, i + 5));
+
+    await Promise.all(batches.map(async batch => {
+      try {
+        const orClause = batch.map(b => `"${b.sym}"`).join(" OR ");
+        const q = `(${orClause}) (NSE OR stock OR shares OR SEBI OR results OR earnings OR dividend OR order OR downgrade OR upgrade OR block deal) when:3d`;
+        const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-IN&gl=IN&ceid=IN:en`;
+        const r = await fetch(`${baseW}/?url=${encodeURIComponent(rssUrl)}`, { cache: "no-store" });
+        if (!r.ok) return;
+        const xml = await r.text();
+        const items = parseStockNewsRssXml(xml);
+        items.forEach(it => {
+          const cat = classifyCriticalStockNews(it.title);
+          if (!cat) return;
+          const tUpper = it.title.toUpperCase();
+          const matched = batch.find(b => {
+            const symRe = new RegExp(`\\b${b.sym.replace(/[.*+?^$\{\}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+            return symRe.test(tUpper) || (b.name.length >= 4 && tUpper.includes(b.name.toUpperCase()));
+          });
+          if (!matched) return;
+          const dedupKey = matched.sym + "|" + it.title.toLowerCase().slice(0, 55);
+          if (seenTitles.has(dedupKey)) return;
+          seenTitles.add(dedupKey);
+          const rec = { sym: matched.sym, name: matched.name, ...it, cat };
+          if (!criticalStockNewsMap[matched.sym]) criticalStockNewsMap[matched.sym] = [];
+          criticalStockNewsMap[matched.sym].push(rec);
+          allCritical.push(rec);
+        });
+      } catch (_) {}
+    }));
+
+    Object.keys(criticalStockNewsMap).forEach(k => {
+      criticalStockNewsMap[k].sort((a, b) => (b.cat.priority - a.cat.priority) || (b.ts - a.ts));
+    });
+    allCritical.sort((a, b) => (b.cat.priority - a.cat.priority) || (b.ts - a.ts));
+
+    const nowT = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+    if (btn) btn.disabled = false;
+
+    if (!allCritical.length) {
+      if (badgeEl) { badgeEl.className = "badge badge-emerald"; badgeEl.textContent = `🟢 Clean · ${nowT}`; }
+      listEl.innerHTML = `<div style="padding:8px 10px; border-radius:8px; background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; font-weight:600;">✅ No critical risk or major corporate-action headlines detected across your top ${symEntries.length} holdings in the last 72 hours.</div>`;
+    } else {
+      const riskCount = allCritical.filter(x => x.cat.level === 'RISK').length;
+      if (badgeEl) {
+        badgeEl.className = riskCount > 0 ? "badge badge-red" : "badge badge-emerald";
+        badgeEl.textContent = `${riskCount > 0 ? '🔴 ' + riskCount + ' Risk' : '🟢 ' + allCritical.length + ' Catalyst'} · ${nowT}`;
+      }
+      listEl.innerHTML = `<div style="display:flex; flex-direction:column; gap:7px; max-height:340px; overflow-y:auto;">` + allCritical.slice(0, 15).map(it => `
+        <a href="${it.link}" target="_blank" rel="noopener noreferrer" style="display:block; text-decoration:none; padding:8px 10px; border-radius:9px; background:${it.cat.bg}; border:1px solid ${it.cat.bd}; color:#0f172a;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:3px;">
+            <span style="font-size:0.70rem; font-weight:800; color:${it.cat.col};">${it.cat.badge} · <strong>${it.sym}</strong></span>
+            <span style="font-size:0.68rem; color:#64748b; font-weight:600;">${it.source ? it.source + ' · ' : ''}${formatStockNewsAgo(it.ts)}</span>
+          </div>
+          <div style="font-size:0.78rem; font-weight:700; line-height:1.38; color:#0f172a;">${it.title} ↗</div>
+        </a>
+      `).join("") + `</div>`;
+    }
+    try { if (typeof renderStocksView === "function") renderStocksView(); } catch (_) {}
+  }
+  window.scanCriticalPortfolioNews = scanCriticalPortfolioNews;
+
   function renderSinglePositionCardHtml(h, isEtf = false) {
     const hKey = getHoldingKey(h);
     const safeKey = hKey.replace(/'/g, "\\'");
@@ -7577,6 +7750,7 @@
               <div class="stock-pct ${(h.pct || 0) >= 0 ? 'pos':'neg'}">${(h.pct || 0) >= 0 ? '+':''}${(h.pct || 0).toFixed(2)}%</div>
             </div>
           </div>
+          ${renderInlineStockNewsBanner(h)}
           <div class="stock-bottom">
             <span>
               <strong class="${(h.pnl || 0) >= 0 ? 'pos':'neg'}">${fmt(h.pnl || 0)}</strong>
@@ -8692,6 +8866,7 @@
     calculateTaxHarvest();
     calculateWealthProjection();
     syncLiveNSEPrices(false);
+    setTimeout(() => { try { scanCriticalPortfolioNews(false); } catch (_) {} }, 1200);
   }
 
   window.onload = initApp;

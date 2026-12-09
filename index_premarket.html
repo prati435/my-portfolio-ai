@@ -334,6 +334,21 @@
     <div id="riskSummary" class="kpi-sub" style="margin-top:8px; font-weight:600; color:var(--text);"></div>
   </div>
 
+  <!-- TOMORROW'S / PRE-MARKET IMPACT NEWS & MACRO CATALYSTS -->
+  <div class="card" id="pulse-news-card" style="border-color:#0284c7;">
+    <div class="sec-head" style="flex-wrap:wrap; gap:6px;">
+      <div class="sec-title">📰 Tomorrow's Market-Moving News &amp; Global Catalysts</div>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <span class="status-pill pill-blue" id="pulse-news-status">⏳ Ready</span>
+        <button type="button" class="btn-sync" id="btnPulseNews" style="padding:5px 10px; font-size:0.74rem;" onclick="fetchPulseMarketNews(true)">🔄 Refresh News</button>
+      </div>
+    </div>
+    <div id="pulse-news-summary" style="font-size:0.77rem; font-weight:700; padding:7px 10px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; margin-bottom:8px; color:#334155;">
+      Loading live India (NIFTY/RBI/FII) &amp; Global (US Fed/Crude/Wall Street) catalysts that may impact tomorrow's open...
+    </div>
+    <div id="pulse-news-list" style="display:flex; flex-direction:column; gap:7px; max-height:360px; overflow-y:auto;"></div>
+  </div>
+
   <!-- FACTOR CONTRIBUTION CHART -->
   <div class="card">
     <div class="sec-head">
@@ -1071,11 +1086,130 @@ function navigateToModule(targetFile) {
     }));
 
     recalc();
+    try { fetchPulseMarketNews(false); } catch (_) {}
     btn.disabled = false;
     btn.textContent = '🔄 Live Sync (Worker)';
     st.textContent = okCount > 0 ? `Synced ${okCount} live feeds` : 'Offline / Preview mode (using saved inputs)';
     showToast(okCount > 0 ? `✅ Synced ${okCount} live market feeds!` : '⚠️ Worker unreachable in preview; inputs stay editable');
   }
+
+
+  function parseGoogleNewsRssXml(xmlText) {
+    const items = [];
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlText, 'text/xml');
+      const nodes = Array.from(doc.querySelectorAll('item'));
+      nodes.forEach(n => {
+        const title = (n.querySelector('title')?.textContent || '').trim();
+        const link = (n.querySelector('link')?.textContent || '').trim();
+        const pubDate = (n.querySelector('pubDate')?.textContent || '').trim();
+        const source = (n.querySelector('source')?.textContent || '').trim();
+        if (title && link) items.push({ title, link, pubDate, source, ts: Date.parse(pubDate) || 0 });
+      });
+    } catch (_) {}
+    return items;
+  }
+
+  function classifyMarketNewsImpact(title) {
+    const t = String(title || '').toLowerCase();
+    const negRe = /(crash|plunge|slump|sell-?off|tumble|rate hike|inflation surge|tariff|war|conflict|sanction|sebi ban|fii sell|outflow|crude spike|oil surge|downgrade|recession|default|warning|crisis|weak rupee|rupee hits record low)/i;
+    const posRe = /(rally|surge|record high|rate cut|rbi boost|fii buy|inflow|strong gdp|upgrade|stimulus|peace|truce|crude falls|oil drops|cooling inflation|dovish|bullish|breakout)/i;
+    const macroRe = /(rbi|fed|fomc|powell|cpi|gdp|fii|dii|gift nifty|expiry|budget|sebi|crude|brent|nasdaq|dow jones|wall street|us bond|treasury|earnings|tariff|rupee)/i;
+    if (negRe.test(t)) return { level: 'NEG', priority: 3, badge: '🔴 NEGATIVE IMPACT', bg: '#fef2f2', bd: '#fecaca', col: '#991b1b' };
+    if (posRe.test(t)) return { level: 'POS', priority: 2, badge: '🟢 POSITIVE IMPACT', bg: '#ecfdf5', bd: '#a7f3d0', col: '#065f46' };
+    if (macroRe.test(t)) return { level: 'MACRO', priority: 1, badge: '🟡 MACRO / EVENT', bg: '#fffbeb', bd: '#fde68a', col: '#92400e' };
+    return { level: 'INFO', priority: 0, badge: '⚪ MARKET CUE', bg: '#f8fafc', bd: '#e2e8f0', col: '#334155' };
+  }
+
+  function formatRelTimeAgo(ts) {
+    if (!ts) return '';
+    const mins = Math.max(1, Math.round((Date.now() - ts) / 60000));
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.round(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    return `${Math.round(hrs / 24)}d ago`;
+  }
+
+  async function fetchPulseMarketNews(manual = false) {
+    const stEl = $('pulse-news-status');
+    const sumEl = $('pulse-news-summary');
+    const listEl = $('pulse-news-list');
+    const btn = $('btnPulseNews');
+    if (!listEl) return;
+
+    let workerUrl = '';
+    try { workerUrl = localStorage.getItem('piai_cf_worker_v4') || ''; } catch (_) {}
+    const baseW = workerUrl.replace(/\?url=.*$/i, '').replace(/\/$/, '');
+    if (!baseW) {
+      if (stEl) stEl.textContent = 'Worker Needed';
+      if (sumEl) sumEl.innerHTML = '⚠️ Save your Cloudflare Worker URL in <strong>Admin → Tab 1</strong> to stream live tomorrow market-impact news.';
+      return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (stEl) stEl.textContent = '⏳ Fetching...';
+
+    const queries = [
+      { tag: '🇮🇳 India & NIFTY', q: '(NIFTY OR Sensex OR RBI OR "FII" OR "Indian stock market" OR "Gift Nifty") when:2d' },
+      { tag: '🌎 Global & Overnight', q: '("US Fed" OR "Wall Street" OR "crude oil" OR "Nasdaq" OR "tariffs" OR "Dow Jones") stock market when:2d' }
+    ];
+
+    const allItems = [];
+    const seen = new Set();
+    await Promise.all(queries.map(async qObj => {
+      try {
+        const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(qObj.q)}&hl=en-IN&gl=IN&ceid=IN:en`;
+        const r = await fetch(`${baseW}/?url=${encodeURIComponent(rssUrl)}`, { cache: 'no-store' });
+        if (!r.ok) return;
+        const xml = await r.text();
+        parseGoogleNewsRssXml(xml).slice(0, 8).forEach(it => {
+          const key = it.title.toLowerCase().slice(0, 60);
+          if (!seen.has(key)) {
+            seen.add(key);
+            allItems.push({ ...it, bucket: qObj.tag, impact: classifyMarketNewsImpact(it.title) });
+          }
+        });
+      } catch (_) {}
+    }));
+
+    allItems.sort((a, b) => (b.impact.priority - a.impact.priority) || (b.ts - a.ts));
+    const top = allItems.slice(0, 12);
+
+    const negCnt = top.filter(x => x.impact.level === 'NEG').length;
+    const posCnt = top.filter(x => x.impact.level === 'POS').length;
+    const macCnt = top.filter(x => x.impact.level === 'MACRO').length;
+    const nowT = new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
+
+    if (btn) btn.disabled = false;
+    if (!top.length) {
+      if (stEl) stEl.textContent = 'No live items';
+      if (sumEl) sumEl.textContent = 'Could not load live RSS headlines right now. Tap Refresh News to retry.';
+      return;
+    }
+
+    if (stEl) stEl.textContent = `🟢 Live ${nowT}`;
+    if (sumEl) {
+      const biasTxt = negCnt > posCnt
+        ? '⚠️ Caution: More negative/risk catalysts detected — watch opening volatility & VIX.'
+        : posCnt > negCnt
+        ? '✅ Constructive overnight news flow — watch for gap-up follow-through.'
+        : '⚖️ Mixed macro cues — let the first 15m candle confirm direction.';
+      sumEl.innerHTML = `🔴 <strong>${negCnt} Negative</strong> · 🟢 <strong>${posCnt} Positive</strong> · 🟡 <strong>${macCnt} Macro Events</strong> — ${biasTxt}`;
+    }
+
+    listEl.innerHTML = top.map(it => `
+      <a href="${it.link}" target="_blank" rel="noopener noreferrer" style="display:block; text-decoration:none; padding:8px 10px; border-radius:9px; background:${it.impact.bg}; border:1px solid ${it.impact.bd}; color:#0f172a;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:3px;">
+          <span style="font-size:0.68rem; font-weight:800; color:${it.impact.col};">${it.impact.badge} · ${it.bucket}</span>
+          <span style="font-size:0.68rem; color:#64748b; font-weight:600;">${it.source ? it.source + ' · ' : ''}${formatRelTimeAgo(it.ts)}</span>
+        </div>
+        <div style="font-size:0.79rem; font-weight:700; line-height:1.38; color:#0f172a;">${it.title} ↗</div>
+      </a>
+    `).join('');
+    if (manual && typeof showToast === 'function') showToast(`✅ Loaded ${top.length} live market-impact news items!`);
+  }
+  window.fetchPulseMarketNews = fetchPulseMarketNews;
 
   async function pushToNtfy() {
     let topic = '';
@@ -1196,6 +1330,7 @@ function navigateToModule(targetFile) {
   recalc();
   setInterval(updateISTClock, 1000);
 })();
+  setTimeout(() => { try { fetchPulseMarketNews(false); } catch (_) {} }, 500);
 </script>
 </body>
 </html>
