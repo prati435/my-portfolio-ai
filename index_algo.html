@@ -1556,11 +1556,10 @@
         <span id="algo-chart-title">📊 Live Equity Algo Signal Chart — EMA(9/21) + Stop-Loss &amp; Target Zones</span>
         <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
           <div style="display:flex; gap:4px; align-items:center;">
-            <input type="text" id="algo-chart-sym-search" list="algo-chart-sym-datalist" class="watchlist-input" placeholder="🔍 Type stock (e.g. TCS)..." autocomplete="off" style="margin-bottom:0; width:165px; padding:4px 8px; font-size:0.74rem; font-weight:700;" onkeydown="if(event.key==='Enter'){event.preventDefault(); selectAlgoChartStockByInput();}" onchange="selectAlgoChartStockByInput()">
+            <input type="text" id="algo-chart-sym-search" list="algo-chart-sym-datalist" class="watchlist-input" placeholder="🔍 Type or pick stock (e.g. TCS)..." autocomplete="off" style="margin-bottom:0; width:215px; padding:4px 9px; font-size:0.74rem; font-weight:700;" onkeydown="if(event.key==='Enter'){event.preventDefault(); selectAlgoChartStockByInput();}" onchange="selectAlgoChartStockByInput()">
             <datalist id="algo-chart-sym-datalist"></datalist>
-            <button type="button" class="btn-primary" style="padding:4px 9px; font-size:0.72rem;" onclick="selectAlgoChartStockByInput()">Go</button>
+            <button type="button" class="btn-primary" style="padding:4px 10px; font-size:0.72rem;" onclick="selectAlgoChartStockByInput()">Go</button>
           </div>
-          <select id="algo-chart-sym-select" class="watchlist-input" style="margin-bottom:0; width:auto; max-width:190px; padding:4px 8px; font-size:0.74rem; font-weight:700;" onchange="onAlgoChartSymbolChange()"></select>
           <button type="button" class="filter-chip active" id="btn-algo-chart-sig" onclick="switchAlgoChartMode('SIGNAL')">⚡ Algo Signal Chart</button>
           <button type="button" class="filter-chip" id="btn-algo-chart-tv" onclick="switchAlgoChartMode('TV')">📈 TradingView Live</button>
           <button type="button" class="btn-secondary" id="btn-algo-fullscreen" style="padding:4px 9px; font-size:0.72rem;" onclick="toggleFullPageChart('algo-top-chart-card', 'btn-algo-fullscreen')">⛶ Full Page</button>
@@ -5826,9 +5825,14 @@
     }
 
     if (total > 0 && updated < total) {
-      const BATCH_SIZE = 5;
-      for (let i = 0; i < total; i += BATCH_SIZE) {
-        const batch = holdings.slice(i, i + BATCH_SIZE);
+      // Sync EXIT/BOOK actionable stocks first so Algo Signals list updates within the first 2 seconds
+      const orderedHoldings = [
+        ...holdings.filter(h => String(h.act || "").includes("EXIT") || String(h.act || "").includes("BOOK")),
+        ...holdings.filter(h => !(String(h.act || "").includes("EXIT") || String(h.act || "").includes("BOOK")))
+      ];
+      const BATCH_SIZE = 10;
+      for (let i = 0; i < orderedHoldings.length; i += BATCH_SIZE) {
+        const batch = orderedHoldings.slice(i, i + BATCH_SIZE);
         if (showBanner && statusText) {
           statusText.textContent = `⚡ Syncing live NSE/BSE quotes (${Math.min(i + BATCH_SIZE, total)} / ${total} stocks)...`;
           progressFill.style.width = `${Math.round(15 + ((i + BATCH_SIZE) / Math.max(1, total)) * 75)}%`;
@@ -5870,14 +5874,15 @@
     isSyncInProgress = false;
 
     persistState();
-    runPortfolioIntelligenceEngine();
-    runSimulation();
-    calculateTaxHarvest();
-    calculateWealthProjection();
-    updateTelemetryUI();
-    evaluateDailyLaunchAndDeltaAlerts(false);
+    try { runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { runSimulation(); } catch (e) {}
+    try { calculateTaxHarvest(); } catch (e) {}
+    try { calculateWealthProjection(); } catch (e) {}
+    try { updateTelemetryUI(); } catch (e) {}
+    try { evaluateDailyLaunchAndDeltaAlerts(false); } catch (e) {}
 
-    document.getElementById("hdr-timestamp").textContent = lastSyncTelemetry.feedDisconnected
+    const tsEl = document.getElementById("hdr-timestamp");
+    if (tsEl) tsEl.textContent = lastSyncTelemetry.feedDisconnected
       ? `🔴 FEED DISCONNECTED AFTER 8s TIMEOUT — OPEN '🛡️ FEED DIAGNOSTICS & WORKER' TO VERIFY WORKER/TOKEN`
       : `Last synced: ${istTimeStr} (${elapsedSec}s)`;
 
@@ -6933,11 +6938,18 @@
     loadPersistedState();
     updateHeaderClock();
     setInterval(updateHeaderClock, 1000);
-    runPortfolioIntelligenceEngine();
-    runSimulation();
-    calculateTaxHarvest();
-    calculateWealthProjection();
+    try { runPortfolioIntelligenceEngine(); } catch (e) {}
+    try { runSimulation(); } catch (e) {}
+    try { calculateTaxHarvest(); } catch (e) {}
+    try { calculateWealthProjection(); } catch (e) {}
     syncLiveNSEPrices(false);
+    setTimeout(() => {
+      if (typeof refreshAlgoChartLiveQuote === "function" && activeAlgoChartSymbol) {
+        refreshAlgoChartLiveQuote(activeAlgoChartSymbol).then(() => {
+          try { renderAlgoEquityChart(); } catch (e) {}
+        });
+      }
+    }, 300);
   }
 
   const STORAGE_KEY_WEBHOOK_SEC = "piai_dhan_webhook_sec_v1";
@@ -7185,26 +7197,17 @@
   window.selectAlgoChartStockByInput = selectAlgoChartStockByInput;
 
   function renderAlgoEquityChart() {
-    const sel = document.getElementById("algo-chart-sym-select");
     const dl = document.getElementById("algo-chart-sym-datalist");
-    if (sel && holdings.length > 0) {
-      const currentOpts = Array.from(sel.options || []).map(o => o.value);
+    if (holdings.length > 0) {
       const hSyms = holdings.map(h => cleanTradingSymbol(h.ticker || h.n));
-      if (currentOpts.join(",") !== hSyms.join(",")) {
-        sel.innerHTML = holdings.map(h => {
+      if (dl) {
+        dl.innerHTML = holdings.map(h => {
           const s = cleanTradingSymbol(h.ticker || h.n);
-          return `<option value="${s}" ${s === activeAlgoChartSymbol ? "selected" : ""}>${h.n} (LTP ₹${(h.ltp || h.avg || 0).toFixed(1)} · ${h.act || 'HOLD'})</option>`;
+          return `<option value="${s}">${h.n} · ₹${(h.ltp || h.avg || 0).toFixed(1)} · ${h.act || 'HOLD'}</option>`;
         }).join("");
-        if (dl) {
-          dl.innerHTML = holdings.map(h => {
-            const s = cleanTradingSymbol(h.ticker || h.n);
-            return `<option value="${s}">${h.n} · ₹${(h.ltp || h.avg || 0).toFixed(1)}</option>`;
-          }).join("");
-        }
-        if (!customAlgoChartObj && !hSyms.includes(activeAlgoChartSymbol) && hSyms.length > 0) {
-          activeAlgoChartSymbol = hSyms[0];
-          sel.value = activeAlgoChartSymbol;
-        }
+      }
+      if (!customAlgoChartObj && !hSyms.includes(activeAlgoChartSymbol) && hSyms.length > 0) {
+        activeAlgoChartSymbol = hSyms[0];
       }
     }
 
@@ -7325,7 +7328,12 @@
     const actionStocks = holdings.filter(h => h.act.includes("EXIT") || h.act.includes("BOOK"));
     const buyWatch = watchlist.filter(w => w.ltp > 0 && w.target > 0 && ((w.ltp - w.target) / w.target) * 100 <= 3.0);
     const totalSignals = actionStocks.length + buyWatch.length;
-    if (sigCountEl) sigCountEl.textContent = `${totalSignals} Active Signal${totalSignals === 1 ? '' : 's'}`;
+    if (sigCountEl) {
+      const liveTag = (typeof lastSyncTimestamp === "number" && lastSyncTimestamp > 0)
+        ? ` · 🟢 Live ${new Date(lastSyncTimestamp).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true })}`
+        : " · ⏳ Syncing LTPs...";
+      sigCountEl.textContent = `${totalSignals} Active Signal${totalSignals === 1 ? '' : 's'}${liveTag}`;
+    }
 
     if (totalSignals === 0 && holdings.length === 0) {
       sigListEl.innerHTML = `<div class="empty-state" style="padding:14px;">Upload your broker CSV, import your Dhan holdings, or add a Watchlist target to generate live algo execution signals.</div>`;
@@ -7634,8 +7642,7 @@ dhan.place_order(security_id="${secId}", exchange_segment=dhan.NSE, transaction_
   let algoZerodhaTab = "bp";
 
   function openAlgoZerodhaStagePopup() {
-    const sel = document.getElementById("algo-chart-sym-select");
-    const chosen = sel && sel.value ? sel.value : "";
+    const chosen = (typeof activeAlgoChartSymbol === "string" && activeAlgoChartSymbol) ? activeAlgoChartSymbol : "";
     if (chosen && typeof holdings !== "undefined") {
       const h = holdings.find(x => x && x.n === chosen);
       if (h) {
