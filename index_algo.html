@@ -1218,7 +1218,48 @@
       }
     }
 
-  </style>
+  
+/* === PIAI TERMINAL POLISH (inspired by piai-studio.ai.studio) === */
+.card, .badge, .data-row, input, select, td, th { font-variant-numeric: tabular-nums; }
+.terminal-ind-bar {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
+  padding: 8px 10px; margin-bottom: 8px; border-radius: 10px;
+  background: #f8fafc; border: 1px solid #e2e8f0;
+}
+.terminal-ind-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.t-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 7px;
+  background: #ffffff; border: 1px solid #cbd5e1; font-size: 0.72rem; font-weight: 700; color: #1e293b;
+}
+.t-chip-lbl { color: #64748b; font-weight: 600; font-size: 0.68rem; }
+.terminal-stager-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px; margin-top: 10px;
+}
+.terminal-box {
+  background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;
+}
+.terminal-form-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 6px;
+}
+.terminal-field label {
+  display: block; font-size: 0.67rem; font-weight: 700; color: #64748b; margin-bottom: 2px;
+}
+.terminal-field input, .terminal-field select {
+  width: 100%; box-sizing: border-box; padding: 5px 8px; border: 1px solid #cbd5e1;
+  border-radius: 7px; font-size: 0.76rem; font-weight: 700; background: #f8fafc; color: #0f172a;
+}
+.terminal-rr-strip {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+  margin-top: 8px; padding: 7px 9px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0;
+  font-size: 0.73rem; font-weight: 700;
+}
+.rule-check-item {
+  display: flex; align-items: flex-start; gap: 6px; padding: 4px 0;
+  border-bottom: 1px dashed #e2e8f0; font-size: 0.74rem; line-height: 1.4; color: #1e293b;
+}
+.rule-check-item:last-child { border-bottom: none; }
+</style>
 </head>
 <body class="theme-light">
 <!-- STANDARD WEBSITE HEADER: LEFT = HEADING + 5 MODULE TABS | TOP-RIGHT = DATE/TIME + AUTO-SYNC + THEME + MORE -->
@@ -1565,8 +1606,18 @@
           <button type="button" class="btn-secondary" id="btn-algo-fullscreen" style="padding:4px 9px; font-size:0.72rem;" onclick="toggleFullPageChart('algo-top-chart-card', 'btn-algo-fullscreen')">⛶ Full Page</button>
         </div>
       </div>
+      <div class="terminal-ind-bar" id="algo-terminal-ind-bar">
+        <div class="terminal-ind-chips" id="algo-terminal-ind-chips">
+          <span class="t-chip"><span class="t-chip-lbl">RSI(14)</span> --</span>
+          <span class="t-chip"><span class="t-chip-lbl">ATR(14)</span> --</span>
+          <span class="t-chip"><span class="t-chip-lbl">5d VWAP</span> --</span>
+          <span class="t-chip"><span class="t-chip-lbl">Supertrend</span> --</span>
+          <span class="badge badge-amber" id="algo-terminal-conf-badge">⏳ Syncing Signal...</span>
+        </div>
+        <button type="button" class="btn-emerald" style="padding:4px 10px; font-size:0.72rem;" onclick="loadTerminalSignalLevels()">⚡ Load Signal SL / Target</button>
+      </div>
       <div class="chart-hud-bar" id="algo-chart-hud" style="font-size:0.75rem; color:var(--text-muted); margin-bottom:8px; padding:6px 10px; border-radius:6px; background:var(--bg-card-alt); border:1px solid var(--border);">
-        Select any portfolio stock above to inspect its live price action, Buy Avg, Trailing Stop-Loss (SL), and Profit Target levels, or click any signal below to load it into the Webhook / Forever GTT Builder.
+        Type or pick any stock above to inspect its live price action, Buy Avg, Trailing Stop-Loss (SL), and Profit Target levels.
       </div>
       <div id="algo-sig-canvas-wrap">
         <canvas id="canvas-algo-equity-chart" width="960" height="280" style="width:100%; height:280px; border-radius:8px; border:1px solid var(--border); display:block;"></canvas>
@@ -1574,6 +1625,62 @@
       <div id="algo-tv-widget-wrap" style="display:none; width:100%; height:360px; border-radius:8px; overflow:hidden; border:1px solid var(--border);"></div>
       <div id="algo-chart-insights" style="margin-top:10px; padding:10px 12px; border-radius:9px; background:#f8fafc; border:1px solid #cbd5e1; font-size:0.78rem; line-height:1.5; color:#0f172a;">
         🎯 Type or select any stock above to load its <strong>live NSE LTP, real EMA(9/21) chart, and actionable insights</strong>.
+      </div>
+
+      <!-- PIAI TERMINAL: SIDE-BY-SIDE ORDER STAGER (LIVE R:R) + READABLE RULE CHECKS -->
+      <div class="terminal-stager-grid" id="algo-terminal-stager">
+        <div class="terminal-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+            <strong style="font-size:0.80rem; color:#0f172a;">⚡ Signal Order Stager &amp; Live R:R</strong>
+            <span class="badge badge-blue" id="t-stager-sym-badge">--</span>
+          </div>
+          <div class="terminal-form-grid">
+            <div class="terminal-field">
+              <label>Side &amp; Product</label>
+              <select id="t-stager-side" onchange="recalcTerminalStager()">
+                <option value="BUY">BUY · CNC Delivery</option>
+                <option value="SELL">SELL · CNC Delivery</option>
+              </select>
+            </div>
+            <div class="terminal-field">
+              <label>Quantity (Shares)</label>
+              <input type="number" id="t-stager-qty" value="20" min="1" step="1" oninput="recalcTerminalStager()">
+            </div>
+            <div class="terminal-field">
+              <label>Entry Limit (₹)</label>
+              <input type="number" id="t-stager-entry" value="0" step="0.05" oninput="recalcTerminalStager()">
+            </div>
+            <div class="terminal-field">
+              <label>Stop-Loss Trigger (₹)</label>
+              <input type="number" id="t-stager-sl" value="0" step="0.05" oninput="recalcTerminalStager()">
+            </div>
+            <div class="terminal-field" style="grid-column: span 2;">
+              <label>Target Trigger (₹)</label>
+              <input type="number" id="t-stager-tgt" value="0" step="0.05" oninput="recalcTerminalStager()">
+            </div>
+          </div>
+          <div class="terminal-rr-strip" id="t-stager-rr-strip">
+            <span>Est. Value: <strong id="t-stager-val">₹0</strong></span>
+            <span>Risk: <strong id="t-stager-risk" style="color:#dc2626;">₹0</strong></span>
+            <span>Reward: <strong id="t-stager-reward" style="color:#059669;">₹0</strong></span>
+            <span class="badge badge-blue" id="t-stager-rr-badge">R:R --</span>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+            <button type="button" class="btn-algo" style="background:#059669;" onclick="stageTerminalToForeverOCO()">🛡️ Stage Forever OCO</button>
+            <button type="button" class="btn-primary" style="padding:4px 9px; font-size:0.72rem;" onclick="stageTerminalToZerodha()">🪁 Stage Zerodha</button>
+            <button type="button" class="btn-secondary" style="padding:4px 9px; font-size:0.72rem;" onclick="copyTerminalOrderPlan()">📋 Copy Plan</button>
+          </div>
+        </div>
+
+        <div class="terminal-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+            <strong style="font-size:0.80rem; color:#0f172a;">🧠 Alpha Technical Rule Checks</strong>
+            <span style="font-size:0.68rem; color:#64748b; font-weight:600;">Live Daily OHLC</span>
+          </div>
+          <div id="algo-terminal-rules-list" style="font-size:0.74rem; color:#475569;">
+            Loading live RSI(14), ATR(14), EMA(9/21), 5d VWAP, and Supertrend(10,3) checks...
+          </div>
+        </div>
       </div>
     </div>
 
@@ -7049,6 +7156,297 @@
     }
   }
 
+  function calcRSI14(closes) {
+    if (!Array.isArray(closes) || closes.length < 15) return null;
+    let gains = 0, losses = 0;
+    for (let i = 1; i <= 14; i++) {
+      const diff = closes[i] - closes[i - 1];
+      if (diff >= 0) gains += diff; else losses += Math.abs(diff);
+    }
+    let avgGain = gains / 14, avgLoss = losses / 14;
+    for (let i = 15; i < closes.length; i++) {
+      const diff = closes[i] - closes[i - 1];
+      avgGain = ((avgGain * 13) + (diff > 0 ? diff : 0)) / 14;
+      avgLoss = ((avgLoss * 13) + (diff < 0 ? Math.abs(diff) : 0)) / 14;
+    }
+    if (avgLoss === 0) return 100;
+    const rs = avgGain / avgLoss;
+    return +(100 - (100 / (1 + rs))).toFixed(1);
+  }
+
+  function calcATR14(bars) {
+    if (!Array.isArray(bars) || bars.length < 15) return null;
+    const trs = [];
+    for (let i = 1; i < bars.length; i++) {
+      const h = bars[i].high, l = bars[i].low, pc = bars[i - 1].close;
+      trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+    }
+    let atr = trs.slice(0, 14).reduce((a, b) => a + b, 0) / 14;
+    for (let i = 14; i < trs.length; i++) atr = ((atr * 13) + trs[i]) / 14;
+    return +atr.toFixed(2);
+  }
+
+  function calcVWAP5d(bars) {
+    if (!Array.isArray(bars) || bars.length < 2) return null;
+    const recent = bars.slice(-5);
+    let pv = 0, vSum = 0;
+    recent.forEach(b => {
+      const tp = (b.high + b.low + b.close) / 3;
+      const vol = Number(b.volume) || 1;
+      pv += tp * vol;
+      vSum += vol;
+    });
+    return vSum > 0 ? +(pv / vSum).toFixed(2) : null;
+  }
+
+  function calcSupertrend(bars, period = 10, mult = 3) {
+    if (!Array.isArray(bars) || bars.length < period + 2) return null;
+    const trs = [0];
+    for (let i = 1; i < bars.length; i++) {
+      const h = bars[i].high, l = bars[i].low, pc = bars[i - 1].close;
+      trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+    }
+    let atr = trs.slice(1, period + 1).reduce((a, b) => a + b, 0) / period;
+    let finalUpper = 0, finalLower = 0, dir = 1;
+    for (let i = period; i < bars.length; i++) {
+      if (i > period) atr = ((atr * (period - 1)) + trs[i]) / period;
+      const hl2 = (bars[i].high + bars[i].low) / 2;
+      const basicUpper = hl2 + mult * atr;
+      const basicLower = hl2 - mult * atr;
+      const prevClose = bars[i - 1].close;
+      finalUpper = (i === period || basicUpper < finalUpper || prevClose > finalUpper) ? basicUpper : finalUpper;
+      finalLower = (i === period || basicLower > finalLower || prevClose < finalLower) ? basicLower : finalLower;
+      if (bars[i].close > finalUpper) dir = 1;
+      else if (bars[i].close < finalLower) dir = -1;
+    }
+    return { bullish: dir === 1, level: +(dir === 1 ? finalLower : finalUpper).toFixed(2) };
+  }
+
+  function computeTerminalIndicators(liveData) {
+    if (!liveData || !Array.isArray(liveData.bars) || liveData.bars.length < 15) return null;
+    const bars = liveData.bars;
+    const closes = bars.map(b => b.close);
+    const ltp = liveData.ltp || closes[closes.length - 1];
+    const rsi14 = calcRSI14(closes);
+    const atr14 = calcATR14(bars);
+    const vwap5d = calcVWAP5d(bars);
+    const st = calcSupertrend(bars, 10, 3);
+    const ema9 = liveData.ema9 || ltp;
+    const ema21 = liveData.ema21 || ltp;
+    const volRatio = liveData.volRatio || 1.0;
+
+    let bullPts = 0, bearPts = 0;
+    const checks = [];
+
+    // 1. RSI(14)
+    if (rsi14 !== null) {
+      if (rsi14 >= 55 && rsi14 <= 72) { bullPts += 22; checks.push({ ok: true, text: `<strong>RSI(14) at ${rsi14}</strong> — healthy bullish momentum zone (55–72).` }); }
+      else if (rsi14 > 72) { bearPts += 12; checks.push({ ok: false, warn: true, text: `<strong>RSI(14) at ${rsi14}</strong> — overbought (>72); chasing here risks a pullback.` }); }
+      else if (rsi14 < 40) { bearPts += 22; checks.push({ ok: false, text: `<strong>RSI(14) at ${rsi14}</strong> — weak/bearish momentum (<40).` }); }
+      else { bullPts += 8; checks.push({ ok: false, warn: true, text: `<strong>RSI(14) at ${rsi14}</strong> — neutral consolidation zone (40–55).` }); }
+    }
+
+    // 2. EMA(9) vs EMA(21)
+    if (ltp > ema9 && ema9 > ema21) {
+      bullPts += 24;
+      checks.push({ ok: true, text: `<strong>EMA(9/21) Bullish Stack:</strong> LTP ₹${ltp} > EMA9 ₹${ema9} > EMA21 ₹${ema21}.` });
+    } else if (ltp < ema9 && ema9 < ema21) {
+      bearPts += 24;
+      checks.push({ ok: false, text: `<strong>EMA(9/21) Bearish Stack:</strong> LTP ₹${ltp} < EMA9 ₹${ema9} < EMA21 ₹${ema21}.` });
+    } else {
+      checks.push({ ok: false, warn: true, text: `<strong>EMA(9/21) Mixed:</strong> EMA9 ₹${ema9} vs EMA21 ₹${ema21} — choppy/transitioning.` });
+    }
+
+    // 3. Supertrend(10,3)
+    if (st) {
+      if (st.bullish) {
+        bullPts += 22;
+        checks.push({ ok: true, text: `<strong>Supertrend(10,3) BULLISH</strong> — trend support at <strong>₹${st.level}</strong>.` });
+      } else {
+        bearPts += 22;
+        checks.push({ ok: false, text: `<strong>Supertrend(10,3) BEARISH</strong> — overhead resistance at <strong>₹${st.level}</strong>.` });
+      }
+    }
+
+    // 4. Price vs 5d VWAP
+    if (vwap5d) {
+      if (ltp >= vwap5d) {
+        bullPts += 16;
+        checks.push({ ok: true, text: `<strong>Above 5d VWAP (₹${vwap5d}):</strong> buyers control recent volume-weighted cost.` });
+      } else {
+        bearPts += 16;
+        checks.push({ ok: false, text: `<strong>Below 5d VWAP (₹${vwap5d}):</strong> trading under recent institutional average.` });
+      }
+    }
+
+    // 5. Volume
+    if (volRatio >= 1.2) {
+      bullPts += 16;
+      checks.push({ ok: true, text: `<strong>Volume Expansion (${volRatio}× avg):</strong> institutional participation confirmed (≥1.2×).` });
+    } else {
+      checks.push({ ok: false, warn: true, text: `<strong>Volume ${volRatio}× avg:</strong> below 1.2× breakout confirmation threshold.` });
+    }
+
+    let signalLabel = "CONSOLIDATION", badgeCls = "badge-amber", conf = Math.max(45, Math.min(95, Math.round(50 + (bullPts - bearPts) * 0.45)));
+    if (bullPts >= 70 && bearPts <= 15) { signalLabel = "BULLISH BUY"; badgeCls = "badge-emerald"; conf = Math.min(95, bullPts); }
+    else if (bearPts >= 55) { signalLabel = "BEARISH / AVOID"; badgeCls = "badge-red"; conf = Math.min(95, bearPts + 15); }
+
+    const recSl = +(Math.max(0.05, Math.min(liveData.prevLow || ltp * 0.96, atr14 ? (ltp - 1.5 * atr14) : ltp * 0.96))).toFixed(2);
+    const recTgt = +(atr14 ? (ltp + 2.5 * atr14) : (ltp * 1.045)).toFixed(2);
+
+    return { rsi14, atr14, atrPct: ltp > 0 && atr14 ? +((atr14 / ltp) * 100).toFixed(2) : 0, vwap5d, st, signalLabel, badgeCls, conf, checks, recSl, recTgt };
+  }
+
+  let lastTerminalSymbol = "";
+
+  function renderTerminalPanel(hObj, sym, liveData, isPortfolio) {
+    const chipsEl = document.getElementById("algo-terminal-ind-chips");
+    const rulesEl = document.getElementById("algo-terminal-rules-list");
+    const symBadge = document.getElementById("t-stager-sym-badge");
+    if (symBadge) symBadge.textContent = sym;
+
+    const ind = computeTerminalIndicators(liveData);
+    if (chipsEl) {
+      if (!ind) {
+        chipsEl.innerHTML = `
+          <span class="t-chip"><span class="t-chip-lbl">RSI(14)</span> --</span>
+          <span class="t-chip"><span class="t-chip-lbl">ATR(14)</span> --</span>
+          <span class="t-chip"><span class="t-chip-lbl">5d VWAP</span> --</span>
+          <span class="t-chip"><span class="t-chip-lbl">Supertrend</span> --</span>
+          <span class="badge badge-amber">⏳ Tap Go to compute live indicators</span>`;
+      } else {
+        const rsiCol = ind.rsi14 > 72 ? "#dc2626" : ind.rsi14 >= 55 ? "#059669" : ind.rsi14 < 40 ? "#dc2626" : "#475569";
+        const stCol = ind.st?.bullish ? "#059669" : "#dc2626";
+        chipsEl.innerHTML = `
+          <span class="t-chip"><span class="t-chip-lbl">RSI(14)</span> <span style="color:${rsiCol};">${ind.rsi14 ?? "--"}</span></span>
+          <span class="t-chip"><span class="t-chip-lbl">ATR(14)</span> ₹${ind.atr14 ?? "--"} (${ind.atrPct}%)</span>
+          <span class="t-chip"><span class="t-chip-lbl">5d VWAP</span> ₹${ind.vwap5d ?? "--"}</span>
+          <span class="t-chip"><span class="t-chip-lbl">Supertrend</span> <span style="color:${stCol};">${ind.st ? (ind.st.bullish ? "🟢 BULL" : "🔴 BEAR") + " ₹" + ind.st.level : "--"}</span></span>
+          <span class="badge ${ind.badgeCls}">${ind.signalLabel} (${ind.conf}%)</span>`;
+      }
+    }
+
+    if (rulesEl) {
+      if (!ind) {
+        rulesEl.innerHTML = `<div style="padding:6px 0; color:#64748b;">Waiting for live OHLC candles for <strong>${sym}</strong>...</div>`;
+      } else {
+        rulesEl.innerHTML = ind.checks.map(c => {
+          const icon = c.ok ? "✅" : (c.warn ? "⚠️" : "🔴");
+          return `<div class="rule-check-item"><span>${icon}</span><span>${c.text}</span></div>`;
+        }).join("");
+      }
+    }
+
+    // Auto-populate stager when symbol changes
+    if (sym && sym !== lastTerminalSymbol) {
+      lastTerminalSymbol = sym;
+      loadTerminalSignalLevels(true);
+    } else {
+      recalcTerminalStager();
+    }
+  }
+
+  function loadTerminalSignalLevels(silent = false) {
+    const sym = cleanTradingSymbol(activeAlgoChartSymbol || "");
+    const liveData = algoChartLiveCache[sym] || null;
+    const hObj = holdings.find(h => cleanTradingSymbol(h.ticker || h.n) === sym) || customAlgoChartObj;
+    const ltp = Number(liveData?.ltp || hObj?.ltp || 0);
+    if (!ltp) return;
+
+    const ind = computeTerminalIndicators(liveData);
+    const isExit = hObj && String(hObj.act || "").includes("EXIT");
+    const isBook = hObj && String(hObj.act || "").includes("BOOK");
+    const sideEl = document.getElementById("t-stager-side");
+    const qtyEl = document.getElementById("t-stager-qty");
+    const entEl = document.getElementById("t-stager-entry");
+    const slEl = document.getElementById("t-stager-sl");
+    const tgtEl = document.getElementById("t-stager-tgt");
+
+    if (sideEl) sideEl.value = (isExit || isBook) ? "SELL" : "BUY";
+    if (qtyEl) {
+      const defQty = (hObj && hObj.qty > 0)
+        ? (isBook ? Math.max(1, Math.round(hObj.qty * 0.2)) : hObj.qty)
+        : Math.max(1, Math.floor(50000 / ltp));
+      qtyEl.value = defQty;
+    }
+    if (entEl) entEl.value = ltp.toFixed(2);
+    if (slEl) slEl.value = (ind?.recSl || liveData?.prevLow || +(ltp * 0.96).toFixed(2));
+    if (tgtEl) tgtEl.value = (ind?.recTgt || +(ltp * 1.045).toFixed(2));
+    recalcTerminalStager();
+    if (!silent) {
+      const badge = document.getElementById("t-stager-sym-badge");
+      if (badge) { badge.textContent = `${sym} · Levels Loaded ✅`; setTimeout(() => { badge.textContent = sym; }, 2000); }
+    }
+  }
+  window.loadTerminalSignalLevels = loadTerminalSignalLevels;
+
+  function recalcTerminalStager() {
+    const side = document.getElementById("t-stager-side")?.value || "BUY";
+    const qty = Math.max(1, parseInt(document.getElementById("t-stager-qty")?.value, 10) || 1);
+    const entry = Math.max(0, parseFloat(document.getElementById("t-stager-entry")?.value) || 0);
+    const sl = Math.max(0, parseFloat(document.getElementById("t-stager-sl")?.value) || 0);
+    const tgt = Math.max(0, parseFloat(document.getElementById("t-stager-tgt")?.value) || 0);
+
+    const val = qty * entry;
+    const riskPerSh = side === "BUY" ? Math.max(0, entry - sl) : Math.max(0, sl - entry);
+    const rewPerSh = side === "BUY" ? Math.max(0, tgt - entry) : Math.max(0, entry - tgt);
+    const riskRs = qty * riskPerSh;
+    const rewRs = qty * rewPerSh;
+    const rr = riskPerSh > 0 ? (rewPerSh / riskPerSh) : 0;
+
+    const valEl = document.getElementById("t-stager-val");
+    const riskEl = document.getElementById("t-stager-risk");
+    const rewEl = document.getElementById("t-stager-reward");
+    const rrEl = document.getElementById("t-stager-rr-badge");
+    if (valEl) valEl.textContent = "₹" + Math.round(val).toLocaleString("en-IN");
+    if (riskEl) riskEl.textContent = "₹" + Math.round(riskRs).toLocaleString("en-IN");
+    if (rewEl) rewEl.textContent = "₹" + Math.round(rewRs).toLocaleString("en-IN");
+    if (rrEl) {
+      rrEl.textContent = rr > 0 ? `R:R 1 : ${rr.toFixed(2)}` : "R:R --";
+      rrEl.className = rr >= 1.5 ? "badge badge-emerald" : rr > 0 ? "badge badge-amber" : "badge badge-blue";
+    }
+  }
+  window.recalcTerminalStager = recalcTerminalStager;
+
+  function stageTerminalToForeverOCO() {
+    const sym = cleanTradingSymbol(activeAlgoChartSymbol || "");
+    const hObj = holdings.find(h => cleanTradingSymbol(h.ticker || h.n) === sym);
+    if (typeof openAlgoBuilderModal === "function") {
+      openAlgoBuilderModal(hObj ? hObj.n : sym, hObj ? "HOLDING" : "CUSTOM", "FOREVER");
+    }
+  }
+  window.stageTerminalToForeverOCO = stageTerminalToForeverOCO;
+
+  function stageTerminalToZerodha() {
+    const sym = cleanTradingSymbol(activeAlgoChartSymbol || "");
+    const side = document.getElementById("t-stager-side")?.value || "BUY";
+    const qty = Math.max(1, parseInt(document.getElementById("t-stager-qty")?.value, 10) || 1);
+    const entry = parseFloat(document.getElementById("t-stager-entry")?.value) || 0;
+    const sl = parseFloat(document.getElementById("t-stager-sl")?.value) || 0;
+    const tgt = parseFloat(document.getElementById("t-stager-tgt")?.value) || 0;
+    if (typeof openAlgoZerodhaStageModal === "function") {
+      openAlgoZerodhaStageModal(sym, side, qty, entry, sl, tgt);
+    } else if (typeof openAlgoZerodhaStagePopup === "function") {
+      openAlgoZerodhaStagePopup();
+    }
+  }
+  window.stageTerminalToZerodha = stageTerminalToZerodha;
+
+  function copyTerminalOrderPlan() {
+    const sym = cleanTradingSymbol(activeAlgoChartSymbol || "");
+    const side = document.getElementById("t-stager-side")?.value || "BUY";
+    const qty = document.getElementById("t-stager-qty")?.value || "1";
+    const entry = document.getElementById("t-stager-entry")?.value || "0";
+    const sl = document.getElementById("t-stager-sl")?.value || "0";
+    const tgt = document.getElementById("t-stager-tgt")?.value || "0";
+    const rr = document.getElementById("t-stager-rr-badge")?.textContent || "";
+    const txt = `PIAI TERMINAL PLAN · ${sym}\n${side} ${qty} Qty (CNC) @ ₹${entry}\nStop-Loss: ₹${sl} | Target: ₹${tgt} | ${rr}`;
+    try { navigator.clipboard.writeText(txt); } catch (e) {}
+    const badge = document.getElementById("t-stager-sym-badge");
+    if (badge) { badge.textContent = `${sym} · Copied 📋`; setTimeout(() => { badge.textContent = sym; }, 2000); }
+  }
+  window.copyTerminalOrderPlan = copyTerminalOrderPlan;
+
   function renderAlgoChartInsights(hObj, sym, liveData, isPortfolio) {
     const box = document.getElementById("algo-chart-insights");
     if (!box) return;
@@ -7233,6 +7631,7 @@
       hud.innerHTML = `<strong>${hObj.n} (${sym})</strong> &nbsp;·&nbsp; LTP: <strong>₹${liveLtp.toFixed(2)}</strong>${chgHtml} &nbsp;·&nbsp; ${isPortfolioStock ? "Buy Avg" : "20-EMA"}: <strong>₹${(hObj.avg || 0).toFixed(2)}</strong> &nbsp;·&nbsp; Stop-Loss (SL): <strong style="color:var(--red);">₹${(hObj.sl || 0).toFixed(2)}</strong> &nbsp;·&nbsp; Target: <strong style="color:var(--emerald);">₹${(hObj.tgt || 0).toFixed(2)}</strong> &nbsp;|&nbsp; <a href="https://in.tradingview.com/chart/?symbol=${encodeURIComponent(tvInfo.tvDirect)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-weight:700; text-decoration:underline;">↗ TradingView</a>`;
     }
     renderAlgoChartInsights(hObj, sym, liveData, isPortfolioStock);
+    renderTerminalPanel(hObj, sym, liveData, isPortfolioStock);
 
     if (activeAlgoChartMode === "TV") {
       const box = document.getElementById("algo-tv-widget-wrap");
