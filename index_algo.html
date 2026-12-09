@@ -1596,9 +1596,15 @@
     </div>
 
     <div class="card">
-      <div class="card-title">
-        <span>🎯 Actionable Portfolio &amp; Watchlist Algo Signals</span>
-        <span style="font-size:0.72rem; color:var(--text-muted);">Click any signal to open the Dhan Webhook / Forever GTT / Super Order Builder</span>
+      <div class="card-title" style="align-items:center;">
+        <div>
+          <span>🎯 Actionable Portfolio &amp; Watchlist Algo Signals</span>
+          <div style="font-size:0.70rem; font-weight:500; color:var(--text-muted); margin-top:2px;">Tap <strong>✕ Sold</strong> to remove outdated positions, or re-import your latest CSV in Admin Tab 2.</div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <span class="badge badge-amber" id="algo-signals-live-badge">⏳ Syncing LTPs...</span>
+          <button type="button" class="btn-emerald" style="padding:4px 10px; font-size:0.72rem;" onclick="syncLiveNSEPrices(true)">🔄 Refresh LTPs</button>
+        </div>
       </div>
       <div id="algo-signals-list"></div>
     </div>
@@ -5237,12 +5243,13 @@
   }
 
   async function fetchQuoteForSymbol(symbol) {
-    const cUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`;
+    // Prefer 1m&range=1d for freshest intraday regularMarketPrice + regularMarketTime
+    const cUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1m&range=1d`;
     const data = await fetchWithCORSFallback(cUrl);
     const parsed = extractYahooMetaQuote(data, symbol);
     if (parsed && parsed.ltp > 0) return parsed;
 
-    const cUrl2 = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=15m&range=1d`;
+    const cUrl2 = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`;
     const data2 = await fetchWithCORSFallback(cUrl2);
     const parsed2 = extractYahooMetaQuote(data2, symbol);
     if (parsed2 && parsed2.ltp > 0) return parsed2;
@@ -7316,6 +7323,18 @@
     });
   }
 
+  function removeSoldHoldingFromAlgo(stockName) {
+    if (!stockName) return;
+    if (!confirm(`Remove ${stockName} from your PIAI holdings list? (Use this if you already sold it.)`)) return;
+    const idx = holdings.findIndex(h => String(h.n || "") === stockName);
+    if (idx >= 0) {
+      holdings.splice(idx, 1);
+      try { persistState(); } catch (e) {}
+      try { runPortfolioIntelligenceEngine(); } catch (e) {}
+    }
+  }
+  window.removeSoldHoldingFromAlgo = removeSoldHoldingFromAlgo;
+
   function renderAlgoHubView() {
     const secInp = document.getElementById("dhan-webhook-secret");
     if (secInp && !secInp.value && safeGetStorage(STORAGE_KEY_WEBHOOK_SEC, "")) {
@@ -7325,14 +7344,29 @@
     const sigCountEl = document.getElementById("algo-signal-count");
     if (!sigListEl) return;
 
-    const actionStocks = holdings.filter(h => h.act.includes("EXIT") || h.act.includes("BOOK"));
+    const isDerivativeOrIndex = (h) => {
+      const nm = String(h?.n || "").trim().toUpperCase();
+      return /^(NIFTY|BANKNIFTY|FINNIFTY|SENSEX)$/.test(nm) || /\b(CE|PE|FUT)\b/.test(nm) || /\d{4,5}(CE|PE)$/.test(nm);
+    };
+    const actionStocks = holdings.filter(h => !isDerivativeOrIndex(h) && (h.act.includes("EXIT") || h.act.includes("BOOK")));
     const buyWatch = watchlist.filter(w => w.ltp > 0 && w.target > 0 && ((w.ltp - w.target) / w.target) * 100 <= 3.0);
     const totalSignals = actionStocks.length + buyWatch.length;
+    const liveTimeLabel = (typeof lastSyncTimestamp === "number" && lastSyncTimestamp > 0)
+      ? new Date(lastSyncTimestamp).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true })
+      : "";
     if (sigCountEl) {
-      const liveTag = (typeof lastSyncTimestamp === "number" && lastSyncTimestamp > 0)
-        ? ` · 🟢 Live ${new Date(lastSyncTimestamp).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true })}`
-        : " · ⏳ Syncing LTPs...";
-      sigCountEl.textContent = `${totalSignals} Active Signal${totalSignals === 1 ? '' : 's'}${liveTag}`;
+      sigCountEl.textContent = `${totalSignals} Active Signal${totalSignals === 1 ? '' : 's'}${liveTimeLabel ? ` · 🟢 Live ${liveTimeLabel}` : " · ⏳ Syncing..."}`;
+    }
+    const cardLiveBadge = document.getElementById("algo-signals-live-badge");
+    if (cardLiveBadge) {
+      if (liveTimeLabel) {
+        const ageSec = Math.round((Date.now() - lastSyncTimestamp) / 1000);
+        cardLiveBadge.className = ageSec > 180 ? "badge badge-amber" : "badge badge-emerald";
+        cardLiveBadge.textContent = ageSec > 180 ? `🟡 Updated ${liveTimeLabel}` : `🟢 Live ${liveTimeLabel}`;
+      } else {
+        cardLiveBadge.className = "badge badge-amber";
+        cardLiveBadge.textContent = "⏳ Syncing LTPs...";
+      }
     }
 
     if (totalSignals === 0 && holdings.length === 0) {
@@ -7355,12 +7389,21 @@
         const safe = h.n.replace(/'/g, "\\'");
         const isExit = h.act.includes("EXIT");
         const recQty = isExit ? h.qty : Math.max(1, Math.round(h.qty * 0.20));
+        const dPct = Number(h.dayPct || 0);
+        const dayTag = h.syncedAt
+          ? ` <span style="font-size:0.72rem; font-weight:700; color:${dPct >= 0 ? '#059669' : '#dc2626'};">(${dPct >= 0 ? '+' : ''}${dPct.toFixed(2)}% today · 🕒 ${h.syncedAt})</span>`
+          : ` <span style="font-size:0.70rem; color:#b45309;">(⏳ cached)</span>`;
+        const slNum = Number(h.sl || 0);
+        const slTxt = (h.ltp > 0 && slNum > h.ltp)
+          ? `Orig SL ₹${slNum.toFixed(2)} breached`
+          : `SL: ₹${slNum.toFixed(2)}`;
         rows.push(`<div class="data-row">
-          <span><span class="badge ${isExit ? 'badge-red' : 'badge-purple'}" style="margin-right:6px;">${h.act}</span><strong>${h.n}</strong> (${h.pct >= 0 ? '+' : ''}${h.pct.toFixed(1)}%) · Rec Sell Qty: <strong>${recQty}</strong> / ${h.qty} @ ₹${h.ltp.toFixed(2)} (SL: ₹${h.sl})</span>
-          <span style="display:flex; gap:6px; flex-wrap:wrap;">
+          <span><span class="badge ${isExit ? 'badge-red' : 'badge-purple'}" style="margin-right:6px;">${h.act}</span><strong>${h.n}</strong> (Overall ${h.pct >= 0 ? '+' : ''}${h.pct.toFixed(1)}%) · Rec Sell Qty: <strong>${recQty}</strong> / ${h.qty} @ <strong>₹${h.ltp.toFixed(2)}</strong>${dayTag} · <span style="color:#475569;">${slTxt}</span></span>
+          <span style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
             <button type="button" class="btn-algo" onclick="openAlgoBuilderModal('${safe}', 'HOLDING', 'WEBHOOK')">🔗 Webhook</button>
             <button type="button" class="btn-algo" style="background:#059669;" onclick="openAlgoBuilderModal('${safe}', 'HOLDING', 'FOREVER')">🛡️ Forever OCO</button>
             <button type="button" class="btn-algo" style="background:#7c3aed;" onclick="openAlgoBuilderModal('${safe}', 'HOLDING', 'DIRECT')">⚡ Direct API</button>
+            <button type="button" class="btn-secondary" style="padding:4px 8px; font-size:0.70rem; color:#dc2626; border-color:#fca5a5;" onclick="removeSoldHoldingFromAlgo('${safe}')" title="Remove already-sold or outdated stock from PIAI">✕ Sold</button>
           </span>
         </div>`);
       });
