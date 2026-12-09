@@ -1049,11 +1049,21 @@ function navigateToModule(targetFile) {
         const r = await fetch(`${baseW}/?url=${encodeURIComponent(target)}`);
         if (!r.ok) return;
         const j = await r.json();
-        const meta = j?.chart?.result?.[0]?.meta;
+        const res0 = j?.chart?.result?.[0];
+        const meta = res0?.meta;
         if (meta && meta.regularMarketPrice > 0) {
-          $(f.id).value = Number(meta.regularMarketPrice).toFixed(2);
-          if (f.chgId && meta.chartPreviousClose > 0) {
-            $(f.chgId).value = (((meta.regularMarketPrice - meta.chartPreviousClose) / meta.chartPreviousClose) * 100).toFixed(2);
+          const ltp = Number(meta.regularMarketPrice);
+          const closes = (res0?.indicators?.quote?.[0]?.close || []).filter(v => v !== null && !isNaN(v) && v > 0);
+          let prevClose = Number(meta.previousClose || meta.regularMarketPreviousClose || 0);
+          if ((!prevClose || Math.abs(prevClose - ltp) < 1e-6) && closes.length >= 2) {
+            prevClose = Number(closes[closes.length - 2]);
+          }
+          if (!prevClose || prevClose <= 0) {
+            prevClose = Number(meta.chartPreviousClose || 0);
+          }
+          $(f.id).value = ltp.toFixed(2);
+          if (f.chgId && prevClose > 0) {
+            $(f.chgId).value = (((ltp - prevClose) / prevClose) * 100).toFixed(2);
           }
           okCount++;
         }
