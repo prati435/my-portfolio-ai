@@ -687,7 +687,7 @@
             const vJson = await vixRes.json();
             const vMeta = vJson?.chart?.result?.[0]?.meta;
             const vPrice = Number(vMeta?.regularMarketPrice || 0);
-            const vPrev = Number(vMeta?.chartPreviousClose || vMeta?.previousClose || vPrice);
+            const vPrev = Number(vMeta?.previousClose || vMeta?.regularMarketPreviousClose || vMeta?.chartPreviousClose || vPrice);
             if (vPrice > 0) {
               lastLiveVix = +(vPrice.toFixed(2));
               lastLiveVixPct = vPrev > 0 ? +(((vPrice - vPrev) / vPrev) * 100).toFixed(2) : 0;
@@ -698,7 +698,7 @@
         const meta = result?.meta;
         const closes = result?.indicators?.quote?.[0]?.close || [];
         const price = Number(meta?.regularMarketPrice || meta?.previousClose || 0);
-        const prevClose = Number(meta?.chartPreviousClose || meta?.previousClose || price);
+        const prevClose = Number(meta?.previousClose || meta?.regularMarketPreviousClose || meta?.chartPreviousClose || price);
         const dayHigh = Number(meta?.regularMarketDayHigh || price);
         const dayLow = Number(meta?.regularMarketDayLow || price);
 

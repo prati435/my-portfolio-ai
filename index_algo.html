@@ -1555,7 +1555,12 @@
       <div class="card-title">
         <span id="algo-chart-title">📊 Live Equity Algo Signal Chart — EMA(9/21) + Stop-Loss &amp; Target Zones</span>
         <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-          <select id="algo-chart-sym-select" class="watchlist-input" style="margin-bottom:0; width:auto; padding:4px 8px; font-size:0.74rem; font-weight:700;" onchange="onAlgoChartSymbolChange()"></select>
+          <div style="display:flex; gap:4px; align-items:center;">
+            <input type="text" id="algo-chart-sym-search" list="algo-chart-sym-datalist" class="watchlist-input" placeholder="🔍 Type stock (e.g. TCS)..." autocomplete="off" style="margin-bottom:0; width:165px; padding:4px 8px; font-size:0.74rem; font-weight:700;" onkeydown="if(event.key==='Enter'){event.preventDefault(); selectAlgoChartStockByInput();}" onchange="selectAlgoChartStockByInput()">
+            <datalist id="algo-chart-sym-datalist"></datalist>
+            <button type="button" class="btn-primary" style="padding:4px 9px; font-size:0.72rem;" onclick="selectAlgoChartStockByInput()">Go</button>
+          </div>
+          <select id="algo-chart-sym-select" class="watchlist-input" style="margin-bottom:0; width:auto; max-width:190px; padding:4px 8px; font-size:0.74rem; font-weight:700;" onchange="onAlgoChartSymbolChange()"></select>
           <button type="button" class="filter-chip active" id="btn-algo-chart-sig" onclick="switchAlgoChartMode('SIGNAL')">⚡ Algo Signal Chart</button>
           <button type="button" class="filter-chip" id="btn-algo-chart-tv" onclick="switchAlgoChartMode('TV')">📈 TradingView Live</button>
           <button type="button" class="btn-secondary" id="btn-algo-fullscreen" style="padding:4px 9px; font-size:0.72rem;" onclick="toggleFullPageChart('algo-top-chart-card', 'btn-algo-fullscreen')">⛶ Full Page</button>
@@ -6957,14 +6962,83 @@
     renderAlgoEquityChart();
   }
 
+  let customAlgoChartObj = null;
+
   function onAlgoChartSymbolChange() {
     const sel = document.getElementById("algo-chart-sym-select");
-    if (sel && sel.value) activeAlgoChartSymbol = sel.value;
+    if (sel && sel.value) {
+      activeAlgoChartSymbol = sel.value;
+      customAlgoChartObj = null;
+      const inp = document.getElementById("algo-chart-sym-search");
+      if (inp) inp.value = sel.value;
+    }
     renderAlgoEquityChart();
   }
 
+  async function selectAlgoChartStockByInput() {
+    const inp = document.getElementById("algo-chart-sym-search");
+    const sel = document.getElementById("algo-chart-sym-select");
+    const raw = String(inp?.value || "").trim();
+    if (!raw) return;
+    // Strip optional " - Name" suffix if picked from datalist
+    const cleaned = raw.split("—")[0].split("(")[0].trim().toUpperCase().replace(/[^A-Z0-9&_-]/g, "");
+    const qLower = raw.toLowerCase();
+
+    let match = null;
+    if (Array.isArray(holdings) && holdings.length > 0) {
+      match = holdings.find(h => cleanTradingSymbol(h.ticker || h.n).toUpperCase() === cleaned)
+           || holdings.find(h => String(h.n || "").toUpperCase() === cleaned)
+           || holdings.find(h => cleanTradingSymbol(h.ticker || h.n).toLowerCase().startsWith(qLower))
+           || holdings.find(h => String(h.n || "").toLowerCase().includes(qLower) || cleanTradingSymbol(h.ticker || h.n).toLowerCase().includes(qLower));
+    }
+
+    if (match) {
+      const sym = cleanTradingSymbol(match.ticker || match.n);
+      activeAlgoChartSymbol = sym;
+      customAlgoChartObj = null;
+      if (sel) sel.value = sym;
+      if (inp) inp.value = sym;
+      renderAlgoEquityChart();
+      return;
+    }
+
+    // Not in portfolio — load any NSE stock live via Cloudflare Worker!
+    if (!cleaned) return;
+    activeAlgoChartSymbol = cleaned;
+    const hud = document.getElementById("algo-chart-hud");
+    if (hud) hud.innerHTML = `⏳ Loading live NSE data for <strong>${cleaned}</strong>...`;
+    const workerBase = (localStorage.getItem("piai_cf_worker_v4") || "").replace(/\?url=.*$/i, "").replace(/\/$/, "");
+    let ltp = 0, prevLow = 0, ema20 = 0;
+    if (workerBase && typeof fetchYahooDailyViaWorker === "function") {
+      try {
+        const d = await fetchYahooDailyViaWorker(workerBase, cleaned + ".NS");
+        if (d && d.bars && d.bars.length >= 2) {
+          const cur = d.bars[d.bars.length - 1];
+          const prev = d.bars[d.bars.length - 2];
+          ltp = Number(d.meta?.regularMarketPrice || cur.close || 0);
+          prevLow = Number(prev.low || ltp * 0.96);
+          ema20 = typeof calcDailyEma === "function" ? calcDailyEma(d.bars.map(b => b.close), Math.min(20, d.bars.length)) : ltp * 0.98;
+        }
+      } catch (e) {}
+    }
+    customAlgoChartObj = {
+      n: cleaned,
+      ticker: cleaned + ".NS",
+      qty: 0,
+      avg: +(ema20 || ltp || 1000).toFixed(2),
+      ltp: +(ltp || 1000).toFixed(2),
+      sl: +(prevLow || (ltp ? ltp * 0.96 : 960)).toFixed(2),
+      tgt: +(ltp ? ltp * 1.06 : 1060).toFixed(2),
+      act: ltp > 0 ? "LIVE NSE LOOKUP 🔎" : "TRADINGVIEW LOOKUP 🔎"
+    };
+    if (inp) inp.value = cleaned;
+    renderAlgoEquityChart();
+  }
+  window.selectAlgoChartStockByInput = selectAlgoChartStockByInput;
+
   function renderAlgoEquityChart() {
     const sel = document.getElementById("algo-chart-sym-select");
+    const dl = document.getElementById("algo-chart-sym-datalist");
     if (sel && holdings.length > 0) {
       const currentOpts = Array.from(sel.options || []).map(o => o.value);
       const hSyms = holdings.map(h => cleanTradingSymbol(h.ticker || h.n));
@@ -6973,14 +7047,22 @@
           const s = cleanTradingSymbol(h.ticker || h.n);
           return `<option value="${s}" ${s === activeAlgoChartSymbol ? "selected" : ""}>${h.n} (LTP ₹${(h.ltp || h.avg || 0).toFixed(1)} · ${h.act || 'HOLD'})</option>`;
         }).join("");
-        if (!hSyms.includes(activeAlgoChartSymbol) && hSyms.length > 0) {
+        if (dl) {
+          dl.innerHTML = holdings.map(h => {
+            const s = cleanTradingSymbol(h.ticker || h.n);
+            return `<option value="${s}">${h.n} · ₹${(h.ltp || h.avg || 0).toFixed(1)}</option>`;
+          }).join("");
+        }
+        if (!customAlgoChartObj && !hSyms.includes(activeAlgoChartSymbol) && hSyms.length > 0) {
           activeAlgoChartSymbol = hSyms[0];
           sel.value = activeAlgoChartSymbol;
         }
       }
     }
 
-    const hObj = holdings.find(h => cleanTradingSymbol(h.ticker || h.n) === activeAlgoChartSymbol) || holdings[0] || { n: "RELIANCE", ticker: "RELIANCE.NS", qty: 25, avg: 1260, ltp: 1320, sl: 1160, tgt: 1650, act: "HOLD ✅" };
+    const hObj = (customAlgoChartObj && cleanTradingSymbol(customAlgoChartObj.ticker || customAlgoChartObj.n) === activeAlgoChartSymbol)
+      ? customAlgoChartObj
+      : (holdings.find(h => cleanTradingSymbol(h.ticker || h.n) === activeAlgoChartSymbol) || holdings[0] || { n: "RELIANCE", ticker: "RELIANCE.NS", qty: 25, avg: 1260, ltp: 1320, sl: 1160, tgt: 1650, act: "HOLD ✅" });
     const sym = cleanTradingSymbol(hObj.ticker || hObj.n);
     const tvInfo = resolveTvSymbolInfo(sym);
 
@@ -7525,21 +7607,33 @@ dhan.place_order(security_id="${secId}", exchange_segment=dhan.NSE, transaction_
     const volRatio = avgVol10 > 0 ? (cur.volume / avgVol10) : 1.0;
     const riskPct = ltp > 0 ? ((ltp - prev.low) / ltp) * 100 : 99;
 
+    const ema20DistPct = ema20 > 0 ? ((ltp - ema20) / ema20) * 100 : 0;
+
     const cBreakout = ltp > prev.high && posInRange >= 0.70;
     const cNotExhausted = dayPct >= 1.0 && dayPct <= 4.5;
     const cVolume = volRatio >= 1.2;
-    const cTrend = ltp > ema20;
+    const cTrend = ltp > ema20 && ema20DistPct <= 6.0;
     const cRisk = riskPct > 0.4 && riskPct <= 4.0;
 
+    const fails = [];
+    if (!cBreakout) fails.push("Weak Close");
+    if (!cNotExhausted) fails.push(dayPct > 4.5 ? "Exhausted >4.5%" : "Gain <1%");
+    if (!cVolume) fails.push("Low Vol <1.2×");
+    if (ltp <= ema20) fails.push("Below 20-EMA");
+    else if (ema20DistPct > 6.0) fails.push(`Stretched +${ema20DistPct.toFixed(1)}% vs EMA`);
+    if (!cRisk) fails.push(`Wide SL -${riskPct.toFixed(1)}%`);
+    if (!marketRegimeOk) fails.push("Regime Red");
+
     const score = [cBreakout, cNotExhausted, cVolume, cTrend, cRisk && marketRegimeOk].filter(Boolean).length;
-    const verdict = (score === 5 && marketRegimeOk) ? "GO" : (cBreakout && cTrend && score >= 3) ? "WATCH" : "SKIP";
+    const verdict = (score === 5 && marketRegimeOk) ? "GO" : (cBreakout && ltp > ema20 && score >= 3) ? "WATCH" : "SKIP";
 
     return {
       sym, ltp: +ltp.toFixed(2), dayPct: +dayPct.toFixed(2),
       prevHigh: +prev.high.toFixed(2), prevLow: +prev.low.toFixed(2),
-      ema20: +ema20.toFixed(2), volRatio: +volRatio.toFixed(2),
+      ema20: +ema20.toFixed(2), ema20DistPct: +ema20DistPct.toFixed(1),
+      volRatio: +volRatio.toFixed(2),
       riskPct: +riskPct.toFixed(2), target45: +(ltp * 1.045).toFixed(2),
-      score, verdict, flags: { cBreakout, cNotExhausted, cVolume, cTrend, cRisk }
+      score, verdict, fails, flags: { cBreakout, cNotExhausted, cVolume, cTrend, cRisk }
     };
   }
 
@@ -7607,12 +7701,22 @@ dhan.place_order(security_id="${secId}", exchange_segment=dhan.NSE, transaction_
         fetchYahooDailyViaWorker(workerBase, "^NSEI").catch(() => null)
       ]);
 
-      const vixVal = Number(vixData?.meta?.regularMarketPrice || 14.0);
-      const vixPrev = Number(vixData?.meta?.chartPreviousClose || vixVal);
+      // On 1d range=2mo, meta.chartPreviousClose is 2 months ago — always use true prior trading day's close.
+      const getTruePrevClose = (data, fallbackVal) => {
+        const bars = data?.bars || [];
+        if (bars.length >= 2 && Number(bars[bars.length - 2]?.close) > 0) {
+          return Number(bars[bars.length - 2].close);
+        }
+        const m = data?.meta || {};
+        return Number(m.previousClose || m.regularMarketPreviousClose || m.chartPreviousClose || fallbackVal);
+      };
+
+      const vixVal = Number(vixData?.meta?.regularMarketPrice || vixData?.bars?.[vixData.bars.length - 1]?.close || 14.0);
+      const vixPrev = getTruePrevClose(vixData, vixVal);
       const vixPct = vixPrev > 0 ? ((vixVal - vixPrev) / vixPrev) * 100 : 0;
 
-      const niftyVal = Number(niftyData?.meta?.regularMarketPrice || 25700);
-      const niftyPrev = Number(niftyData?.meta?.chartPreviousClose || niftyVal);
+      const niftyVal = Number(niftyData?.meta?.regularMarketPrice || niftyData?.bars?.[niftyData.bars.length - 1]?.close || 25700);
+      const niftyPrev = getTruePrevClose(niftyData, niftyVal);
       const niftyPct = niftyPrev > 0 ? ((niftyVal - niftyPrev) / niftyPrev) * 100 : 0;
 
       const vixSafe = vixVal < 16.0 && vixPct < 5.0;
@@ -7649,8 +7753,13 @@ dhan.place_order(security_id="${secId}", exchange_segment=dhan.NSE, transaction_
 
       const goCount = results.filter(r => r.verdict === "GO").length;
       const watchCount = results.filter(r => r.verdict === "WATCH").length;
+      const nowIst = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+      const istMins = nowIst.getHours() * 60 + nowIst.getMinutes();
+      const preWindowNote = (istMins >= 555 && istMins < 870)
+        ? ' <span style="color:#b45309; font-weight:700;">· ⏳ Pre-2:30 PM preview (wait until 2:30 PM IST to confirm volume &amp; close).</span>'
+        : '';
       const nowT = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
-      if (st) st.innerHTML = `✅ Scanned ${results.length} NIFTY Leaders at <strong>${nowT} IST</strong>: <strong>${goCount} 🟢 GO</strong> · <strong>${watchCount} 🟡 WATCH</strong> (showing top setups).`;
+      if (st) st.innerHTML = `✅ Scanned ${results.length} NIFTY Leaders at <strong>${nowT} IST</strong>: <strong>${goCount} 🟢 GO</strong> · <strong>${watchCount} 🟡 WATCH</strong> (showing top setups).${preWindowNote}`;
 
       const displayList = results.filter(r => r.verdict !== "SKIP").slice(0, 10);
       if (!displayList.length) {
@@ -7658,14 +7767,17 @@ dhan.place_order(security_id="${secId}", exchange_segment=dhan.NSE, transaction_
       } else {
         tbody.innerHTML = displayList.map(r => {
           const qty = Math.max(1, Math.floor(cap / r.ltp));
+          const failHint = (r.fails && r.fails.length)
+            ? `<div style="font-size:0.65rem; color:#b45309; font-weight:700; margin-top:3px;">⚠️ ${r.fails.join(" · ")}</div>`
+            : "";
           const bdg = r.verdict === "GO"
             ? '<span class="badge badge-emerald">🟢 GO (5/5)</span>'
-            : `<span class="badge badge-amber">🟡 WATCH (${r.score}/5)</span>`;
+            : `<span class="badge badge-amber">🟡 WATCH (${r.score}/5)</span>${failHint}`;
           return `
             <tr style="border-bottom:1px solid #e2e8f0; background:${r.verdict === "GO" ? "#f0fdf4" : "#ffffff"};">
               <td style="padding:7px 8px;">${bdg}</td>
               <td style="padding:7px 8px;"><strong>${r.sym}</strong><br>₹${r.ltp} (<span style="color:${r.dayPct >= 0 ? "#059669" : "#dc2626"}; font-weight:700;">${r.dayPct >= 0 ? "+" : ""}${r.dayPct}%</span>)</td>
-              <td style="padding:7px 8px;">Prev H: ₹${r.prevHigh}<br>20-EMA: ₹${r.ema20}</td>
+              <td style="padding:7px 8px;">Prev H: ₹${r.prevHigh}<br>20-EMA: ₹${r.ema20} (${r.ema20DistPct >= 0 ? "+" : ""}${r.ema20DistPct}%)</td>
               <td style="padding:7px 8px;">Vol: <strong>${r.volRatio}×</strong><br>Qty: ${qty} sh</td>
               <td style="padding:7px 8px; color:#dc2626; font-weight:700;">₹${r.prevLow}<br>(-${r.riskPct}%)</td>
               <td style="padding:7px 8px; color:#059669; font-weight:700;">₹${r.target45}<br>(+4.5%)</td>
