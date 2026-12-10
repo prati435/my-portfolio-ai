@@ -427,7 +427,7 @@
           <select id="sel-bias" class="inp-field" onchange="markDailyBiasManual(); recalcDailyPlan()">
             <option value="BULLISH">📈 Bullish (Put Credit Spread / Buy CE)</option>
             <option value="BEARISH">📉 Bearish (Call Credit Spread / Buy PE)</option>
-            <option value="SIDEWAYS" selected>⚖️ Sideways / Rangebound (Iron Condor)</option>
+            <option value="SIDEWAYS" selected>⚖️ Sideways / Choppy (🟡 Wait — No Trade)</option>
           </select>
         </div>
       </div>
@@ -574,6 +574,12 @@
     const YAHOO_SYM_MAP = { NIFTY: "^NSEI", BANKNIFTY: "^NSEBANK", SENSEX: "^BSESN" };
     let dailySpotManuallyEdited = false;
     let dailyBiasManuallyEdited = false;
+    let dailyPlanLocked = false;
+    function toggleDailyPlanLock() {
+      dailyPlanLocked = !dailyPlanLocked;
+      recalcDailyPlan();
+    }
+    window.toggleDailyPlanLock = toggleDailyPlanLock;
     let lastLiveTrendNote = "";
     let lastLiveSpotTs = 0;
     let lastLiveDetectedObj = null;
@@ -704,7 +710,7 @@
 
         if (price > 1000) {
           const rounded = Math.round(price * 100) / 100;
-          if (!dailySpotManuallyEdited) {
+          if (!dailySpotManuallyEdited && !dailyPlanLocked) {
             const spotEl = document.getElementById("in-spot");
             if (spotEl) spotEl.value = rounded;
           }
@@ -715,7 +721,7 @@
           const detected = detectAutoMarketBias(closes, rounded, prevClose, dayHigh, dayLow);
           lastLiveDetectedObj = { ...detected, price: rounded, prevClose, dayHigh, dayLow };
           lastLiveTrendNote = `${detected.reason}.${detected.reversalWarn}`;
-          if (!dailyBiasManuallyEdited) {
+          if (!dailyBiasManuallyEdited && !dailyPlanLocked) {
             const biasEl = document.getElementById("sel-bias");
             if (biasEl) biasEl.value = detected.bias;
             if (bp) {
@@ -869,7 +875,7 @@
       const ageSec = lastLiveSpotTs > 0 ? Math.floor((Date.now() - lastLiveSpotTs) / 1000) : 9999;
       const isFresh = (lastLiveSpotTs > 0 && ageSec <= 120) || dailySpotManuallyEdited;
       const istMins = getISTMinutesNow();
-      const isPreOpenOrWhip = istMins >= (9 * 60 + 15) && istMins < (9 * 60 + 30);
+      const isPreOpenOrWhip = istMins >= (9 * 60 + 15) && istMins < (9 * 60 + 45);
       const isTooLate = istMins >= (14 * 60 + 15) && istMins <= (15 * 60 + 30);
       const isExtended = !!(lastLiveDetectedObj && lastLiveDetectedObj.reversalWarn && lastLiveDetectedObj.reversalWarn.includes("Extended"));
       const isGapFade = !!(lastLiveDetectedObj && lastLiveDetectedObj.reversalWarn && lastLiveDetectedObj.reversalWarn.includes("Gap-up fade"));
@@ -911,8 +917,12 @@
         reasonTxt = "Below VIX 10.5, credit spreads pay minimal premium while carrying sudden volatility-expansion risk. Reduce size or skip.";
       } else if (isPreOpenOrWhip) {
         state = "WAIT";
-        headlineTxt = "WAIT UNTIL 9:30 AM IST — Opening volatility window.";
-        reasonTxt = "Let the first 15-minute candle close before choosing Bullish vs Bearish strikes.";
+        headlineTxt = "WAIT UNTIL 9:45 AM IST — Opening volatility lockout.";
+        reasonTxt = "Let the first two 15-minute candles settle so opening traps (like 9:30 AM reversals) clear before entering.";
+      } else if (p.bias === "SIDEWAYS") {
+        state = "WAIT";
+        headlineTxt = "WAIT — NO CLEAR TREND (Sideways Chop · Stay in Cash).";
+        reasonTxt = "Simplified 2-Leg Mode: We skip 4-leg Iron Condors during intraday chop. Wait for NIFTY to align cleanly above EMA9 & EMA26 (Bullish) or below both (Bearish).";
       } else if (isExtended || isGapFade) {
         state = "WAIT";
         headlineTxt = "WAIT FOR PULLBACK — Move is already extended (do not chase).";
@@ -963,18 +973,32 @@
       head.textContent = headlineTxt;
       reason.textContent = reasonTxt;
 
-      // Render crystal-clear 4-step Kotak Strategy Bot guide right on screen
-      const legsList = (p.chainLegs || []).map(l => `<strong>${l.order}:</strong> ${l.action} <code>${l.contract}</code> (${l.qtyText})`).join("<br>");
-      stepsBox.innerHTML = `
-        <div style="font-weight:800; color:#1e3a8a; margin-bottom:6px;">📋 Foolproof 4-Step Kotak Strategy Bot Checklist (${p.lots} Lot${p.lots > 1 ? "s" : ""} = ${p.totalQty} Qty):</div>
-        <div><strong>Step 1 — Add Legs (Exact Order):</strong><br>${legsList}</div>
-        <div style="margin-top:5px;"><strong>Step 2 — Entry Tab:</strong> Keep <em>Trigger based on</em> = <strong>Price</strong> → Limit near live <code>Strategy LTP</code> (never Market).</div>
-        <div style="margin-top:5px;"><strong>Step 3 — Exit Tab (Pick ONE):</strong><br>
-          • <strong>Points/Rupees:</strong> Take Profit <strong>+₹${(p.netTargetRs + p.approxCharges).toLocaleString("en-IN")}</strong> · Stop Loss <strong>-₹${(p.isSell && p.slPctOfCredit < 28 ? p.noiseSafeSlRs : p.netSlRs).toLocaleString("en-IN")}</strong><br>
-          • <strong>Spike-Proof Underlying (Spot):</strong> <strong>${p.underlyingExitLabel}</strong>
-        </div>
-        <div style="margin-top:5px;"><strong>Step 4 — Auto Time-Exit:</strong> Set Exit Time to <strong>02:50 PM IST</strong> today (zero overnight gap risk). Always square off inside Strategy Bot.</div>
-      `;
+      // Render crystal-clear 4-step Kotak Strategy Bot guide ONLY when state === GO (prevents staging during WAIT/STOP)
+      if (state !== "GO") {
+        stepsBox.innerHTML = `
+          <div style="font-weight:800; color:${state === "WAIT" ? "#b45309" : "#991b1b"}; font-size:0.84rem;">
+            ${state === "WAIT" ? "⏳ No trade to stage right now — stay in cash and wait for a clean 🟢 GO signal." : "🛑 Trading locked right now — do not place any new intraday spread."}
+          </div>
+          <div style="margin-top:4px; font-size:0.75rem; color:#475569;">
+            <strong>Simplified 1-Rule Workflow:</strong> Only trade a clean <strong>2-leg directional spread</strong> (Bull Put or Bear Call) after <strong>9:45 AM IST</strong> when Spot, EMA(9), EMA(26), and VIX all agree. Otherwise close this tab and protect your capital.
+          </div>
+        `;
+      } else {
+        const legsList = (p.chainLegs || []).map(l => `<strong>${l.order}:</strong> ${l.action} <code>${l.contract}</code> (${l.qtyText})`).join("<br>");
+        stepsBox.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+            <div style="font-weight:800; color:#1e3a8a;">📋 2-Leg Kotak Strategy Bot Checklist (${p.lots} Lot${p.lots > 1 ? "s" : ""} = ${p.totalQty} Qty):</div>
+            <button type="button" onclick="toggleDailyPlanLock()" style="padding:3px 9px; border-radius:7px; border:1px solid #0284c7; background:${dailyPlanLocked ? '#0284c7' : '#ffffff'}; color:${dailyPlanLocked ? '#ffffff' : '#0284c7'}; font-size:0.72rem; font-weight:700; cursor:pointer;">${dailyPlanLocked ? '🔒 Plan Locked (Tap to Unlock)' : '🔓 Lock Plan While Staging'}</button>
+          </div>
+          <div><strong>Step 1 — Add 2 Legs (Equal Lots, Buy Hedge FIRST):</strong><br>${legsList}</div>
+          <div style="margin-top:5px;"><strong>Step 2 — Entry Tab:</strong> Keep <em>Trigger based on</em> = <strong>Price</strong> → Limit near live <code>Strategy LTP</code> (never Market).</div>
+          <div style="margin-top:5px;"><strong>Step 3 — Exit Tab (Pick ONE):</strong><br>
+            • <strong>Spike-Proof Underlying (Spot — Recommended):</strong> <strong>${p.underlyingExitLabel}</strong><br>
+            • <strong>OR Points/Rupees:</strong> Take Profit <strong>+₹${(p.netTargetRs + p.approxCharges).toLocaleString("en-IN")}</strong> · Stop Loss <strong>-₹${(p.isSell && p.slPctOfCredit < 28 ? p.noiseSafeSlRs : p.netSlRs).toLocaleString("en-IN")}</strong>
+          </div>
+          <div style="margin-top:5px;"><strong>Step 4 — Auto Time-Exit:</strong> Set Exit Time to <strong>02:50 PM IST</strong> today (zero overnight gap risk). Always square off inside Strategy Bot.</div>
+        `;
+      }
     }
 
     function recalcDailyPlan() {
