@@ -5070,7 +5070,7 @@
   let watchlist = [];
   let simulatedHoldings = [];
   let liveBenchmarks = {
-    "^NSEI":     { ltp: 24148.20, prevClose: 24199.35, chg: -51.15, pct: -0.21, updatedAt: "Last Close" },
+    "^NSEI":     { ltp: 25720.20, prevClose: 24199.35, chg: -51.15, pct: -0.21, updatedAt: "Last Close" },
     "^BSESN":    { ltp: 79486.32, prevClose: 79541.79, chg: -55.47, pct: -0.07, updatedAt: "Last Close" },
     "^NSEBANK":  { ltp: 51561.20, prevClose: 51916.50, chg: -355.30, pct: -0.68, updatedAt: "Last Close" },
     "^INDIAVIX": { ltp: 14.47,    prevClose: 14.94,    chg: -0.47,   pct: -3.15, updatedAt: "Last Close" },
@@ -7660,38 +7660,36 @@
     const allCritical = [];
     const seenTitles = new Set();
 
-    // Batch 5 stocks per Google News RSS query (max 7 requests total -> fast ~2-3s!)
-    const batches = [];
-    for (let i = 0; i < symEntries.length; i += 5) batches.push(symEntries.slice(i, i + 5));
-
-    await Promise.all(batches.map(async batch => {
-      try {
-        const orClause = batch.map(b => `"${b.sym}"`).join(" OR ");
-        const q = `(${orClause}) (NSE OR stock OR shares OR SEBI OR results OR earnings OR dividend OR order OR downgrade OR upgrade OR block deal) when:3d`;
-        const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-IN&gl=IN&ceid=IN:en`;
-        const r = await fetch(`${baseW}/?url=${encodeURIComponent(rssUrl)}`, { cache: "no-store" });
-        if (!r.ok) return;
-        const xml = await r.text();
-        const items = parseStockNewsRssXml(xml);
-        items.forEach(it => {
-          const cat = classifyCriticalStockNews(it.title);
-          if (!cat) return;
-          const tUpper = it.title.toUpperCase();
-          const matched = batch.find(b => {
-            const symRe = new RegExp(`\\b${b.sym.replace(/[.*+?^$\{\}()|[\]\\]/g, '\\$&')}\\b`, 'i');
-            return symRe.test(tUpper) || (b.name.length >= 4 && tUpper.includes(b.name.toUpperCase()));
+    // Query Yahoo Finance JSON News Search API per top holding in fast parallel waves of 5 (100% native JSON!)
+    const targetSyms = symEntries.slice(0, 20);
+    for (let i = 0; i < targetSyms.length; i += 5) {
+      const wave = targetSyms.slice(i, i + 5);
+      await Promise.all(wave.map(async b => {
+        try {
+          const yUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(b.sym + ".NS")}&quotesCount=0&newsCount=6&enableFuzzyQuery=false`;
+          const r = await fetch(`${baseW}/?url=${encodeURIComponent(yUrl)}`, { cache: "no-store" });
+          if (!r.ok) return;
+          const j = await r.json();
+          const newsArr = Array.isArray(j?.news) ? j.news : [];
+          const cutoffMs = Date.now() - (5 * 24 * 60 * 60 * 1000); // last 5 days
+          newsArr.forEach(n => {
+            const title = String(n.title || "").trim();
+            const link = String(n.link || "").trim();
+            const ts = n.providerPublishTime ? Number(n.providerPublishTime) * 1000 : 0;
+            if (!title || !link || (ts && ts < cutoffMs)) return;
+            const cat = classifyCriticalStockNews(title);
+            if (!cat) return;
+            const dedupKey = b.sym + "|" + title.toLowerCase().slice(0, 55);
+            if (seenTitles.has(dedupKey)) return;
+            seenTitles.add(dedupKey);
+            const rec = { sym: b.sym, name: b.name, title, link, source: String(n.publisher || "News"), ts, cat };
+            if (!criticalStockNewsMap[b.sym]) criticalStockNewsMap[b.sym] = [];
+            criticalStockNewsMap[b.sym].push(rec);
+            allCritical.push(rec);
           });
-          if (!matched) return;
-          const dedupKey = matched.sym + "|" + it.title.toLowerCase().slice(0, 55);
-          if (seenTitles.has(dedupKey)) return;
-          seenTitles.add(dedupKey);
-          const rec = { sym: matched.sym, name: matched.name, ...it, cat };
-          if (!criticalStockNewsMap[matched.sym]) criticalStockNewsMap[matched.sym] = [];
-          criticalStockNewsMap[matched.sym].push(rec);
-          allCritical.push(rec);
-        });
-      } catch (_) {}
-    }));
+        } catch (_) {}
+      }));
+    }
 
     Object.keys(criticalStockNewsMap).forEach(k => {
       criticalStockNewsMap[k].sort((a, b) => (b.cat.priority - a.cat.priority) || (b.ts - a.ts));

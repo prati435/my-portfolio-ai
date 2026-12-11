@@ -373,7 +373,7 @@
       </div>
       <div class="param-grid">
         <div class="field"><label for="niftyClose">Nifty 50 Close</label><input type="number" id="niftyClose" step="0.05" /></div>
-        <div class="field"><label for="giftNifty">GIFT Nifty Live</label><input type="number" id="giftNifty" step="0.05" /></div>
+        <div class="field"><label for="giftNifty">GIFT Nifty Live <a href="https://www.moneycontrol.com/live-index/gift-nifty" target="_blank" rel="noopener noreferrer" style="color:#0284c7; font-weight:700; text-decoration:underline; margin-left:4px;">Live ↗</a></label><input type="number" id="giftNifty" step="0.05" oninput="markGiftNiftyManualToday()" /><div id="giftNiftySourceHint" style="font-size:0.65rem; color:#64748b; margin-top:2px;"></div></div>
       </div>
     </div>
 
@@ -482,7 +482,7 @@ function navigateToModule(targetFile) {
 
   const PRESETS = {
     verified: {
-      niftyClose: 26150.55, giftNifty: 26075.50,
+      niftyClose: 26150.55, giftNifty: 257200,
       fiiCash: 6305, diiCash: -2306,
       fiiIdxFut: -86619, niftyDayChg: 2.12,
       spFut: 0.49, nqFut: 0.95,
@@ -717,7 +717,7 @@ function navigateToModule(targetFile) {
 
   function recalc() {
     const niftyClose = Math.max(1000, num('niftyClose', 26150.55));
-    const giftNifty  = Math.max(1000, num('giftNifty', 26075.50));
+    const giftNifty  = Math.max(1000, num('giftNifty', 257200));
     const fiiCash    = num('fiiCash', 0);
     const diiCash    = num('diiCash', 0);
     const fiiIdxFut  = num('fiiIdxFut', 0);
@@ -1054,14 +1054,19 @@ function navigateToModule(targetFile) {
       { sym: 'BZ=F', id: 'brentLvl', chgId: 'brentChg' },
       { sym: '^TNX', id: 'us10yLvl' },
       { sym: 'DX-Y.NYB', id: 'dxyLvl', chgId: 'dxyChg' },
-      { sym: 'INR=X', id: 'usdinrLvl', chgId: 'usdinrChg' }
+      { sym: 'INR=X', id: 'usdinrLvl', chgId: 'usdinrChg' },
+      { sym: 'ES=F', id: 'spFutChg', isChgOnly: true },
+      { sym: 'NQ=F', id: 'nasdaqFutChg', isChgOnly: true },
+      { sym: 'INDA', id: '_indaProxy', isChgOnly: true }
     ];
 
     let okCount = 0;
+    let syncedNiftyClose = 0;
+    let syncedIndaPct = null;
     await Promise.all(feeds.map(async f => {
       try {
         const target = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(f.sym)}?interval=1d&range=2d`;
-        const r = await fetch(`${baseW}/?url=${encodeURIComponent(target)}`);
+        const r = await fetch(`${baseW}/?url=${encodeURIComponent(target)}`, { cache: 'no-store' });
         if (!r.ok) return;
         const j = await r.json();
         const res0 = j?.chart?.result?.[0];
@@ -1076,14 +1081,42 @@ function navigateToModule(targetFile) {
           if (!prevClose || prevClose <= 0) {
             prevClose = Number(meta.chartPreviousClose || 0);
           }
-          $(f.id).value = ltp.toFixed(2);
-          if (f.chgId && prevClose > 0) {
-            $(f.chgId).value = (((ltp - prevClose) / prevClose) * 100).toFixed(2);
+          const pctChg = prevClose > 0 ? (((ltp - prevClose) / prevClose) * 100) : 0;
+          if (f.sym === '^NSEI') syncedNiftyClose = ltp;
+          if (f.sym === 'INDA') { syncedIndaPct = pctChg; okCount++; return; }
+          const el = $(f.id);
+          if (el) {
+            el.value = f.isChgOnly ? pctChg.toFixed(2) : ltp.toFixed(2);
+          }
+          if (f.chgId && prevClose > 0 && $(f.chgId)) {
+            $(f.chgId).value = pctChg.toFixed(2);
           }
           okCount++;
         }
       } catch (_) {}
     }));
+
+    // Auto-anchor GIFT Nifty Live if user hasn't manually typed today's GIFT Nifty (prevents stale multi-day fake gaps!)
+    if (syncedNiftyClose > 1000) {
+      const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      let editedDate = '';
+      try { editedDate = localStorage.getItem('piai_gift_manual_date_v1') || ''; } catch (_) {}
+      const hintEl = $('giftNiftySourceHint');
+      if (editedDate !== todayKey) {
+        const estPct = (syncedIndaPct !== null && Math.abs(syncedIndaPct) < 5) ? syncedIndaPct : 0;
+        const estGift = Math.round((syncedNiftyClose * (1 + estPct / 100)) * 2) / 2;
+        if ($('giftNifty')) $('giftNifty').value = estGift.toFixed(1);
+        if (hintEl) {
+          hintEl.innerHTML = syncedIndaPct !== null
+            ? `📡 Auto-est via INDA (${estPct >= 0 ? '+' : ''}${estPct.toFixed(2)}%) · tap <strong>Live ↗</strong> to override`
+            : `⚓ Anchored to Nifty Close (0 gap) · tap <strong>Live ↗</strong> to enter exact GIFT Nifty`;
+          hintEl.style.color = '#b45309';
+        }
+      } else if (hintEl) {
+        hintEl.textContent = '✅ Using your manual GIFT Nifty entry for today';
+        hintEl.style.color = '#059669';
+      }
+    }
 
     recalc();
     try { fetchPulseMarketNews(false); } catch (_) {}
@@ -1131,6 +1164,16 @@ function navigateToModule(targetFile) {
     return `${Math.round(hrs / 24)}d ago`;
   }
 
+  function markGiftNiftyManualToday() {
+    try {
+      const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      localStorage.setItem('piai_gift_manual_date_v1', todayKey);
+      const hintEl = $('giftNiftySourceHint');
+      if (hintEl) { hintEl.textContent = '✅ Manual GIFT Nifty saved for today'; hintEl.style.color = '#059669'; }
+    } catch (_) {}
+  }
+  window.markGiftNiftyManualToday = markGiftNiftyManualToday;
+
   async function fetchPulseMarketNews(manual = false) {
     const stEl = $('pulse-news-status');
     const sumEl = $('pulse-news-summary');
@@ -1143,31 +1186,42 @@ function navigateToModule(targetFile) {
     const baseW = workerUrl.replace(/\?url=.*$/i, '').replace(/\/$/, '');
     if (!baseW) {
       if (stEl) stEl.textContent = 'Worker Needed';
-      if (sumEl) sumEl.innerHTML = '⚠️ Save your Cloudflare Worker URL in <strong>Admin → Tab 1</strong> to stream live tomorrow market-impact news.';
+      if (sumEl) sumEl.innerHTML = '⚠️ Save your Cloudflare Worker URL in <strong>Admin → Tab 1</strong> to stream live market-impact news.';
       return;
     }
 
     if (btn) btn.disabled = true;
     if (stEl) stEl.textContent = '⏳ Fetching...';
 
+    // Use Yahoo Finance JSON Search API (100% native JSON through Cloudflare Worker!)
     const queries = [
-      { tag: '🇮🇳 India & NIFTY', q: '(NIFTY OR Sensex OR RBI OR "FII" OR "Indian stock market" OR "Gift Nifty") when:2d' },
-      { tag: '🌎 Global & Overnight', q: '("US Fed" OR "Wall Street" OR "crude oil" OR "Nasdaq" OR "tariffs" OR "Dow Jones") stock market when:2d' }
+      { tag: '🇮🇳 India & NIFTY', q: 'Nifty Sensex RBI India stock market' },
+      { tag: '🌎 Global & Fed/Oil', q: 'Federal Reserve Wall Street crude oil Nasdaq' }
     ];
 
     const allItems = [];
     const seen = new Set();
     await Promise.all(queries.map(async qObj => {
       try {
-        const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(qObj.q)}&hl=en-IN&gl=IN&ceid=IN:en`;
-        const r = await fetch(`${baseW}/?url=${encodeURIComponent(rssUrl)}`, { cache: 'no-store' });
+        const yNewsUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(qObj.q)}&quotesCount=0&newsCount=10&enableFuzzyQuery=false`;
+        const r = await fetch(`${baseW}/?url=${encodeURIComponent(yNewsUrl)}`, { cache: 'no-store' });
         if (!r.ok) return;
-        const xml = await r.text();
-        parseGoogleNewsRssXml(xml).slice(0, 8).forEach(it => {
-          const key = it.title.toLowerCase().slice(0, 60);
+        const j = await r.json();
+        const newsArr = Array.isArray(j?.news) ? j.news : [];
+        newsArr.forEach(n => {
+          const title = String(n.title || '').trim();
+          const link = String(n.link || '').trim();
+          if (!title || !link) return;
+          const key = title.toLowerCase().slice(0, 60);
           if (!seen.has(key)) {
             seen.add(key);
-            allItems.push({ ...it, bucket: qObj.tag, impact: classifyMarketNewsImpact(it.title) });
+            allItems.push({
+              title, link,
+              source: String(n.publisher || 'Market News'),
+              ts: n.providerPublishTime ? Number(n.providerPublishTime) * 1000 : Date.now(),
+              bucket: qObj.tag,
+              impact: classifyMarketNewsImpact(title)
+            });
           }
         });
       } catch (_) {}
@@ -1330,7 +1384,7 @@ function navigateToModule(targetFile) {
   recalc();
   setInterval(updateISTClock, 1000);
 })();
-  setTimeout(() => { try { fetchPulseMarketNews(false); } catch (_) {} }, 500);
+  setTimeout(() => { try { syncLiveFeedsViaWorker(); } catch (_) {} }, 400);
 </script>
 </body>
 </html>
