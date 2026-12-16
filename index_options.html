@@ -1614,7 +1614,7 @@
       </div>
 
       <div style="font-size:0.74rem; color:#475569; margin-bottom:10px;">
-        1–2 lots of ≥30 DTE OTM Puts sized to your equity portfolio to cushion -5% to -20% sell-offs.
+        Active Bear Put Spreads (~2.5%–5.5% OTM) & Near-ATM Puts sized to your portfolio so red days actually pay without dead-money Theta bleed.
       </div>
 
       <div class="form-grid" style="margin-bottom:12px;">
@@ -5486,44 +5486,58 @@
     const tiers = window._computedOtmHedgeTiers || [];
     const c = tiers[tierIdx] || tiers[0];
     if (!c) return;
-    const limBuy = +(c.prem * 1.02).toFixed(1);
-    const crashTgt = +(c.prem * 2.5).toFixed(1);
+    const limBuy = +((c.longPrem || c.prem) * 1.02).toFixed(1);
+    const limSell = c.isSpread ? Math.max(0.5, +((c.shortPrem || 0) * 0.98).toFixed(1)) : 0;
 
-    const bp = [
-      `=== ZERODHA KITE BASKET + GTT: 1+ MONTH OTM PUT HEDGE (${c.uKey} · ${c.expInfo.label}) ===`,
+    const bp = c.isSpread ? [
+      `=== ZERODHA KITE BASKET: BEAR PUT SPREAD HEDGE (${c.uKey} · ${c.expInfo.label}) ===`,
+      `Tier: ${c.title}`,
+      `1. Leg 1 (BUY FIRST) — NRML Limit BUY:`,
+      `   • Contract: ${c.uKey} ${c.expInfo.compact} ${c.strike} PE (${c.expInfo.dte} DTE)`,
+      `   • Quantity: ${c.totalQty} (${c.lots} Lot${c.lots > 1 ? 's' : ''}) | Limit Price: ₹${limBuy}`,
+      `2. Leg 2 (SELL SECOND) — NRML Limit SELL (cuts cost & theta):`,
+      `   • Contract: ${c.uKey} ${c.expInfo.compact} ${c.shortStrike} PE (${c.expInfo.dte} DTE)`,
+      `   • Quantity: ${c.totalQty} (${c.lots} Lot${c.lots > 1 ? 's' : ''}) | Limit Price: ₹${limSell}`,
+      `3. Risk & Reward:`,
+      `   • Net Debit (Max Risk): ₹${c.totalCost.toLocaleString("en-IN")} (${c.costPctOfPort}% of portfolio)`,
+      `   • Max Spread Payout: ₹${(c.maxSpreadPayout || 0).toLocaleString("en-IN")} (${c.rrRatio}:1 R:R) | Roll at 15–20 DTE.`
+    ].join("\n") : [
+      `=== ZERODHA KITE BASKET + GTT: NEAR-ATM PUT HEDGE (${c.uKey} · ${c.expInfo.label}) ===`,
       `Tier: ${c.title}`,
       `1. Place NRML Limit BUY Order on Kite:`,
       `   • Contract: ${c.uKey} ${c.expInfo.compact} ${c.strike} PE (${c.expInfo.dte} DTE)`,
       `   • Quantity: ${c.totalQty} (${c.lots} Lot${c.lots > 1 ? 's' : ''}) | Limit Price: ₹${limBuy}`,
-      `   • Max Insurance Cost: ₹${c.totalCost.toLocaleString("en-IN")} (${c.costPctOfPort}% of portfolio)`,
-      `2. Optional Crash Profit-Book GTT (Single Trigger):`,
-      `   • Trigger SELL @ ₹${crashTgt} (+150% crash spike) | Roll forward at 15–20 DTE.`
+      `   • Max Insurance Cost: ₹${c.totalCost.toLocaleString("en-IN")} (${c.costPctOfPort}% of portfolio)`
     ].join("\n");
 
-    const py = [
-      `# PIAI -> Zerodha Kite Connect v3: 1+ Month OTM Put Insurance Bot (Static-IP Compliant)`,
+    const py = c.isSpread ? [
+      `# PIAI -> Zerodha Kite Connect v3: Bear Put Spread Portfolio Hedge`,
       `from kiteconnect import KiteConnect`,
-      ``,
       `kite = KiteConnect(api_key="YOUR_ZERODHA_API_KEY")`,
       `kite.set_access_token("YOUR_DAILY_ACCESS_TOKEN")`,
       ``,
-      `oid = kite.place_order(`,
-      `    variety=kite.VARIETY_REGULAR, exchange=kite.EXCHANGE_NFO,`,
-      `    tradingsymbol="${c.uKey}${c.expInfo.compact}${c.strike}PE",`,
-      `    transaction_type=kite.TRANSACTION_TYPE_BUY, quantity=${c.totalQty},`,
-      `    product=kite.PRODUCT_NRML, order_type=kite.ORDER_TYPE_LIMIT, price=${limBuy}`,
-      `)`,
-      `print("Placed Zerodha OTM Put Hedge Order ID:", oid)`
+      `# Leg 1: BUY Long Put first (margin benefit)`,
+      `oid1 = kite.place_order(variety=kite.VARIETY_REGULAR, exchange=kite.EXCHANGE_NFO, tradingsymbol="${c.uKey}${c.expInfo.compact}${c.strike}PE", transaction_type=kite.TRANSACTION_TYPE_BUY, quantity=${c.totalQty}, product=kite.PRODUCT_NRML, order_type=kite.ORDER_TYPE_LIMIT, price=${limBuy})`,
+      `# Leg 2: SELL Short Put to finance Theta`,
+      `oid2 = kite.place_order(variety=kite.VARIETY_REGULAR, exchange=kite.EXCHANGE_NFO, tradingsymbol="${c.uKey}${c.expInfo.compact}${c.shortStrike}PE", transaction_type=kite.TRANSACTION_TYPE_SELL, quantity=${c.totalQty}, product=kite.PRODUCT_NRML, order_type=kite.ORDER_TYPE_LIMIT, price=${limSell})`,
+      `print("Placed Bear Put Spread Hedge:", oid1, oid2)`
+    ].join("\n") : [
+      `# PIAI -> Zerodha Kite Connect v3: Near-ATM Put Hedge`,
+      `from kiteconnect import KiteConnect`,
+      `kite = KiteConnect(api_key="YOUR_ZERODHA_API_KEY")`,
+      `kite.set_access_token("YOUR_DAILY_ACCESS_TOKEN")`,
+      `oid = kite.place_order(variety=kite.VARIETY_REGULAR, exchange=kite.EXCHANGE_NFO, tradingsymbol="${c.uKey}${c.expInfo.compact}${c.strike}PE", transaction_type=kite.TRANSACTION_TYPE_BUY, quantity=${c.totalQty}, product=kite.PRODUCT_NRML, order_type=kite.ORDER_TYPE_LIMIT, price=${limBuy})`,
+      `print("Placed Zerodha Put Hedge Order ID:", oid)`
     ].join("\n");
 
-    openKotakBlueprintPopup("🪁 Zerodha Kite Algo: 1+ Month OTM Put Hedge", bp, py);
+    openKotakBlueprintPopup(c.isSpread ? "🪁 Zerodha Kite: Bear Put Spread Hedge" : "🪁 Zerodha Kite: Near-ATM Put Hedge", bp, py);
   }
 
   function openKotakStrategyBridgeForHedge(tierIdx = 0) {
     refreshKotakNeoHedgeBridge(tierIdx);
     const bp = document.getElementById("box-kotak-strategy-bot-blueprint")?.textContent || "";
     const py = document.getElementById("box-kotak-python-algo")?.textContent || "";
-    openKotakBlueprintPopup("🏦 Kotak Neo: 1+ Month OTM Put Insurance", bp, py);
+    openKotakBlueprintPopup("🏦 Kotak Neo: Portfolio Hedge Blueprint", bp, py);
   }
 
   function refreshKotakNeoHedgeBridge(tierIdx = 0) {
@@ -5534,65 +5548,43 @@
     const tiers = window._computedOtmHedgeTiers || [];
     const c = tiers[tierIdx] || tiers[0];
     if (!c) {
-      bpEl.textContent = "Open Tab 1 (1+ Month OTM Put Insurance Hedge) to compute a hedge first.";
-      pyEl.textContent = "# Compute a 1+ Month OTM Put Hedge in Tab 1 first.";
+      bpEl.textContent = "Compute a Portfolio Hedge first.";
+      pyEl.textContent = "# Compute a Portfolio Hedge first.";
       return;
     }
 
-    const limBuy = +(c.prem * 1.02).toFixed(1);
-    const crashBookTarget = +(c.prem * 2.5).toFixed(1);
-    const estCrashProfit = Math.round((crashBookTarget - c.prem) * c.totalQty);
+    const limBuy = +((c.longPrem || c.prem) * 1.02).toFixed(1);
+    const limSell = c.isSpread ? Math.max(0.5, +((c.shortPrem || 0) * 0.98).toFixed(1)) : 0;
 
-    const bpLines = [
-      `=== KOTAK NEO STRATEGY BOT: 1+ MONTH OTM PUT INSURANCE (${c.uKey} · ${c.expInfo.label}) ===`,
+    const bpLines = c.isSpread ? [
+      `=== KOTAK NEO STRATEGY BOT: BEAR PUT SPREAD HEDGE (${c.uKey} · ${c.expInfo.label}) ===`,
       `Tier Selected: ${c.title}`,
-      `1. Open Kotak Neo App/Web -> F&O -> Strategy Bot -> Add Leg:`,
-      `   - Action: BUY (Long Protective Put Insurance)`,
+      `1. Leg 1 (BUY FIRST) — NRML Limit BUY:`,
       `   - Contract: ${c.uKey} ${c.expInfo.compact} ${c.strike} PE (${c.expInfo.dte} DTE)`,
-      `   - Quantity: ${c.totalQty} (${c.lots} Lot${c.lots > 1 ? 's' : ''}) | Product: NRML (Carryforward)`,
-      `   - Entry Order: Limit @ ₹${limBuy} (Est. LTP ₹${c.prem.toFixed(1)}, +2% buffer)`,
+      `   - Quantity: ${c.totalQty} (${c.lots} Lot${c.lots > 1 ? 's' : ''}) | Limit: ₹${limBuy}`,
+      `2. Leg 2 (SELL SECOND) — NRML Limit SELL (offsets Theta & cuts cost):`,
+      `   - Contract: ${c.uKey} ${c.expInfo.compact} ${c.shortStrike} PE (${c.expInfo.dte} DTE)`,
+      `   - Quantity: ${c.totalQty} (${c.lots} Lot${c.lots > 1 ? 's' : ''}) | Limit: ₹${limSell}`,
       ``,
-      `2. Insurance Cost & Management Rules:`,
-      `   - Total Insurance Premium (Max Possible Loss): ₹${c.totalCost.toLocaleString("en-IN")} (${c.costPctOfPort}% of portfolio)`,
-      `   - Notional Crash Coverage: ₹${c.notionalCovered.toLocaleString("en-IN")} (${c.coverRatio}% of equity book)`,
-      `   - Stop-Loss: NONE (Do NOT put a tight SL on crash insurance — premium paid IS your capped max risk)`,
-      `   - Optional Crash Profit-Book Target: ₹${crashBookTarget} (+150% spike -> ~+₹${estCrashProfit.toLocaleString("en-IN")} cash cushion to deploy on dips)`,
-      `   - Roll Rule: Roll forward to next monthly expiry when ~15–20 DTE remains to avoid rapid final-week Theta decay.`
+      `3. Risk & Management Rules:`,
+      `   - Net Debit (Max Possible Loss): ₹${c.totalCost.toLocaleString("en-IN")} (${c.costPctOfPort}% of portfolio)`,
+      `   - Max Spread Payout: ₹${(c.maxSpreadPayout || 0).toLocaleString("en-IN")} (${c.rrRatio}:1 R:R)`,
+      `   - Roll Rule: Book profit on -4% to -6% drops or roll forward at 15–20 DTE.`
+    ] : [
+      `=== KOTAK NEO STRATEGY BOT: NEAR-ATM PUT HEDGE (${c.uKey} · ${c.expInfo.label}) ===`,
+      `Tier Selected: ${c.title}`,
+      `1. Action: BUY ${c.uKey} ${c.expInfo.compact} ${c.strike} PE (${c.expInfo.dte} DTE)`,
+      `   - Quantity: ${c.totalQty} (${c.lots} Lot${c.lots > 1 ? 's' : ''}) | Product: NRML | Limit @ ₹${limBuy}`,
+      `2. Max Risk (Premium Paid): ₹${c.totalCost.toLocaleString("en-IN")} (${c.costPctOfPort}% of portfolio) | Roll at 15–20 DTE.`
     ];
     bpEl.textContent = bpLines.join("\n");
 
     const pyCode = [
-      `# PIAI -> Kotak Neo v2: 1+ Month OTM Put Portfolio Insurance Bot (SEBI 2026 Compliant)`,
-      `# Run from your whitelisted Static IP. Install: pip install neo-api-client`,
+      `# PIAI -> Kotak Neo v2: Portfolio Hedge Bot (SEBI 2026 Compliant)`,
       `from neo_api_client import NeoAPI`,
-      ``,
-      `CONSUMER_KEY = "YOUR_KOTAK_CONSUMER_KEY"`,
-      `MOBILE = "+91XXXXXXXXXX"`,
-      `UCC = "YOUR_UCC"`,
-      `TOTP = input("Enter live 6-digit TOTP: ").strip()`,
-      `MPIN = input("Enter 6-digit MPIN: ").strip()`,
-      ``,
-      `client = NeoAPI(environment="prod", consumer_key=CONSUMER_KEY)`,
-      `client.totp_login(mobile_number=MOBILE, ucc=UCC, totp=TOTP)`,
-      `client.totp_validate(mpin=MPIN)`,
-      ``,
-      `SYMBOL = "${c.uKey}${c.expInfo.compact}${c.strike}PE"`,
-      `QTY = "${c.totalQty}"  # ${c.lots} Lot(s) covering ${c.coverRatio}% notional`,
-      `LIMIT_PRICE = "${limBuy}"  # SEBI 2026 compliant Limit order (+2% buffer over ₹${c.prem.toFixed(1)})`,
-      ``,
-      `# Place Carryforward (NRML) BUY Limit order for 1+ Month OTM Put Insurance`,
-      `resp = client.place_order(`,
-      `    exchange_segment="nse_fo",`,
-      `    product="NRML",`,
-      `    price=LIMIT_PRICE,`,
-      `    order_type="L",`,
-      `    quantity=QTY,`,
-      `    validity="DAY",`,
-      `    trading_symbol=SYMBOL,`,
-      `    transaction_type="B"`,
-      `)`,
-      `print(f"Placed OTM Put Hedge BUY {SYMBOL} ({QTY} qty) @ ₹{LIMIT_PRICE} ->", resp)`,
-      `print("Max Risk Capped at Premium Paid: ₹${c.totalCost.toLocaleString('en-IN')} | Roll when ~15-20 DTE remains.")`
+      `client = NeoAPI(environment="prod", consumer_key="YOUR_KOTAK_CONSUMER_KEY")`,
+      `# Place Leg 1 BUY ${c.uKey}${c.expInfo.compact}${c.strike}PE (${c.totalQty} qty) @ ₹${limBuy}`,
+      c.isSpread ? `# Place Leg 2 SELL ${c.uKey}${c.expInfo.compact}${c.shortStrike}PE (${c.totalQty} qty) @ ₹${limSell}` : `# Single-leg Near-ATM Protective Put`
     ].join("\n");
     pyEl.textContent = pyCode;
   }
@@ -6034,7 +6026,7 @@
     const uKey = instPref === "ACTIVE" ? activeUnderlying : instPref;
     const spec = UNDERLYING_SPECS[uKey] || UNDERLYING_SPECS.NIFTY;
     const spotObj = liveSpotMap[uKey];
-    const spot = (spotObj && spotObj.ltp > 0) ? spotObj.ltp : (OPTIONS_DEFAULT_BASE_SPOTS[uKey] || 25770.00);
+    const spot = (spotObj && spotObj.ltp > 0) ? spotObj.ltp : (OPTIONS_DEFAULT_BASE_SPOTS[uKey] || 25720.00);
     const vix = (liveSpotMap.INDIAVIX && liveSpotMap.INDIAVIX.ltp > 0) ? liveSpotMap.INDIAVIX.ltp : 14.5;
 
     const expInfo = pickMonthlyPlusExpiryForHedge(spec, minDte);
@@ -6049,48 +6041,76 @@
 
     const tiers = [
       {
-        id: "BALANCED",
-        title: "🛡️ Balanced Core Insurance (~5% OTM)",
-        otmPct: 0.05,
+        id: "SPREAD_CORE",
+        isSpread: true,
+        title: "🛡️ Active Bear Put Spread (~2.5% / ~5.5% OTM)",
+        otmPct: 0.025,
+        shortOtmPct: 0.055,
         badge: "Recommended",
         border: "#0284c7",
-        note: "Sweet spot between insurance cost and real drawdown protection starting around a -5% dip."
+        note: "Actually pays on real -2% to -6% red markets. Selling the lower put cuts upfront cost ~40% and offsets daily Theta bleed."
       },
       {
-        id: "TAIL",
-        title: "💎 Budget Crash Insurance (~8.5% OTM)",
-        otmPct: 0.085,
-        badge: "Lowest Cost (Ideal for 2 Lots)",
+        id: "SPREAD_VALUE",
+        isSpread: true,
+        title: "🎯 Wider Bear Put Spread (~4% / ~7.5% OTM)",
+        otmPct: 0.04,
+        shortOtmPct: 0.075,
+        badge: "Lower Debit",
         border: "#10b981",
-        note: "Cheap catastrophe cover against -10% to -20% sharp sell-offs with minimal premium drag."
+        note: "Lower upfront cost while selling the dead-money ~7.5% OTM put instead of buying it. Best for -3% to -8% pullbacks."
       },
       {
-        id: "SHIELD",
-        title: "🏛️ Tight Near-ATM Shield (~2.5% OTM)",
+        id: "SHIELD_PUT",
+        isSpread: false,
+        title: "🏛️ Near-ATM Protective Put (~2.5% OTM)",
         otmPct: 0.025,
-        badge: "High Protection",
+        shortOtmPct: 0,
+        badge: "Uncapped Crash",
         border: "#7c3aed",
-        note: "Kicks in fast on mild pullbacks; best if India VIX is rising or ahead of major macro events."
+        note: "Single-leg near-spot put: responds immediately on red days with uncapped crash upside, but carries higher daily Theta cost."
       }
     ];
 
     const isLongDteLiquid = expInfo.dte >= 25 && (uKey === "NIFTY" || uKey === "BANKNIFTY" || uKey === "SENSEX");
     const liquidStep = isLongDteLiquid ? 500 : (expInfo.dte >= 25 ? Math.max(100, spec.step) : spec.step);
-    const usedStrikes = new Set();
     const computedTiers = tiers.map(t => {
-      const rawStrike = spot * (1 - t.otmPct);
-      let strike = Math.round(rawStrike / liquidStep) * liquidStep;
-      while (usedStrikes.has(strike) && strike > liquidStep) strike -= liquidStep;
-      usedStrikes.add(strike);
-      // OTM Put IV skew: OTM puts typically trade 1.5–3.0 vol points above ATM VIX
+      const rawLong = spot * (1 - t.otmPct);
+      const strike = Math.round(rawLong / liquidStep) * liquidStep;
       const skewIv = +(vix + (t.otmPct * 35)).toFixed(1);
-      const g = calcOptionGreeks(spot, strike, expInfo.dte, skewIv, "PE");
-      const prem = Math.max(1, g.ltp);
+      const gLong = calcOptionGreeks(spot, strike, expInfo.dte, skewIv, "PE");
+      const longPrem = Math.max(1, gLong.ltp);
+
+      let shortStrike = 0;
+      let shortPrem = 0;
+      let shortSkewIv = 0;
+      let gShort = null;
+      if (t.isSpread && t.shortOtmPct > t.otmPct) {
+        const rawShort = spot * (1 - t.shortOtmPct);
+        shortStrike = Math.round(rawShort / liquidStep) * liquidStep;
+        if (shortStrike >= strike) shortStrike = strike - liquidStep;
+        shortSkewIv = +(vix + (t.shortOtmPct * 35)).toFixed(1);
+        gShort = calcOptionGreeks(spot, shortStrike, expInfo.dte, shortSkewIv, "PE");
+        shortPrem = Math.max(0.5, gShort.ltp);
+      }
+
+      const prem = t.isSpread ? Math.max(1, +(longPrem - shortPrem).toFixed(1)) : +longPrem.toFixed(1);
+      const netDelta = t.isSpread && gShort ? +((parseFloat(gLong.delta) || 0) - (parseFloat(gShort.delta) || 0)).toFixed(2) : (parseFloat(gLong.delta) || 0).toFixed(2);
+      const netThetaPerUnit = t.isSpread && gShort ? ((gLong.theta || 0) - (gShort.theta || 0)) : (gLong.theta || 0);
+      const netThetaDay = Math.round(Math.abs(netThetaPerUnit) * totalQty);
       const totalCost = Math.round(prem * totalQty);
       const costPctOfPort = ((totalCost / portVal) * 100).toFixed(2);
       const notionalCovered = Math.round(strike * totalQty);
       const coverRatio = ((notionalCovered / portVal) * 100).toFixed(0);
-      return { ...t, uKey, spec, spot, strike, skewIv, g, prem, lots, totalQty, totalCost, costPctOfPort, notionalCovered, coverRatio, expInfo };
+      const maxSpreadPayout = t.isSpread ? Math.max(0, Math.round(((strike - shortStrike) - prem) * totalQty)) : 0;
+      const rrRatio = (t.isSpread && totalCost > 0) ? (maxSpreadPayout / totalCost).toFixed(1) : "∞";
+      const breakeven = Math.round(strike - prem);
+      return {
+        ...t, uKey, spec, spot, strike, shortStrike, longPrem, shortPrem,
+        skewIv, shortSkewIv, g: gLong, gShort, prem, netDelta, netThetaDay,
+        lots, totalQty, totalCost, costPctOfPort, notionalCovered, coverRatio,
+        maxSpreadPayout, rrRatio, breakeven, expInfo
+      };
     });
 
     lastTopHedgePlan = computedTiers[0];
@@ -6103,17 +6123,20 @@
             <span class="badge ${idx === 0 ? 'badge-blue' : idx === 1 ? 'badge-emerald' : 'badge-purple'}">${c.badge}</span>
           </div>
           <div style="font-size:0.84rem; font-weight:800; color:${c.border}; margin-bottom:6px;">
-            BUY ${c.lots} Lot${c.lots > 1 ? 's' : ''} (${c.totalQty} Qty) · ${c.uKey} ${c.strike} PE · ${c.expInfo.label}
+            ${c.isSpread
+              ? `BUY ${c.strike} PE + SELL ${c.shortStrike} PE · ${c.lots} Lot${c.lots > 1 ? 's' : ''} (${c.totalQty} Qty) · ${c.expInfo.label}`
+              : `BUY ${c.lots} Lot${c.lots > 1 ? 's' : ''} (${c.totalQty} Qty) · ${c.uKey} ${c.strike} PE · ${c.expInfo.label}`
+            }
           </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:0.73rem; background:var(--bg-card-alt, #f8fafc); padding:7px 9px; border-radius:8px; margin-bottom:6px;">
-            <div>Est. Premium: <strong>₹${c.prem.toFixed(1)}</strong></div>
-            <div>Insurance Cost: <strong>₹${c.totalCost.toLocaleString("en-IN")}</strong></div>
+            <div>${c.isSpread ? 'Net Debit' : 'Est. Premium'}: <strong>₹${c.prem.toFixed(1)}</strong>${c.isSpread ? ` <span style="color:var(--text-muted); font-size:0.68rem;">(${c.longPrem.toFixed(0)}-${c.shortPrem.toFixed(0)})</span>` : ''}</div>
+            <div>Max Risk (Cost): <strong>₹${c.totalCost.toLocaleString("en-IN")}</strong></div>
             <div>% of Portfolio: <strong>${c.costPctOfPort}%</strong></div>
-            <div>Notional Cover: <strong>${c.coverRatio}%</strong></div>
-            <div>Delta / IV: <strong>${c.g.delta} / ${c.skewIv}%</strong></div>
-            <div>Theta / Day: <strong>₹${Math.round(Math.abs(c.g.theta || 0) * c.totalQty)}/d</strong></div>
+            <div>${c.isSpread ? 'Max Gain / R:R' : 'Notional Cover'}: <strong>${c.isSpread ? `₹${c.maxSpreadPayout.toLocaleString("en-IN")} (${c.rrRatio}:1)` : `${c.coverRatio}%`}</strong></div>
+            <div>Net Delta / BE: <strong>${c.netDelta} / ${c.breakeven.toLocaleString("en-IN")}</strong></div>
+            <div>Net Theta / Day: <strong>₹${c.netThetaDay}/d</strong></div>
           </div>
-          <div style="font-size:0.71rem; color:var(--text-muted); line-height:1.4;">${c.note} <strong style="color:#0f766e;">· Snapped to ${liquidStep}-pt liquid strike (OI-safe). Verify live Bid/Ask in Market Depth before placing Limit.</strong></div>
+          <div style="font-size:0.71rem; color:var(--text-muted); line-height:1.4;">${c.note} <strong style="color:#0f766e;">· Snapped to ${liquidStep}-pt liquid strikes. Avoid naked >5% OTM puts — always use Limit orders.</strong></div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:4px; border-top:1px dashed var(--border, #e2e8f0);">
           <button type="button" class="btn-primary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadOtmHedgeIntoSimulator(${idx})">📐 Simulate Payoff</button>
@@ -6126,29 +6149,36 @@
 
     window._computedOtmHedgeTiers = computedTiers;
 
-    // Build Crash Stress-Test using Balanced Core Insurance (Tier 0)
+    // Build Stress-Test using Recommended Active Bear Put Spread (Tier 0)
     const ref = computedTiers[0];
     const stressSub = document.getElementById("hedge-stress-subtitle");
     if (stressSub) {
-      stressSub.textContent = `Modelled using ${ref.lots} Lot ${ref.uKey} ${ref.strike} PE (${ref.expInfo.label}, Cost ₹${ref.totalCost.toLocaleString("en-IN")})`;
+      stressSub.textContent = ref.isSpread
+        ? `Modelled using ${ref.lots} Lot ${ref.uKey} ${ref.strike}/${ref.shortStrike} PE Bear Put Spread (${ref.expInfo.label}, Net Cost ₹${ref.totalCost.toLocaleString("en-IN")})`
+        : `Modelled using ${ref.lots} Lot ${ref.uKey} ${ref.strike} PE (${ref.expInfo.label}, Cost ₹${ref.totalCost.toLocaleString("en-IN")})`;
     }
 
     const drops = [
+      { pct: -0.02, label: "-2% Red Market Pullback", vixAdd: 1.5 },
       { pct: -0.05, label: "-5% Correction", vixAdd: 4 },
       { pct: -0.10, label: "-10% Market Sell-Off", vixAdd: 8 },
-      { pct: -0.15, label: "-15% Sharp Crash", vixAdd: 13 },
-      { pct: -0.20, label: "-20% Black Swan", vixAdd: 18 }
+      { pct: -0.15, label: "-15% Sharp Crash", vixAdd: 13 }
     ];
 
     stressBody.innerHTML = drops.map(d => {
       const portDropPct = d.pct * beta;
-      const unhedgedLoss = Math.round(portVal * portDropPct); // negative
+      const unhedgedLoss = Math.round(portVal * portDropPct);
       const newSpot = ref.spot * (1 + d.pct);
       const stressedVix = +(ref.skewIv + d.vixAdd).toFixed(1);
-      // Assume crash happens with ~50% of remaining DTE left
       const remDte = Math.max(7, Math.round(ref.expInfo.dte * 0.55));
-      const newOptPrice = calcOptionGreeks(newSpot, ref.strike, remDte, stressedVix, "PE").ltp;
-      const netHedgeGain = Math.round((newOptPrice - ref.prem) * ref.totalQty);
+      const newLongPrice = calcOptionGreeks(newSpot, ref.strike, remDte, stressedVix, "PE").ltp;
+      let newSpreadVal = newLongPrice;
+      if (ref.isSpread && ref.shortStrike > 0) {
+        const stressedShortVix = +(ref.shortSkewIv + d.vixAdd).toFixed(1);
+        const newShortPrice = calcOptionGreeks(newSpot, ref.shortStrike, remDte, stressedShortVix, "PE").ltp;
+        newSpreadVal = Math.max(0, newLongPrice - newShortPrice);
+      }
+      const netHedgeGain = Math.round((newSpreadVal - ref.prem) * ref.totalQty);
       const netHedgedLoss = unhedgedLoss + netHedgeGain;
       const cushionPct = unhedgedLoss < 0 ? Math.max(0, Math.min(100, Math.round((netHedgeGain / Math.abs(unhedgedLoss)) * 100))) : 0;
 
@@ -6159,7 +6189,7 @@
           <td>${stressedVix.toFixed(1)}%</td>
           <td style="color:${netHedgeGain >= 0 ? 'var(--emerald)' : 'var(--amber)'}; font-weight:700;">${netHedgeGain >= 0 ? '+' : '-'}₹${Math.abs(netHedgeGain).toLocaleString("en-IN")}</td>
           <td style="color:var(--red); font-weight:700;">-₹${Math.abs(netHedgedLoss).toLocaleString("en-IN")}</td>
-          <td><span class="badge ${cushionPct >= 35 ? 'badge-emerald' : 'badge-amber'}">${cushionPct}% cushioned</span></td>
+          <td><span class="badge ${cushionPct >= 25 ? 'badge-emerald' : 'badge-amber'}">${cushionPct}% cushioned</span></td>
         </tr>
       `;
     }).join("");
@@ -6170,13 +6200,20 @@
     const c = tiers[tierIdx];
     if (!c) return;
     if (typeof strategyLegs !== "undefined") {
-      strategyLegs = [{ strike: c.strike, optType: "PE", side: "BUY", prem: c.prem, lots: c.lots }];
+      strategyLegs = c.isSpread && c.shortStrike > 0
+        ? [
+            { strike: c.strike, optType: "PE", side: "BUY", prem: c.longPrem, lots: c.lots },
+            { strike: c.shortStrike, optType: "PE", side: "SELL", prem: c.shortPrem, lots: c.lots }
+          ]
+        : [{ strike: c.strike, optType: "PE", side: "BUY", prem: c.longPrem, lots: c.lots }];
       if (typeof renderStrategyLegs === "function") renderStrategyLegs();
-      if (typeof renderStrategyPayoff === "function") renderStrategyPayoff();
+      if (typeof renderStrategyPayoff === "function") renderStrategyPayoff(); const pc = document.getElementById("strategy-payoff-curve-card"); if (pc) { pc.style.setProperty("display", "block", "important"); pc.scrollIntoView({behavior:"smooth"}); }
     }
     const toast = document.getElementById("hedge-action-toast");
     if (toast) {
-      toast.innerHTML = `<span style="color:var(--emerald); font-weight:700;">📐 Loaded ${c.lots} Lot ${c.uKey} ${c.strike} PE (@ ₹${c.prem.toFixed(1)}) into Strategy Payoff Simulator below!</span>`;
+      toast.innerHTML = c.isSpread
+        ? `<span style="color:var(--emerald); font-weight:700;">📐 Loaded ${c.lots} Lot ${c.uKey} ${c.strike}/${c.shortStrike} PE Bear Put Spread (Net Debit ₹${c.prem.toFixed(1)}) into Payoff Simulator!</span>`
+        : `<span style="color:var(--emerald); font-weight:700;">📐 Loaded ${c.lots} Lot ${c.uKey} ${c.strike} PE (@ ₹${c.prem.toFixed(1)}) into Payoff Simulator!</span>`;
     }
   }
 
@@ -6193,7 +6230,7 @@
     if (sideEl) sideEl.value = "BUY";
     if (prodEl) prodEl.value = "MARGIN";
     if (qtyEl) qtyEl.value = c.totalQty;
-    if (priceEl) priceEl.value = c.prem.toFixed(1);
+    if (priceEl) priceEl.value = c.longPrem.toFixed(1);
     if (typeof refreshDhanExecPayloads === "function") refreshDhanExecPayloads();
 
     if (typeof openDhanStageOrderPopup === "function") {
@@ -6204,10 +6241,12 @@
         mode: "DIRECT",
         lots: c.lots,
         qty: c.totalQty,
-        price: +(c.prem * 1.02).toFixed(1),
+        price: +(c.longPrem * 1.02).toFixed(1),
         sl: 0,
-        tgt: +(c.prem * 2.5).toFixed(1),
-        bannerNote: `1+ Month OTM Put Crash Insurance (${c.expInfo.dte} DTE). Max risk is capped at ₹${c.totalCost.toLocaleString("en-IN")} (${c.costPctOfPort}% of portfolio).`
+        tgt: +(c.longPrem * 2.0).toFixed(1),
+        bannerNote: c.isSpread
+          ? `Leg 1 of Bear Put Spread (${c.expInfo.dte} DTE): BUY ${c.strike} PE first, then SELL ${c.shortStrike} PE @ ~₹${c.shortPrem.toFixed(1)} to cap net cost at ₹${c.totalCost.toLocaleString("en-IN")}.`
+          : `Near-ATM Protective Put (${c.expInfo.dte} DTE). Max risk capped at ₹${c.totalCost.toLocaleString("en-IN")} (${c.costPctOfPort}% of portfolio).`
       });
     }
   }
@@ -6216,7 +6255,7 @@
     const c = lastTopHedgePlan;
     const toast = document.getElementById("hedge-action-toast");
     if (!c) return;
-    const msg = `🛡️ PIAI Portfolio Insurance Hedge: BUY ${c.lots} Lot(s) (${c.totalQty} Qty) ${c.uKey} ${c.strike} PE (${c.expInfo.label}, ${c.expInfo.dte} DTE) @ ~₹${c.prem.toFixed(1)}. Cost: ₹${c.totalCost.toLocaleString("en-IN")} (${c.costPctOfPort}% of portfolio) covering ${c.coverRatio}% notional.`;
+    const msg = c.isSpread ? `🛡️ PIAI Bear Put Spread Hedge: BUY ${c.uKey} ${c.strike} PE + SELL ${c.shortStrike} PE (${c.lots} Lot, ${c.expInfo.label}) | Net Debit ~₹${c.prem.toFixed(1)} (Max Risk ₹${c.totalCost.toLocaleString("en-IN")}, Max Gain ₹${(c.maxSpreadPayout||0).toLocaleString("en-IN")}).` : `🛡️ PIAI Put Hedge: BUY ${c.lots} Lot(s) ${c.uKey} ${c.strike} PE (${c.expInfo.label}) @ ~₹${c.prem.toFixed(1)}. Cost: ₹${c.totalCost.toLocaleString("en-IN")}.`;
     const bOk = typeof triggerNativeBrowserPushNotification === "function" ? triggerNativeBrowserPushNotification("🛡️ PIAI OTM Put Hedge Plan", msg) : false;
     const nOk = typeof sendInstantNtfyPushNotification === "function" ? await sendInstantNtfyPushNotification(msg, "PIAI OTM Put Hedge Plan", true) : false;
     if (toast) {
