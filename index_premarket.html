@@ -1198,7 +1198,7 @@ function navigateToModule(targetFile) {
     const seen = new Set();
     await Promise.all(queries.map(async qObj => {
       try {
-        const yNewsUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(qObj.q)}&quotesCount=0&newsCount=10&enableFuzzyQuery=false`;
+        const yNewsUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(qObj.q)}&quotesCount=0&newsCount=10&enableFuzzyQuery=true`;
         const r = await fetch(`${baseW}/?url=${encodeURIComponent(yNewsUrl)}`, { cache: 'no-store' });
         if (!r.ok) return;
         const j = await r.json();
