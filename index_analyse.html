@@ -19,6 +19,10 @@
       --orange: #c2410c;
     }
     * { box-sizing: border-box; }
+    html, body {
+      max-width: 100vw;
+      overflow-x: hidden;
+    }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
@@ -37,7 +41,11 @@
       border-bottom: 1px solid var(--border);
       padding: 6px 10px;
     }
+    .global-app-nav { width: 100%; max-width: 100%; overflow-x: hidden; }
     .global-nav-inner {
+      width: 100%;
+      max-width: 1120px;
+      min-width: 0;
       max-width: 1120px;
       margin: 0 auto;
       display: flex;
@@ -57,6 +65,9 @@
       letter-spacing: -0.01em;
     }
     .global-nav-scroll {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
       display: flex;
       gap: 6px;
       overflow-x: auto;
@@ -84,13 +95,18 @@
     }
 
     .container {
+      width: 100%;
       max-width: 1020px;
+      overflow-x: hidden;
       margin: 0 auto;
       padding: 8px 10px 24px;
     }
 
     /* Compact Header & Action Toolbar */
     .hero-card {
+      width: 100%;
+      max-width: 100%;
+      overflow: hidden;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -124,7 +140,7 @@
     .btn-row {
       display: flex;
       gap: 4px;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
       align-items: center;
       flex-shrink: 0;
     }
@@ -202,6 +218,8 @@
 
     /* Single-Row Scrollable Sticky Filter Bar */
     .filter-bar {
+      width: 100%;
+      max-width: 100%;
       position: sticky;
       top: 68px;
       z-index: 800;
@@ -455,6 +473,7 @@
         <div class="btn-row">
           <button type="button" class="btn btn-emerald" id="btn-refresh-now" onclick="runFullAnalysis(true)">🔄 Sync</button>
           <button type="button" class="btn btn-auto-on" id="btn-toggle-auto" onclick="toggleAutoRefresh()">⏱️ 60s</button>
+          <button type="button" class="btn" id="btn-toggle-all-cards" onclick="toggleAllPlanCards()">➖ Collapse All</button>
           <button type="button" class="btn" id="btn-copy-all" onclick="copyAllPlans()" title="Copy all plans">📋</button>
         </div>
       </div>
@@ -516,6 +535,8 @@
     let autoTimer = null;
     let isScanning = false;
     let lastScanTs = 0;
+    let collapsedSyms = new Set();
+    let allCollapsed = false;
 
     function navigateToModule(url) {
       try { window.location.href = url; } catch (_) {}
@@ -905,6 +926,33 @@
       });
     }
 
+    function updateToggleAllBtn() {
+      const btn = document.getElementById("btn-toggle-all-cards");
+      if (!btn) return;
+      btn.textContent = allCollapsed ? "➕ Expand All" : "➖ Collapse All";
+    }
+
+    function togglePlanCard(sym) {
+      if (collapsedSyms.has(sym)) collapsedSyms.delete(sym);
+      else collapsedSyms.add(sym);
+      allCollapsed = computedPlans.length > 0 && computedPlans.every(x => collapsedSyms.has(x.sym));
+      updateToggleAllBtn();
+      renderPlans();
+    }
+
+    function toggleAllPlanCards() {
+      if (!computedPlans.length) return;
+      if (allCollapsed) {
+        collapsedSyms.clear();
+        allCollapsed = false;
+      } else {
+        computedPlans.forEach(x => collapsedSyms.add(x.sym));
+        allCollapsed = true;
+      }
+      updateToggleAllBtn();
+      renderPlans();
+    }
+
     function setBucketFilter(b) {
       activeBucket = b;
       renderPlans();
@@ -996,19 +1044,23 @@
              </div>`
           : `<div class="news-box" style="color:#64748b; font-size:0.72rem;">📰 No recent headlines returned for ${p.sym} right now.</div>`;
 
+        const isCollapsed = collapsedSyms.has(p.sym);
+        const safeSym = p.sym.replace(/'/g, "\'");
         return `
-          <article class="plan-card" style="border-top:3px solid ${p.color}; ${p.criticalReminder ? `box-shadow:0 0 0 1.5px ${p.criticalReminder.severity === 'P1' ? '#ef4444' : '#f59e0b'};` : ''}">
-            ${p.criticalReminder ? `<div style="display:inline-block; margin-bottom:6px; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:999px; background:${p.criticalReminder.severity === 'P1' ? '#fef2f2' : '#fffbeb'}; color:${p.criticalReminder.severity === 'P1' ? '#b91c1c' : '#b45309'}; border:1px solid ${p.criticalReminder.severity === 'P1' ? '#fca5a5' : '#fcd34d'};">${p.criticalReminder.badge} · CRITICAL REMINDER</div>` : ''}
-            <div class="plan-hdr">
-              <div>
+          <article class="plan-card" style="border-top:3px solid ${p.color}; padding:${isCollapsed ? '9px 12px' : '12px 13px'}; ${p.criticalReminder ? `box-shadow:0 0 0 1.5px ${p.criticalReminder.severity === 'P1' ? '#ef4444' : '#f59e0b'};` : ''}">
+            <div class="plan-hdr" style="cursor:pointer; margin-bottom:${isCollapsed ? '0' : '8px'};" onclick="togglePlanCard('${safeSym}')">
+              <div style="min-width:0;">
+                <span style="font-size:0.78rem; color:#64748b; margin-right:4px;">${isCollapsed ? '▸' : '▾'}</span>
                 <span class="plan-name">${p.h.n}</span>
-                <span class="plan-ticker">(${p.sym}) · ${p.h.sec || "Equity"}</span>
+                <span class="plan-ticker">(${p.sym})</span>
+                ${isCollapsed && p.criticalReminder ? `<span style="margin-left:5px; font-size:0.62rem; font-weight:800; padding:1px 6px; border-radius:999px; background:${p.criticalReminder.severity === 'P1' ? '#fef2f2' : '#fffbeb'}; color:${p.criticalReminder.severity === 'P1' ? '#b91c1c' : '#b45309'};">${p.criticalReminder.badge}</span>` : ''}
               </div>
               <div class="plan-price-line ${p.pnl >= 0 ? 'pos' : 'neg'}">
-                ₹${p.ltp.toFixed(2)} <span style="color:${p.tech.dayPct >= 0 ? '#059669' : '#dc2626'}; font-size:0.74rem;">(${p.tech.dayPct >= 0 ? '+' : ''}${p.tech.dayPct}%)</span> · P&amp;L ${fmtSignedINR(p.pnl)} (${p.pnlPct >= 0 ? '+' : ''}${p.pnlPct.toFixed(1)}%)
+                ₹${p.ltp.toFixed(2)} <span style="font-size:0.72rem;">(${p.pnlPct >= 0 ? '+' : ''}${p.pnlPct.toFixed(1)}%)</span>
               </div>
             </div>
-
+            ${isCollapsed ? `<div style="font-size:0.71rem; color:#475569; margin-top:3px; padding-left:14px;">${p.verdict} · ${p.qty} sh · Wt ${p.weightPct.toFixed(1)}% · P&amp;L ${fmtSignedINR(p.pnl)}</div>` : `
+            ${p.criticalReminder ? `<div style="display:inline-block; margin-bottom:6px; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:999px; background:${p.criticalReminder.severity === 'P1' ? '#fef2f2' : '#fffbeb'}; color:${p.criticalReminder.severity === 'P1' ? '#b91c1c' : '#b45309'}; border:1px solid ${p.criticalReminder.severity === 'P1' ? '#fca5a5' : '#fcd34d'};">${p.criticalReminder.badge} · CRITICAL REMINDER</div>` : ''}
             <div class="verdict-box" style="background:${p.bg}; border:1.5px solid ${p.color};">
               <div class="verdict-title" style="color:${p.color};">${p.verdict}</div>
               <div class="verdict-sub">
@@ -1049,7 +1101,7 @@
 
             <div class="card-actions">
               <button type="button" class="btn" id="copy-btn-${idx}" style="padding:4px 10px; font-size:0.71rem;" onclick="copySinglePlan(${idx})">📋 Copy Plan</button>
-            </div>
+            </div>`}
           </article>
         `;
       }).join("");
