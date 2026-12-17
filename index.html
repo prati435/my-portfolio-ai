@@ -1360,6 +1360,20 @@
       </div>
     </div>
 
+    <div class="card" id="dash-critical-reminders-card" style="border:1.5px solid #fca5a5; background:#fffbfb;">
+      <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <span>🚨 Critical Portfolio Reminders</span>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <span class="badge badge-amber" id="dash-crit-status-badge" style="font-size:0.69rem;">24/7 Bg Sync</span>
+          <button type="button" class="btn-secondary" style="padding:4px 9px; font-size:0.71rem;" onclick="refreshCriticalRemindersOnMain(true)">🔄 Check Now</button>
+          <button type="button" class="btn-primary" style="padding:4px 9px; font-size:0.71rem;" onclick="openFullPortfolioActionPlan()">🧠 Full Plan</button>
+        </div>
+      </div>
+      <div id="dash-critical-reminders-list" style="font-size:0.78rem; color:#334155;">
+        Checking 24/7 background reminders...
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <span>⚡ Priority Portfolio Actions</span>
@@ -9354,6 +9368,142 @@
       try { if (typeof renderAllViews === "function") renderAllViews(); } catch (_) {}
     };
   })();
+</script>
+
+
+<script>
+(function() {
+  const CRIT_ACTIVE_KEY = "piai_critical_reminders_active_v1";
+  const CRIT_SEEN_KEY = "piai_critical_reminders_seen_v1";
+
+  function getWorkerBase() {
+    const raw = (localStorage.getItem("piai_cf_worker_v4") || "").trim();
+    return raw.replace(/\?url=.*$/i, "").replace(/\/$/, "");
+  }
+
+  function renderCriticalRemindersCard(data) {
+    const listEl = document.getElementById("dash-critical-reminders-list");
+    const badgeEl = document.getElementById("dash-crit-status-badge");
+    const cardEl = document.getElementById("dash-critical-reminders-card");
+    if (!listEl) return;
+
+    const reminders = Array.isArray(data?.reminders) ? data.reminders : [];
+    const updatedAt = data?.updatedAt
+      ? new Date(data.updatedAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true })
+      : "";
+
+    if (!reminders.length) {
+      if (cardEl) { cardEl.style.borderColor = "#a7f3d0"; cardEl.style.background = "#f0fdf4"; }
+      if (badgeEl) { badgeEl.className = "badge badge-emerald"; badgeEl.textContent = updatedAt ? `🟢 Clear · ${updatedAt}` : "🟢 All Clear"; }
+      listEl.innerHTML = `<div style="color:#065f46; font-weight:600;">✅ No critical breakdown, hard-stop, or overweight reminders active right now. Background Worker monitors 24/7 and pushes only new/updated alerts.</div>`;
+      return;
+    }
+
+    const p1 = reminders.filter(r => r.severity === "P1").length;
+    if (cardEl) {
+      cardEl.style.borderColor = p1 > 0 ? "#ef4444" : "#f59e0b";
+      cardEl.style.background = p1 > 0 ? "#fef2f2" : "#fffbeb";
+    }
+    if (badgeEl) {
+      badgeEl.className = p1 > 0 ? "badge badge-red" : "badge badge-amber";
+      badgeEl.textContent = `${reminders.length} Active${updatedAt ? " · " + updatedAt : ""}`;
+    }
+
+    listEl.innerHTML = `<div style="display:flex; flex-direction:column; gap:7px;">` + reminders.map(r => {
+      const hObj = (typeof holdings !== "undefined" ? holdings : []).find(x => String(x.n || "").toUpperCase() === String(r.symbol || "").toUpperCase());
+      const safeK = hObj ? getHoldingKey(hObj).replace(/'/g, "\\'") : "";
+      const isP1 = r.severity === "P1";
+      return `
+        <div style="padding:8px 10px; border-radius:9px; background:#ffffff; border:1px solid ${isP1 ? '#fca5a5' : '#fcd34d'}; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div style="flex:1; min-width:200px;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:2px;">
+              <span style="font-size:0.70rem; font-weight:800; color:${isP1 ? '#b91c1c' : '#b45309'};">${r.badge || "🚨 CRITICAL"}</span>
+              ${r.isNew ? `<span style="font-size:0.64rem; font-weight:800; background:#2563eb; color:#fff; padding:1px 6px; border-radius:999px;">NEW</span>` : ""}
+              <strong style="font-size:0.80rem; color:#0f172a;">${r.symbol}</strong>
+            </div>
+            <div style="font-size:0.75rem; color:#334155; line-height:1.38;">${r.message}</div>
+          </div>
+          ${safeK ? `<button type="button" class="btn-secondary" style="padding:4px 9px; font-size:0.71rem; white-space:nowrap;" onclick="openStockActionPlanModal('${safeK}')">🧠 View Plan</button>` : ""}
+        </div>
+      `;
+    }).join("") + `</div>`;
+  }
+
+  window.syncPortfolioToBgWorkerForCritical = async function() {
+    const baseW = getWorkerBase();
+    if (!baseW || typeof holdings === "undefined" || !holdings.length) return;
+    try {
+      const contactsRaw = (typeof loadSecureAlertContacts === "function") ? loadSecureAlertContacts() : {};
+      const snap = {
+        enabled: true,
+        updatedAt: new Date().toISOString(),
+        holdings: holdings.slice(0, 50).map(h => ({
+          n: h.n, ticker: h.ticker, qty: h.qty, avg: h.avg, ltp: h.ltp, inv: h.inv, cur: h.cur, sl: h.sl
+        })),
+        contacts: {
+          ntfyTopic: contactsRaw.ntfyTopic || localStorage.getItem("piai_ntfy_topic_v1") || "",
+          whatsapp: contactsRaw.whatsapp || "",
+          waApiKey: contactsRaw.waApiKey || "",
+          email: contactsRaw.email || "",
+          emailApiKey: contactsRaw.emailApiKey || ""
+        },
+        toggles: { ntfyPushEnabled: true, discountBuysEnabled: true },
+        rules: {
+          exitDrawdown: typeof ruleExitDrawdown !== "undefined" ? ruleExitDrawdown : -20,
+          profitBook: typeof ruleProfitBook !== "undefined" ? ruleProfitBook : 60
+        }
+      };
+      await fetch(`${baseW}/?piai_cron_action=sync`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(snap)
+      });
+    } catch (_) {}
+  };
+
+  window.refreshCriticalRemindersOnMain = async function(manual = false) {
+    // 1. Show cached local active reminders immediately
+    try {
+      const localRaw = localStorage.getItem(CRIT_ACTIVE_KEY);
+      if (localRaw) renderCriticalRemindersCard(JSON.parse(localRaw));
+    } catch (_) {}
+
+    // 2. Pull latest 24/7 background reminders from Worker KV
+    const baseW = getWorkerBase();
+    if (baseW) {
+      try {
+        const r = await fetch(`${baseW}/?piai_cron_action=critical&_t=${Date.now()}`, { cache: "no-store" });
+        if (r.ok) {
+          const data = await r.json();
+          if (data && Array.isArray(data.reminders) && data.reminders.length > 0) {
+            localStorage.setItem(CRIT_ACTIVE_KEY, JSON.stringify(data));
+            renderCriticalRemindersCard(data);
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (manual) {
+      const badgeEl = document.getElementById("dash-crit-status-badge");
+      if (badgeEl) badgeEl.textContent = "⏳ Syncing...";
+      await window.syncPortfolioToBgWorkerForCritical();
+      // Navigate silently to live scan results? No — fetch 1Y check only on demand via Analyse page if needed
+      if (badgeEl) badgeEl.textContent = "🟢 Synced 24/7";
+      try {
+        const localRaw = localStorage.getItem(CRIT_ACTIVE_KEY);
+        if (localRaw) renderCriticalRemindersCard(JSON.parse(localRaw));
+      } catch (_) {}
+    }
+  };
+
+  window.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      window.refreshCriticalRemindersOnMain(false);
+      // Keep background Worker snapshot updated whenever user opens the dashboard
+      window.syncPortfolioToBgWorkerForCritical();
+    }, 900);
+  });
+})();
 </script>
 
 </body>

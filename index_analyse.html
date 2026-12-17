@@ -35,7 +35,7 @@
       background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
-      padding: 8px 12px;
+      padding: 6px 10px;
     }
     .global-nav-inner {
       max-width: 1120px;
@@ -86,51 +86,56 @@
     .container {
       max-width: 1020px;
       margin: 0 auto;
-      padding: 12px 12px 24px;
+      padding: 8px 10px 24px;
     }
 
-    /* Header & Action Toolbar */
+    /* Compact Header & Action Toolbar */
     .hero-card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px 15px;
-      margin-bottom: 12px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      border-radius: 12px;
+      padding: 9px 11px;
+      margin-bottom: 8px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
     .hero-top {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      margin-bottom: 6px;
     }
     .hero-title {
-      font-size: 1.08rem;
+      font-size: 0.90rem;
       font-weight: 800;
       margin: 0;
       color: var(--ink);
+      white-space: nowrap;
     }
     .hero-meta {
-      font-size: 0.74rem;
+      font-size: 0.67rem;
       color: var(--muted);
-      margin-top: 3px;
+      margin-top: 1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .btn-row {
       display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 4px;
+      flex-wrap: nowrap;
       align-items: center;
+      flex-shrink: 0;
     }
     .btn {
       appearance: none;
       border: 1px solid #cbd5e1;
       background: #ffffff;
       color: #1e293b;
-      padding: 7px 12px;
-      border-radius: 9px;
-      font-size: 0.75rem;
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 0.69rem;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
@@ -152,69 +157,76 @@
       border-color: #1d4ed8;
     }
 
-    /* KPI Strip */
+    /* Ultra-Compact KPI Strip */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin-top: 10px;
+      gap: 5px;
+      margin-top: 4px;
     }
     @media (max-width: 640px) {
-      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 5px; }
     }
     .kpi-box {
       background: #f8fafc;
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 11px;
+      border-radius: 8px;
+      padding: 5px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 4px;
+      flex-wrap: wrap;
     }
     .kpi-lbl {
-      font-size: 0.68rem;
+      font-size: 0.61rem;
       font-weight: 700;
       color: var(--muted);
       text-transform: uppercase;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.02em;
+      width: 100%;
     }
     .kpi-val {
-      font-size: 0.96rem;
+      font-size: 0.84rem;
       font-weight: 800;
       color: var(--ink);
-      margin-top: 2px;
       font-variant-numeric: tabular-nums;
     }
     .kpi-sub {
-      font-size: 0.70rem;
+      font-size: 0.63rem;
       color: var(--muted);
-      margin-top: 1px;
       font-variant-numeric: tabular-nums;
     }
     .pos { color: var(--emerald); }
     .neg { color: var(--red); }
 
-    /* Sticky Filter Bar */
+    /* Single-Row Scrollable Sticky Filter Bar */
     .filter-bar {
       position: sticky;
-      top: 78px;
+      top: 68px;
       z-index: 800;
       background: rgba(241, 245, 249, 0.96);
       backdrop-filter: blur(8px);
-      padding: 8px 0;
-      margin-bottom: 10px;
+      padding: 5px 0 6px;
+      margin-bottom: 8px;
       display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 5px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
       align-items: center;
       border-bottom: 1px solid #e2e8f0;
     }
+    .filter-bar::-webkit-scrollbar { display: none; }
     .search-inp {
-      flex: 1;
-      min-width: 170px;
-      max-width: 260px;
-      padding: 7px 11px;
+      flex: 0 0 132px;
+      min-width: 120px;
+      padding: 5px 10px;
       border-radius: 999px;
       border: 1px solid #cbd5e1;
       background: #ffffff;
-      font-size: 0.78rem;
+      font-size: 0.72rem;
       color: var(--ink);
       outline: none;
     }
@@ -437,13 +449,13 @@
     <section class="hero-card">
       <div class="hero-top">
         <div>
-          <h1 class="hero-title">Complete Portfolio Action Plan</h1>
+          <h1 class="hero-title">Portfolio Action Plan</h1>
           <div class="hero-meta" id="live-status-meta">Loading saved holdings from this device...</div>
         </div>
         <div class="btn-row">
-          <button type="button" class="btn btn-emerald" id="btn-refresh-now" onclick="runFullAnalysis(true)">🔄 Refresh Live</button>
-          <button type="button" class="btn btn-auto-on" id="btn-toggle-auto" onclick="toggleAutoRefresh()">⏱️ Auto: ON (60s)</button>
-          <button type="button" class="btn" id="btn-copy-all" onclick="copyAllPlans()">📋 Copy All</button>
+          <button type="button" class="btn btn-emerald" id="btn-refresh-now" onclick="runFullAnalysis(true)">🔄 Live</button>
+          <button type="button" class="btn btn-auto-on" id="btn-toggle-auto" onclick="toggleAutoRefresh()">⏱️ 60s</button>
+          <button type="button" class="btn" id="btn-copy-all" onclick="copyAllPlans()">📋 Copy</button>
         </div>
       </div>
 
@@ -503,6 +515,7 @@
     let autoRefreshOn = true;
     let autoTimer = null;
     let isScanning = false;
+    let lastScanTs = 0;
 
     function navigateToModule(url) {
       try { window.location.href = url; } catch (_) {}
@@ -794,10 +807,45 @@
         ...levels.map(l => `• ${strip(l)}`)
       ].join("\n");
 
+      // Build Critical Reminder object (only for actionable high-signal events)
+      let criticalReminder = null;
+      if (bucket === "ACTION") {
+        const near52 = dist52LowPct <= 0.5;
+        criticalReminder = {
+          id: `${near52 ? "CRIT_52W_BREAK" : (pnlPct <= -22 ? "CRIT_DEEP_LOSS" : "CRIT_NO_AVG")}__${h.n}`,
+          sig: near52 ? `52W_BREAK__${Math.round(low52)}` : (pnlPct <= -22 ? `DEEP_LOSS__${Math.floor(pnlPct / 5) * 5}` : `NO_AVG__${dist52LowPct <= 5 ? "NEAR52W" : "DOWNTREND"}`),
+          severity: (near52 || pnlPct <= -22) ? "P1" : "P2",
+          badge: near52 ? "🔴 52W BREAKDOWN" : (pnlPct <= -22 ? "🔴 DEEP DRAWDOWN" : "🟡 NO AVG-DOWN"),
+          symbol: h.n,
+          ticker: sym,
+          ltp: +ltp.toFixed(2),
+          pnlPct: +pnlPct.toFixed(1),
+          weightPct: +weightPct.toFixed(1),
+          message: near52
+            ? `${h.n} broke below 52W low ₹${low52.toFixed(1)} (LTP ₹${ltp.toFixed(2)}, ${pnlPct.toFixed(1)}%). Review trimming ~30% (${trim30Qty} sh) on weekly close.`
+            : (pnlPct <= -22
+              ? `${h.n} down ${pnlPct.toFixed(1)}% in downtrend (LTP ₹${ltp.toFixed(2)} vs 50E ₹${ema50.toFixed(1)}). Tax-loss harvest review before 31 Mar.`
+              : `${h.n} is full-sized (${weightPct.toFixed(1)}% wt, ${pnlPct.toFixed(1)}%) below 20/50-EMA. Hard stop on averaging down; watch 52W low ₹${low52.toFixed(1)}.`)
+        };
+      } else if (bucket === "TRIM" && (isOverweight || (pnlPct >= 30 && rsi >= 70))) {
+        criticalReminder = {
+          id: `CRIT_TRIM__${h.n}`,
+          sig: `TRIM__${isOverweight ? "OVERWT" : "RSI70"}__${Math.floor(pnlPct / 10) * 10}`,
+          severity: "P2",
+          badge: "🟠 PARTIAL BOOK",
+          symbol: h.n,
+          ticker: sym,
+          ltp: +ltp.toFixed(2),
+          pnlPct: +pnlPct.toFixed(1),
+          weightPct: +weightPct.toFixed(1),
+          message: `${h.n} at ${weightPct.toFixed(1)}% wt / +${pnlPct.toFixed(1)}% (RSI ${rsi.toFixed(0)}). Consider trimming ~25% (${trim25Qty} sh) into strength.`
+        };
+      }
+
       return {
         h, sym, tech, qty, avg, ltp, inv, cur, pnl, pnlPct, todayPnl, weightPct,
         low52, high52, ema20, ema50, ema200, rsi, dist52LowPct, off52HighPct,
-        bucket, verdict, color, bg, rule1, rule2, levels, plainText
+        bucket, verdict, color, bg, rule1, rule2, levels, plainText, criticalReminder
       };
     }
 
@@ -949,7 +997,8 @@
           : `<div class="news-box" style="color:#64748b; font-size:0.72rem;">📰 No recent headlines returned for ${p.sym} right now.</div>`;
 
         return `
-          <article class="plan-card" style="border-top:3px solid ${p.color};">
+          <article class="plan-card" style="border-top:3px solid ${p.color}; ${p.criticalReminder ? `box-shadow:0 0 0 1.5px ${p.criticalReminder.severity === 'P1' ? '#ef4444' : '#f59e0b'};` : ''}">
+            ${p.criticalReminder ? `<div style="display:inline-block; margin-bottom:6px; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:999px; background:${p.criticalReminder.severity === 'P1' ? '#fef2f2' : '#fffbeb'}; color:${p.criticalReminder.severity === 'P1' ? '#b91c1c' : '#b45309'}; border:1px solid ${p.criticalReminder.severity === 'P1' ? '#fca5a5' : '#fcd34d'};">${p.criticalReminder.badge} · CRITICAL REMINDER</div>` : ''}
             <div class="plan-hdr">
               <div>
                 <span class="plan-name">${p.h.n}</span>
@@ -1076,12 +1125,66 @@
         updateKPIs(computedPlans);
         renderPlans();
 
+        // Deduplicated critical reminders ledger (never repeats unchanged alerts!)
+        try {
+          const seenRaw = localStorage.getItem("piai_critical_reminders_seen_v1");
+          const seenMap = seenRaw ? JSON.parse(seenRaw) : {};
+          const nextSeen = {};
+          const activeRems = [];
+          const brandNewRems = [];
+          computedPlans.forEach(p => {
+            if (!p.criticalReminder) return;
+            const c = p.criticalReminder;
+            const isNew = !seenMap[c.id] || seenMap[c.id] !== c.sig;
+            nextSeen[c.id] = c.sig;
+            activeRems.push({ ...c, updatedAt: new Date().toISOString(), isNew });
+            if (isNew) brandNewRems.push(c);
+          });
+          localStorage.setItem("piai_critical_reminders_seen_v1", JSON.stringify(nextSeen));
+          localStorage.setItem("piai_critical_reminders_active_v1", JSON.stringify({
+            updatedAt: new Date().toISOString(),
+            reminders: activeRems
+          }));
+
+          // Push ONLY brand-new/updated critical reminders via ntfy (if topic configured)
+          const ntfyTopic = (localStorage.getItem("piai_ntfy_topic_v1") || "").replace(/[^a-zA-Z0-9_-]/g, "");
+          if (brandNewRems.length > 0 && ntfyTopic) {
+            const p1Count = brandNewRems.filter(x => x.severity === "P1").length;
+            const body = brandNewRems.map(x => `${x.badge} ${x.message}`).join("\n");
+            fetch(`https://ntfy.sh/${encodeURIComponent(ntfyTopic)}`, {
+              method: "POST",
+              headers: {
+                "Title": p1Count > 0 ? `🚨 ${brandNewRems.length} New Critical Reminder(s) · PIAI` : `⚠️ ${brandNewRems.length} Updated Reminder(s) · PIAI`,
+                "Priority": p1Count > 0 ? "urgent" : "high",
+                "Tags": p1Count > 0 ? "rotating_light,chart_with_downwards_trend" : "warning,bell"
+              },
+              body
+            }).catch(() => {});
+          }
+
+          // Silently sync latest holdings snapshot to Worker KV so 24/7 background cron stays up to date
+          if (baseW && appState && Array.isArray(appState.holdings)) {
+            fetch(`${baseW}/?piai_cron_action=sync`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                enabled: true,
+                updatedAt: new Date().toISOString(),
+                holdings: appState.holdings.slice(0, 50),
+                contacts: { ntfyTopic },
+                toggles: { ntfyPushEnabled: true, discountBuysEnabled: true }
+              })
+            }).catch(() => {});
+          }
+        } catch (_) {}
+
+        lastScanTs = Date.now();
         const ts = istTimeStr();
         document.getElementById("live-status-meta").textContent = `🟢 Live updated · ${ts} IST (${computedPlans.length} stocks)`;
         if (pill) pill.textContent = `🟢 ${ts}`;
       } finally {
         isScanning = false;
-        if (rBtn) { rBtn.disabled = false; rBtn.textContent = "🔄 Refresh Live"; }
+        if (rBtn) { rBtn.disabled = false; rBtn.textContent = "🔄 Live"; }
         setTimeout(() => { if (pWrap) pWrap.style.display = "none"; }, 500);
       }
     }
@@ -1098,11 +1201,11 @@
       autoRefreshOn = !autoRefreshOn;
       const btn = document.getElementById("btn-toggle-auto");
       if (autoRefreshOn) {
-        btn.textContent = "⏱️ Auto: ON (60s)";
+        btn.textContent = "⏱️ 60s";
         btn.className = "btn btn-auto-on";
         startAutoTimer();
       } else {
-        btn.textContent = "⏱️ Auto: OFF";
+        btn.textContent = "⏱️ OFF";
         btn.className = "btn";
         if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
       }
@@ -1117,6 +1220,14 @@
       renderPlans();
       runFullAnalysis(false);
       startAutoTimer();
+      const wakeRefresh = () => {
+        if (!document.hidden && autoRefreshOn && !isScanning && (Date.now() - lastScanTs > 30000)) {
+          runFullAnalysis(false);
+        }
+      };
+      document.addEventListener("visibilitychange", wakeRefresh);
+      window.addEventListener("pageshow", wakeRefresh);
+      window.addEventListener("focus", wakeRefresh);
     });
   </script>
 </body>
