@@ -8915,15 +8915,445 @@
   window.onload = initApp;
 </script>
 
+<!-- 🧠 INDIVIDUAL STOCK ACTION PLAN POPUP MODAL -->
+<div id="piai-plan-modal-backdrop" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.58); z-index:9999; padding:12px; overflow-y:auto; -webkit-overflow-scrolling:touch;" onclick="if(event.target===this) closePiaiPlanModal()">
+  <div id="piai-plan-modal-box" style="max-width:680px; margin:18px auto; background:#ffffff; color:#0f172a; border-radius:14px; box-shadow:0 20px 50px rgba(15,23,42,0.28); overflow:hidden; border:1px solid #e2e8f0;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:12px 15px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">
+      <div>
+        <div id="piai-plan-modal-title" style="font-weight:800; font-size:0.96rem; color:#0f172a;">🧠 Stock Action Plan</div>
+        <div id="piai-plan-live-meta" style="font-size:0.69rem; color:#64748b; margin-top:2px;">Live NSE sync ready</div>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <button type="button" id="piai-plan-refresh-btn" class="btn-emerald" style="padding:4px 9px; font-size:0.71rem;" onclick="refreshActiveSinglePlan()">🔄 Refresh</button>
+        <button type="button" id="piai-plan-auto-btn" class="btn-secondary" style="padding:4px 9px; font-size:0.71rem; border-color:#10b981; color:#047857; background:#ecfdf5;" onclick="togglePiaiSingleAutoRefresh()">⏱️ Auto: ON (60s)</button>
+        <button type="button" id="piai-plan-copy-btn" class="btn-secondary" style="padding:4px 9px; font-size:0.71rem;" onclick="copyActivePiaiPlanText()">📋 Copy</button>
+        <button type="button" class="close-x-btn" onclick="closePiaiPlanModal()" title="Close">✕</button>
+      </div>
+    </div>
+    <div id="piai-plan-modal-body" style="padding:14px 15px; font-size:0.82rem; line-height:1.5; max-height:78vh; overflow-y:auto;"></div>
+  </div>
+</div>
+
 <script>
   function openFullPortfolioActionPlan() {
     window.location.href = "index_analyse.html";
   }
-  function openStockActionPlanModal(hKey) {
-    const h = (typeof holdings !== "undefined" ? holdings : []).find(x => getHoldingKey(x) === hKey);
-    const sym = h ? String(h.ticker || h.n || "").trim().toUpperCase().replace(/[^A-Z0-9&-]/g, "") : "";
-    window.location.href = sym ? `index_analyse.html?sym=${encodeURIComponent(sym)}` : "index_analyse.html";
-  }
+
+  (function() {
+    window._piaiStockPlanCache = window._piaiStockPlanCache || {};
+    window._piaiActivePlanCopyText = "";
+    let activeSingleKey = null;
+    let autoRefreshEnabled = true;
+    let autoRefreshTimer = null;
+
+    function stopAutoTimer() {
+      if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; }
+    }
+
+    function startAutoTimer() {
+      stopAutoTimer();
+      if (!autoRefreshEnabled || !activeSingleKey) return;
+      autoRefreshTimer = setInterval(() => {
+        const bd = document.getElementById("piai-plan-modal-backdrop");
+        if (!bd || bd.style.display === "none") { stopAutoTimer(); return; }
+        window.refreshActiveSinglePlan();
+      }, 60000);
+    }
+
+    function updateAutoBtnUI() {
+      const btn = document.getElementById("piai-plan-auto-btn");
+      if (!btn) return;
+      if (autoRefreshEnabled) {
+        btn.textContent = "⏱️ Auto: ON (60s)";
+        btn.style.borderColor = "#10b981";
+        btn.style.color = "#047857";
+        btn.style.background = "#ecfdf5";
+      } else {
+        btn.textContent = "⏱️ Auto: OFF";
+        btn.style.borderColor = "#cbd5e1";
+        btn.style.color = "#475569";
+        btn.style.background = "#f8fafc";
+      }
+    }
+
+    function setLiveMeta(txt) {
+      const el = document.getElementById("piai-plan-live-meta");
+      if (el) el.textContent = txt;
+    }
+
+    function istNowStr() {
+      return new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
+    }
+
+    function calcEmaSeries(values, period) {
+      if (!values || !values.length) return 0;
+      const k = 2 / (period + 1);
+      let ema = values[0];
+      for (let i = 1; i < values.length; i++) ema = values[i] * k + ema * (1 - k);
+      return ema;
+    }
+
+    function calcRsi14(closes) {
+      if (!closes || closes.length < 15) return 50;
+      let gains = 0, losses = 0;
+      for (let i = closes.length - 14; i < closes.length; i++) {
+        const diff = closes[i] - closes[i - 1];
+        if (diff >= 0) gains += diff; else losses += Math.abs(diff);
+      }
+      const avgG = gains / 14, avgL = losses / 14;
+      if (avgL === 0) return 100;
+      return 100 - (100 / (1 + (avgG / avgL)));
+    }
+
+    function cleanNseSym(h) {
+      const raw = String(h.ticker || h.n || "").trim().toUpperCase();
+      if (raw.endsWith(".NS") || raw.endsWith(".BO")) return raw;
+      const stripped = raw.replace(/[^A-Z0-9&-]/g, "");
+      return stripped ? `${stripped}.NS` : "";
+    }
+
+    function getTotalEqVal() {
+      let tot = 0;
+      (typeof holdings !== "undefined" ? holdings : []).forEach(x => { tot += (x.cur > 0 ? x.cur : (x.inv || 0)); });
+      return Math.max(tot, 1);
+    }
+
+    async function fetchLiveTech(h) {
+      const workerRaw = (localStorage.getItem("piai_cf_worker_v4") || "").trim();
+      const baseW = workerRaw.replace(/\?url=.*$/i, "").replace(/\/$/, "");
+      const ySym = cleanNseSym(h);
+      const out = {
+        live: false, ltp: Number(h.ltp || h.avg || 0), prevClose: Number(h.ltp || h.avg || 0),
+        dayPct: 0, high52: 0, low52: 0, ema20: 0, ema50: 0, ema200: 0, rsi14: 50,
+        headlines: []
+      };
+      if (!baseW || !ySym) return out;
+
+      try {
+        const chartUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ySym)}?interval=1d&range=1y`;
+        const res = await fetch(`${baseW}/?url=${encodeURIComponent(chartUrl)}&_t=${Date.now()}`, { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          const r = data?.chart?.result?.[0];
+          const q = r?.indicators?.quote?.[0];
+          if (r && q && Array.isArray(q.close)) {
+            const closes = [], highs = [], lows = [];
+            for (let i = 0; i < q.close.length; i++) {
+              const c = q.close[i];
+              if (typeof c === "number" && isFinite(c) && c > 0) {
+                closes.push(c);
+                highs.push(typeof q.high?.[i] === "number" && q.high[i] > 0 ? q.high[i] : c);
+                lows.push(typeof q.low?.[i] === "number" && q.low[i] > 0 ? q.low[i] : c);
+              }
+            }
+            if (closes.length >= 20) {
+              const meta = r.meta || {};
+              const ltp = (typeof meta.regularMarketPrice === "number" && meta.regularMarketPrice > 0) ? meta.regularMarketPrice : closes[closes.length - 1];
+              const prevClose = closes.length >= 2 ? closes[closes.length - 2] : ltp;
+              out.live = true;
+              out.ltp = +ltp.toFixed(2);
+              out.prevClose = +prevClose.toFixed(2);
+              out.dayPct = prevClose > 0 ? +(((ltp - prevClose) / prevClose) * 100).toFixed(2) : 0;
+              out.high52 = +(meta.fiftyTwoWeekHigh || Math.max(...highs)).toFixed(2);
+              out.low52 = +(meta.fiftyTwoWeekLow || Math.min(...lows)).toFixed(2);
+              out.ema20 = +calcEmaSeries(closes, 20).toFixed(2);
+              out.ema50 = +calcEmaSeries(closes, 50).toFixed(2);
+              out.ema200 = +calcEmaSeries(closes, Math.min(200, closes.length)).toFixed(2);
+              out.rsi14 = +calcRsi14(closes).toFixed(1);
+            }
+          }
+        }
+      } catch (_) {}
+
+      try {
+        const q1 = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(h.n || ySym)}&quotesCount=0&newsCount=4&enableFuzzyQuery=true`;
+        const nr = await fetch(`${baseW}/?url=${encodeURIComponent(q1)}`, { cache: "no-store" });
+        if (nr.ok) {
+          const nd = await nr.json();
+          out.headlines = (nd?.news || []).slice(0, 3).map(n => ({
+            title: String(n.title || "").trim(),
+            publisher: String(n.publisher || "News").trim(),
+            link: String(n.link || "").trim()
+          })).filter(x => x.title && x.link);
+        }
+        if (!out.headlines.length) {
+          const gUrl = `https://news.google.com/rss/search?q=${encodeURIComponent((h.n || ySym) + " NSE stock")}&hl=en-IN&gl=IN&ceid=IN:en`;
+          const gr = await fetch(`${baseW}/?url=${encodeURIComponent(gUrl)}`, { cache: "no-store" });
+          if (gr.ok) {
+            const xmlText = await gr.text();
+            if (xmlText && xmlText.includes("<item>")) {
+              const doc = new DOMParser().parseFromString(xmlText, "text/xml");
+              out.headlines = Array.from(doc.querySelectorAll("item")).slice(0, 3).map(it => ({
+                title: (it.querySelector("title")?.textContent || "").trim(),
+                publisher: (it.querySelector("source")?.textContent || "Google News").trim(),
+                link: (it.querySelector("link")?.textContent || "").trim()
+              })).filter(x => x.title && x.link);
+            }
+          }
+        }
+      } catch (_) {}
+      return out;
+    }
+
+    function buildPlan(h, tech, totalPortVal) {
+      const qty = Math.max(1, Number(h.qty) || 1);
+      const avg = Number(h.avg) || Number(h.ltp) || 0;
+      const ltp = tech.ltp > 0 ? tech.ltp : (Number(h.ltp) || avg);
+      const inv = h.inv > 0 ? Number(h.inv) : (qty * avg);
+      const cur = qty * ltp;
+      const pnl = cur - inv;
+      const pnlPct = inv > 0 ? (pnl / inv) * 100 : 0;
+      const weightPct = totalPortVal > 0 ? (cur / totalPortVal) * 100 : 0;
+      const isFullSized = weightPct >= 10 || inv >= 175000;
+      const isOverweight = weightPct >= 13 || inv >= 225000;
+
+      const ema20 = tech.ema20 || ltp;
+      const ema50 = tech.ema50 || ltp;
+      const ema200 = tech.ema200 || ltp;
+      const low52 = tech.low52 || +(ltp * 0.85).toFixed(1);
+      const high52 = tech.high52 || +(ltp * 1.15).toFixed(1);
+      const rsi = tech.rsi14 || 50;
+
+      const dist52LowPct = low52 > 0 ? ((ltp - low52) / low52) * 100 : 15;
+      const off52HighPct = high52 > 0 ? ((ltp - high52) / high52) * 100 : 0;
+      const distEma20Pct = ema20 > 0 ? ((ltp - ema20) / ema20) * 100 : 0;
+
+      const inDowntrend = tech.live && ltp < ema20 && ltp < ema50;
+      const inStrongUptrend = tech.live && ltp > ema20 && ema20 >= ema50 * 0.99;
+
+      const trim30Qty = Math.max(1, Math.round(qty * 0.30));
+      const trim25Qty = Math.max(1, Math.round(qty * 0.25));
+      const trim30Val = Math.round(trim30Qty * ltp);
+      const add50kNewAvg = ((inv + 50000) / (qty + (50000 / Math.max(1, ltp)))).toFixed(2);
+      const taxHarvestNote = pnl <= -5000
+        ? `Realizing ~30% (${trim30Qty} sh) before 31 Mar harvests ~₹${Math.abs(Math.round(pnl * 0.3)).toLocaleString("en-IN")} of capital loss to offset STCG/LTCG tax.`
+        : "";
+
+      let verdict = "🟡 HOLD & WATCH KEY LEVELS", verdictColor = "#b45309", verdictBg = "#fffbeb";
+      let rule1Title = "", rule1Body = "", rule2Title = "", rule2Body = "", levels = [];
+
+      if (pnlPct <= -10 && (inDowntrend || !tech.live)) {
+        const nearFloor = dist52LowPct <= 6;
+        verdict = isFullSized
+          ? "🟡 HOLD — HARD STOP ON AVERAGING DOWN"
+          : (pnlPct <= -22 ? "🔴 REVIEW / TAX-LOSS HARVEST CANDIDATE" : "🟡 HOLD — DO NOT CATCH FALLING KNIFE");
+        verdictColor = pnlPct <= -22 ? "#b91c1c" : "#b45309";
+        verdictBg = pnlPct <= -22 ? "#fef2f2" : "#fffbeb";
+
+        rule1Title = isFullSized ? "1. Do NOT buy more (hard stop on averaging down)" : "1. Do NOT average down in a downtrend";
+        rule1Body = isFullSized
+          ? `You already hold ₹${Math.round(inv).toLocaleString("en-IN")} (${weightPct.toFixed(1)}% of portfolio). Adding ₹50,000 at ₹${ltp.toFixed(1)} only moves your avg from ₹${avg.toFixed(2)} to ₹${add50kNewAvg} while bloating single-stock risk.`
+          : `Price (₹${ltp.toFixed(1)}) is below 20-EMA (₹${ema20.toFixed(1)}) and 50-EMA (₹${ema50.toFixed(1)}). Wait for a daily close above ₹${ema20.toFixed(1)} before adding.`;
+
+        rule2Title = nearFloor ? `2. Do NOT panic-sell everything at ₹${ltp.toFixed(1)}` : "2. Manage in tranches, not emotion";
+        rule2Body = nearFloor
+          ? `Sitting only ${dist52LowPct.toFixed(1)}% above its 52-week low (₹${low52.toFixed(1)}). Dumping at 52W support is classic bottom-selling; let it base or break weekly support first.`
+          : `Down ${pnlPct.toFixed(1)}% from your ₹${avg.toFixed(2)} avg (${off52HighPct.toFixed(1)}% off 52W high). Follow the weekly levels below.`;
+
+        const weeklyTrim = +(low52 * 0.975).toFixed(1);
+        const reboundLow = +(Math.min(avg, Math.max(ema50, ltp * 1.10))).toFixed(1);
+        const reboundHigh = +avg.toFixed(1);
+        const hardFloor = +(low52 * 0.88).toFixed(1);
+        levels = [
+          `<strong>Right now (₹${ltp.toFixed(2)}):</strong> HOLD — zero buying, zero panic selling.`,
+          `<strong>Weekly breakdown trim (&lt; ₹${weeklyTrim}):</strong> If it breaks 52W low (₹${low52.toFixed(1)}) and closes below ₹${weeklyTrim} weekly, <strong>trim ${trim30Qty} shares</strong> (~₹${trim30Val.toLocaleString("en-IN")}) to cap drag.${taxHarvestNote ? " " + taxHarvestNote : ""}`,
+          `<strong>Rebound right-size zone (₹${reboundLow}–₹${reboundHigh}):</strong> Trim <strong>${trim30Qty} shares</strong> near breakeven/resistance and rotate into trend leaders.`,
+          `<strong>Hard thesis review floor:</strong> <strong>₹${hardFloor}</strong> — reassess holding the rest if broken.`
+        ];
+      } else if (pnlPct >= 30 || isOverweight || (rsi >= 72 && distEma20Pct >= 8)) {
+        verdict = isOverweight ? "🟠 OVERWEIGHT WINNER — TRAIL & PARTIAL BOOK" : "🟢 STRONG WINNER — TRAIL & BOOK PARTIAL";
+        verdictColor = "#c2410c";
+        verdictBg = "#fff7ed";
+        rule1Title = isOverweight ? "1. Right-size concentration risk" : "1. Lock partial gains into strength";
+        rule1Body = `Up ${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(1)}% (₹${Math.round(cur).toLocaleString("en-IN")}, ${weightPct.toFixed(1)}% weight). Booking <strong>${trim25Qty} shares (~25%)</strong> locks ~₹${Math.round(pnl * 0.25).toLocaleString("en-IN")} profit while keeping 75% compounding.`;
+        rule2Title = `2. Let the remaining ${qty - trim25Qty} shares ride`;
+        rule2Body = `Don’t exit a compounder completely while it holds above its 50-EMA (₹${ema50.toFixed(1)}).`;
+        const trailSl = +(Math.min(ema20 * 0.985, ema50)).toFixed(1);
+        const nextTarget = +(Math.max(high52 * 1.05, ltp * 1.12)).toFixed(1);
+        levels = [
+          `<strong>Partial book into strength:</strong> Trim <strong>${trim25Qty} shares</strong> (~₹${Math.round(trim25Qty * ltp).toLocaleString("en-IN")}) if RSI &gt; 70 or weight &gt; 13%.`,
+          `<strong>Trailing Stop-Loss (remaining ${qty - trim25Qty} sh):</strong> Trail below <strong>₹${trailSl}</strong> (50-EMA support).`,
+          `<strong>Next upside milestone:</strong> <strong>₹${nextTarget}</strong> — re-check weight cap if reached.`
+        ];
+      } else if (inStrongUptrend && !isFullSized && weightPct < 9) {
+        verdict = "💎 HEALTHY UPTREND — HOLD & ADD ON DIPS";
+        verdictColor = "#047857";
+        verdictBg = "#ecfdf5";
+        rule1Title = "1. Trend is in your favour";
+        rule1Body = `Trading above both 20-EMA (₹${ema20.toFixed(1)}) and 50-EMA (₹${ema50.toFixed(1)}) with RSI ${rsi}. Weight is only ${weightPct.toFixed(1)}%.`;
+        rule2Title = "2. Don’t chase vertical spikes";
+        rule2Body = distEma20Pct > 5
+          ? `Currently +${distEma20Pct.toFixed(1)}% above 20-EMA — slightly extended. Wait for a dip toward ₹${ema20.toFixed(1)}.`
+          : `Right near its 20-EMA (₹${ema20.toFixed(1)}) — clean low-risk add zone.`;
+        const slFloor = +(ema50 * 0.97).toFixed(1);
+        const tgt1 = +(Math.max(high52, ltp * 1.12)).toFixed(1);
+        levels = [
+          `<strong>Right now (₹${ltp.toFixed(2)}):</strong> HOLD full ${qty} shares.`,
+          `<strong>Add-on-Dip zone:</strong> <strong>₹${(ema20 * 0.99).toFixed(1)}–₹${(ema20 * 1.01).toFixed(1)}</strong> (near 20-EMA), capped at 10% weight.`,
+          `<strong>Trailing Stop / Review line:</strong> Weekly close below <strong>₹${slFloor}</strong> (under 50-EMA).`,
+          `<strong>Upside Target zone:</strong> <strong>₹${tgt1}</strong>.`
+        ];
+      } else {
+        verdict = isFullSized ? "🟢 CORE HOLD — CAP POSITION SIZE HERE" : "🟢 HOLD & TRAIL KEY LEVELS";
+        verdictColor = "#0369a1";
+        verdictBg = "#f0f9ff";
+        rule1Title = isFullSized ? "1. Core position already full-sized" : "1. Hold patiently in range";
+        rule1Body = isFullSized
+          ? `At ₹${Math.round(cur).toLocaleString("en-IN")} (${weightPct.toFixed(1)}% weight), cap new additions here and let it compound.`
+          : `P&L is ${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(1)}% with RSI ${rsi}. No urgent buy or sell trigger today.`;
+        rule2Title = "2. Watch breakout vs. support";
+        rule2Body = `Strength confirms above ₹${Math.max(ema20, ema50).toFixed(1)}; weakness starts only below ₹${Math.min(ema50, low52 * 1.03).toFixed(1)}.`;
+        const sup = +(Math.min(ema50, ltp * 0.93)).toFixed(1);
+        const brk = +(Math.max(ema20, ema50) * 1.015).toFixed(1);
+        levels = [
+          `<strong>Right now (₹${ltp.toFixed(2)}):</strong> HOLD all ${qty} shares.`,
+          `<strong>Strength confirmation:</strong> Daily close above <strong>₹${brk}</strong>.`,
+          `<strong>Support / Stop-Loss check:</strong> Weekly close below <strong>₹${sup}</strong> (trim ${trim30Qty} sh if broken).`
+        ];
+      }
+
+      const strip = s => s.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+      const plainText = [
+        `=== PIAI ACTION PLAN: ${h.n} (${cleanNseSym(h)}) ===`,
+        `Position: ${qty} sh @ ₹${avg.toFixed(2)} | Inv: ₹${Math.round(inv).toLocaleString("en-IN")} | Live: ₹${ltp.toFixed(2)} (${tech.dayPct >= 0 ? "+" : ""}${tech.dayPct}%) | P&L: ${pnl >= 0 ? "+" : "-"}₹${Math.abs(Math.round(pnl)).toLocaleString("en-IN")} (${pnlPct.toFixed(1)}%) | Weight: ${weightPct.toFixed(1)}%`,
+        `Technicals: 52W ₹${low52}–₹${high52} | 20E ₹${ema20} | 50E ₹${ema50} | 200E ₹${ema200} | RSI ${rsi}`,
+        `Verdict: ${verdict}`,
+        `${rule1Title}: ${strip(rule1Body)}`,
+        `${rule2Title}: ${strip(rule2Body)}`,
+        ...levels.map(l => `• ${strip(l)}`)
+      ].join("\n");
+
+      return { h, tech, qty, avg, ltp, inv, cur, pnl, pnlPct, weightPct, low52, high52, ema20, ema50, ema200, rsi, dist52LowPct, verdict, verdictColor, verdictBg, rule1Title, rule1Body, rule2Title, rule2Body, levels, plainText };
+    }
+
+    function renderHtml(p) {
+      const newsHtml = (p.tech.headlines && p.tech.headlines.length)
+        ? `<div style="margin-top:10px; padding:9px 11px; border-radius:9px; background:#f8fafc; border:1px solid #e2e8f0;">
+             <div style="font-weight:700; font-size:0.74rem; color:#334155; margin-bottom:4px;">📰 Latest News Catalysts</div>
+             ${p.tech.headlines.map(n => `<div style="font-size:0.74rem; margin-bottom:3px;">• <a href="${n.link}" target="_blank" rel="noopener noreferrer" style="color:#0369a1; text-decoration:none; font-weight:600;">${n.title}</a> <span style="color:#64748b;">(${n.publisher})</span></div>`).join("")}
+           </div>`
+        : `<div style="margin-top:10px; padding:8px 11px; border-radius:9px; background:#f8fafc; border:1px solid #e2e8f0; color:#64748b; font-size:0.72rem;">📰 No recent headlines returned right now.</div>`;
+
+      return `
+        <div style="padding:10px 12px; border-radius:10px; background:${p.verdictBg}; border:1.5px solid ${p.verdictColor}; margin-bottom:10px;">
+          <div style="font-weight:800; font-size:0.86rem; color:${p.verdictColor};">${p.verdict}</div>
+          <div style="font-size:0.74rem; color:#334155; margin-top:2px;">
+            ${p.qty} sh @ ₹${p.avg.toFixed(2)} · Inv ₹${Math.round(p.inv).toLocaleString("en-IN")} (${p.weightPct.toFixed(1)}% wt) ·
+            P&amp;L <strong style="color:${p.pnl >= 0 ? '#059669' : '#dc2626'};">${p.pnl >= 0 ? '+' : '-'}₹${Math.abs(Math.round(p.pnl)).toLocaleString("en-IN")} (${p.pnlPct >= 0 ? '+' : ''}${p.pnlPct.toFixed(1)}%)</strong>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; font-size:0.72rem;">
+          <div style="background:#f8fafc; padding:7px 9px; border-radius:8px; border:1px solid #e2e8f0;">
+            <div style="color:#64748b; font-size:0.67rem;">Live LTP ${p.tech.live ? '🟢' : '⚠️'}</div>
+            <div style="font-weight:800; font-size:0.83rem;">₹${p.ltp.toFixed(2)}</div>
+            <div style="color:${p.tech.dayPct >= 0 ? '#059669' : '#dc2626'}; font-size:0.68rem;">${p.tech.dayPct >= 0 ? '+' : ''}${p.tech.dayPct}% today</div>
+          </div>
+          <div style="background:#f8fafc; padding:7px 9px; border-radius:8px; border:1px solid #e2e8f0;">
+            <div style="color:#64748b; font-size:0.67rem;">52W Low / High</div>
+            <div style="font-weight:800; font-size:0.79rem;">₹${p.low52.toFixed(0)} / ₹${p.high52.toFixed(0)}</div>
+            <div style="color:#475569; font-size:0.68rem;">+${p.dist52LowPct.toFixed(1)}% vs 52W L</div>
+          </div>
+          <div style="background:#f8fafc; padding:7px 9px; border-radius:8px; border:1px solid #e2e8f0;">
+            <div style="color:#64748b; font-size:0.67rem;">EMAs &amp; RSI(14)</div>
+            <div style="font-weight:800; font-size:0.77rem;">20E ₹${p.ema20.toFixed(0)} · 50E ₹${p.ema50.toFixed(0)}</div>
+            <div style="color:#475569; font-size:0.68rem;">200E ₹${p.ema200.toFixed(0)} · RSI ${p.rsi}</div>
+          </div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <div style="font-weight:800; color:#0f172a; margin-bottom:2px;">${p.rule1Title}</div>
+          <div style="color:#334155; font-size:0.78rem;">${p.rule1Body}</div>
+        </div>
+        <div style="margin-bottom:9px;">
+          <div style="font-weight:800; color:#0f172a; margin-bottom:2px;">${p.rule2Title}</div>
+          <div style="color:#334155; font-size:0.78rem;">${p.rule2Body}</div>
+        </div>
+        <div style="background:#f8fafc; border-left:3px solid ${p.verdictColor}; padding:9px 11px; border-radius:0 8px 8px 0;">
+          <div style="font-weight:800; color:#0f172a; margin-bottom:5px; font-size:0.76rem;">Exact Action Levels</div>
+          <ul style="margin:0; padding-left:16px; color:#1e293b; font-size:0.78rem;">
+            ${p.levels.map(l => `<li style="margin-bottom:4px;">${l}</li>`).join("")}
+          </ul>
+        </div>
+        ${newsHtml}
+      `;
+    }
+
+    window.closePiaiPlanModal = function() {
+      stopAutoTimer();
+      activeSingleKey = null;
+      const bd = document.getElementById("piai-plan-modal-backdrop");
+      if (bd) bd.style.display = "none";
+    };
+
+    window.togglePiaiSingleAutoRefresh = function() {
+      autoRefreshEnabled = !autoRefreshEnabled;
+      updateAutoBtnUI();
+      if (autoRefreshEnabled) startAutoTimer(); else stopAutoTimer();
+    };
+
+    window.copyActivePiaiPlanText = function() {
+      if (!window._piaiActivePlanCopyText) return;
+      navigator.clipboard?.writeText(window._piaiActivePlanCopyText).then(() => {
+        const btn = document.getElementById("piai-plan-copy-btn");
+        if (btn) { btn.textContent = "✅ Copied"; setTimeout(() => { btn.textContent = "📋 Copy"; }, 1800); }
+      }).catch(() => {});
+    };
+
+    window.refreshActiveSinglePlan = async function() {
+      if (!activeSingleKey) return;
+      const rBtn = document.getElementById("piai-plan-refresh-btn");
+      if (rBtn) { rBtn.disabled = true; rBtn.textContent = "⏳ Syncing..."; }
+      try { await window.openStockActionPlanModal(activeSingleKey, true); }
+      finally { if (rBtn) { rBtn.disabled = false; rBtn.textContent = "🔄 Refresh"; } }
+    };
+
+    window.openStockActionPlanModal = async function(hKey, forceRefresh = false) {
+      const h = (typeof holdings !== "undefined" ? holdings : []).find(x => getHoldingKey(x) === hKey);
+      if (!h) return;
+      const bd = document.getElementById("piai-plan-modal-backdrop");
+      const titleEl = document.getElementById("piai-plan-modal-title");
+      const bodyEl = document.getElementById("piai-plan-modal-body");
+      if (!bd || !bodyEl) return;
+
+      activeSingleKey = hKey;
+      titleEl.textContent = `🧠 Action Plan: ${h.n}`;
+      bd.style.display = "block";
+      updateAutoBtnUI();
+      startAutoTimer();
+
+      const cached = window._piaiStockPlanCache[hKey];
+      if (!forceRefresh && cached && (Date.now() - cached.ts < 60 * 1000)) {
+        window._piaiActivePlanCopyText = cached.plan.plainText;
+        setLiveMeta(`🟢 Cached live · ${cached.timeStr} IST`);
+        bodyEl.innerHTML = renderHtml(cached.plan);
+        return;
+      }
+
+      if (!cached) {
+        bodyEl.innerHTML = `<div style="padding:26px 10px; text-align:center; color:#475569;">⏳ Fetching live NSE price, 20/50/200 EMAs, 52W range &amp; news for <strong>${h.n}</strong>...</div>`;
+      }
+      setLiveMeta("⏳ Refreshing live NSE data...");
+      const tech = await fetchLiveTech(h);
+      if (tech.live && tech.ltp > 0) {
+        h.ltp = tech.ltp;
+        const qty = Number(h.qty) || 0;
+        const inv = Number(h.inv) || (qty * (Number(h.avg) || 0));
+        if (qty > 0) {
+          h.cur = +(qty * tech.ltp).toFixed(2);
+          h.pnl = +(h.cur - inv).toFixed(2);
+          h.pct = inv > 0 ? +((h.pnl / inv) * 100).toFixed(2) : 0;
+          if (tech.prevClose > 0) h.today = +((tech.ltp - tech.prevClose) * qty).toFixed(2);
+        }
+        try { if (typeof persistState === "function") persistState(); } catch (_) {}
+      }
+      const plan = buildPlan(h, tech, getTotalEqVal());
+      const tStr = istNowStr();
+      window._piaiStockPlanCache[hKey] = { ts: Date.now(), timeStr: tStr, plan };
+      window._piaiActivePlanCopyText = plan.plainText;
+      setLiveMeta(`🟢 Live updated · ${tStr} IST`);
+      bodyEl.innerHTML = renderHtml(plan);
+      try { if (typeof renderAllViews === "function") renderAllViews(); } catch (_) {}
+    };
+  })();
 </script>
 
 </body>
