@@ -1361,7 +1361,10 @@
     </div>
 
     <div class="card">
-      <div class="card-title"><span>⚡ Priority Portfolio Actions</span></div>
+      <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <span>⚡ Priority Portfolio Actions</span>
+        <button type="button" class="btn-primary" style="padding:5px 11px; font-size:0.73rem; background:linear-gradient(135deg,#0284c7,#2563eb);" onclick="openFullPortfolioActionPlan()">🧠 Analyse Full Portfolio</button>
+      </div>
       <div id="dash-priority-actions"></div>
     </div>
 
@@ -1383,6 +1386,7 @@
       <button type="button" class="filter-chip" onclick="setStockFilter('EXIT', this)">🚨 Exits</button>
       <button type="button" class="filter-chip" onclick="setStockFilter('BOOK', this)">🟣 Profit Book</button>
       <div style="margin-left:auto; display:flex; gap:6px; align-items:center;">
+        <button type="button" class="btn-primary" style="padding:5px 12px; font-size:0.74rem; background:linear-gradient(135deg,#0284c7,#2563eb);" onclick="openFullPortfolioActionPlan()">🧠 Analyse Full Portfolio</button>
         <button type="button" class="btn-secondary" id="btn-toggle-all-sectors" style="padding:5px 12px; font-size:0.74rem;" onclick="toggleAllSectorSections()">➖ Collapse All Sectors</button>
         
       </div>
@@ -7755,7 +7759,10 @@
               <span style="color:var(--text-muted); margin-left:6px;">Cur: ${fmtVal(h.cur)}</span>
               ${h.today ? `<span style="color:${h.today>=0?'var(--emerald)':'var(--red)'}; margin-left:6px; font-weight:600;">Today: ${fmt(h.today)}</span>` : ''}
             </span>
-            <span class="badge ${actBadge}">${actStr}</span>
+            <span style="display:inline-flex; align-items:center; gap:6px;">
+              ${!isEtf ? `<button type="button" class="btn-secondary" style="padding:3px 9px; font-size:0.7rem; font-weight:700; border-color:#0284c7; color:#0369a1; background:#f0f9ff;" onclick="event.stopPropagation(); openStockActionPlanModal('${safeKey}')">🧠 Analyse</button>` : ''}
+              <span class="badge ${actBadge}">${actStr}</span>
+            </span>
           </div>
         </div>
         ${isOpen ? `
@@ -8869,5 +8876,463 @@
 
   window.onload = initApp;
 </script>
+
+<!-- 🧠 PIAI STOCK & PORTFOLIO ACTION PLAN MODAL -->
+<div id="piai-plan-modal-backdrop" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.58); z-index:9999; padding:14px; overflow-y:auto; -webkit-overflow-scrolling:touch;" onclick="if(event.target===this) closePiaiPlanModal()">
+  <div id="piai-plan-modal-box" style="max-width:680px; margin:18px auto; background:#ffffff; color:#0f172a; border-radius:14px; box-shadow:0 20px 50px rgba(15,23,42,0.28); overflow:hidden; border:1px solid #e2e8f0;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:13px 16px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">
+      <div id="piai-plan-modal-title" style="font-weight:800; font-size:0.98rem; color:#0f172a;">🧠 Stock Action Plan</div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" id="piai-plan-copy-btn" class="btn-secondary" style="padding:4px 10px; font-size:0.72rem;" onclick="copyActivePiaiPlanText()">📋 Copy</button>
+        <button type="button" class="close-x-btn" onclick="closePiaiPlanModal()" title="Close">✕</button>
+      </div>
+    </div>
+    <div id="piai-plan-modal-body" style="padding:14px 16px; font-size:0.82rem; line-height:1.5; max-height:78vh; overflow-y:auto;"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  window._piaiStockPlanCache = window._piaiStockPlanCache || {};
+  window._piaiActivePlanCopyText = "";
+
+  function calcEmaSeries(values, period) {
+    if (!values || values.length === 0) return 0;
+    const k = 2 / (period + 1);
+    let ema = values[0];
+    for (let i = 1; i < values.length; i++) ema = values[i] * k + ema * (1 - k);
+    return ema;
+  }
+
+  function calcRsi14(closes) {
+    if (!closes || closes.length < 15) return 50;
+    let gains = 0, losses = 0;
+    for (let i = closes.length - 14; i < closes.length; i++) {
+      const diff = closes[i] - closes[i - 1];
+      if (diff >= 0) gains += diff; else losses += Math.abs(diff);
+    }
+    const avgGain = gains / 14;
+    const avgLoss = losses / 14;
+    if (avgLoss === 0) return 100;
+    const rs = avgGain / avgLoss;
+    return 100 - (100 / (1 + rs));
+  }
+
+  function cleanNseSymForPlan(h) {
+    const raw = String(h.ticker || h.n || "").trim().toUpperCase();
+    if (raw.endsWith(".NS") || raw.endsWith(".BO")) return raw;
+    const stripped = raw.replace(/[^A-Z0-9&-]/g, "");
+    return stripped ? `${stripped}.NS` : "";
+  }
+
+  function getTotalEquityPortfolioValue() {
+    let tot = 0;
+    (typeof holdings !== "undefined" ? holdings : []).forEach(x => {
+      tot += (x.cur > 0 ? x.cur : (x.inv || 0));
+    });
+    return Math.max(tot, 1);
+  }
+
+  async function fetchLiveStockTechnicals(h) {
+    const workerRaw = (localStorage.getItem("piai_cf_worker_v4") || "").trim();
+    const baseW = workerRaw.replace(/\?url=.*$/i, "").replace(/\/$/, "");
+    const ySym = cleanNseSymForPlan(h);
+    const out = {
+      live: false, ltp: h.ltp || h.avg || 0, prevClose: h.ltp || h.avg || 0,
+      dayPct: 0, high52: 0, low52: 0, ema20: 0, ema50: 0, ema200: 0, rsi14: 50,
+      headlines: []
+    };
+    if (!baseW || !ySym) return out;
+
+    try {
+      const chartUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ySym)}?interval=1d&range=1y`;
+      const res = await fetch(`${baseW}/?url=${encodeURIComponent(chartUrl)}`, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        const r = data?.chart?.result?.[0];
+        const q = r?.indicators?.quote?.[0];
+        if (r && q && Array.isArray(q.close)) {
+          const closes = [], highs = [], lows = [];
+          for (let i = 0; i < q.close.length; i++) {
+            const c = q.close[i];
+            if (typeof c === "number" && isFinite(c) && c > 0) {
+              closes.push(c);
+              highs.push(typeof q.high?.[i] === "number" && q.high[i] > 0 ? q.high[i] : c);
+              lows.push(typeof q.low?.[i] === "number" && q.low[i] > 0 ? q.low[i] : c);
+            }
+          }
+          if (closes.length >= 20) {
+            const meta = r.meta || {};
+            const ltp = (typeof meta.regularMarketPrice === "number" && meta.regularMarketPrice > 0) ? meta.regularMarketPrice : closes[closes.length - 1];
+            const prevClose = closes.length >= 2 ? closes[closes.length - 2] : ltp;
+            out.live = true;
+            out.ltp = +ltp.toFixed(2);
+            out.prevClose = +prevClose.toFixed(2);
+            out.dayPct = prevClose > 0 ? +(((ltp - prevClose) / prevClose) * 100).toFixed(2) : 0;
+            out.high52 = +(meta.fiftyTwoWeekHigh || Math.max(...highs)).toFixed(2);
+            out.low52 = +(meta.fiftyTwoWeekLow || Math.min(...lows)).toFixed(2);
+            out.ema20 = +calcEmaSeries(closes, 20).toFixed(2);
+            out.ema50 = +calcEmaSeries(closes, 50).toFixed(2);
+            out.ema200 = +calcEmaSeries(closes, Math.min(200, closes.length)).toFixed(2);
+            out.rsi14 = +calcRsi14(closes).toFixed(1);
+          }
+        }
+      }
+    } catch (e) {}
+
+    // Fetch top 2 recent headlines (non-blocking)
+    try {
+      const newsUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(ySym)}&quotesCount=0&newsCount=4&enableFuzzyQuery=false`;
+      const nr = await fetch(`${baseW}/?url=${encodeURIComponent(newsUrl)}`, { cache: "no-store" });
+      if (nr.ok) {
+        const nd = await nr.json();
+        out.headlines = (nd?.news || []).slice(0, 2).map(n => ({
+          title: n.title || "",
+          publisher: n.publisher || "",
+          link: n.link || ""
+        })).filter(x => x.title);
+      }
+    } catch (e) {}
+
+    return out;
+  }
+
+  function buildStockActionPlan(h, tech, totalPortVal) {
+    const qty = Math.max(1, Number(h.qty) || 1);
+    const avg = Number(h.avg) || Number(h.ltp) || 0;
+    const ltp = tech.ltp > 0 ? tech.ltp : (Number(h.ltp) || avg);
+    const inv = h.inv > 0 ? h.inv : (qty * avg);
+    const cur = qty * ltp;
+    const pnl = cur - inv;
+    const pnlPct = inv > 0 ? (pnl / inv) * 100 : 0;
+    const weightPct = totalPortVal > 0 ? (cur / totalPortVal) * 100 : 0;
+    const isFullSized = weightPct >= 10 || inv >= 175000;
+    const isOverweight = weightPct >= 13 || inv >= 225000;
+
+    const ema20 = tech.ema20 || ltp;
+    const ema50 = tech.ema50 || ltp;
+    const ema200 = tech.ema200 || ltp;
+    const low52 = tech.low52 || +(ltp * 0.85).toFixed(1);
+    const high52 = tech.high52 || +(ltp * 1.15).toFixed(1);
+    const rsi = tech.rsi14 || 50;
+
+    const dist52LowPct = low52 > 0 ? ((ltp - low52) / low52) * 100 : 15;
+    const off52HighPct = high52 > 0 ? ((ltp - high52) / high52) * 100 : 0;
+    const distEma20Pct = ema20 > 0 ? ((ltp - ema20) / ema20) * 100 : 0;
+
+    const inDowntrend = tech.live && ltp < ema20 && ltp < ema50;
+    const deepDowntrend = tech.live && ltp < ema20 && ltp < ema50 && ltp < ema200;
+    const inStrongUptrend = tech.live && ltp > ema20 && ema20 >= ema50 * 0.99;
+
+    const trim30Qty = Math.max(1, Math.round(qty * 0.30));
+    const trim25Qty = Math.max(1, Math.round(qty * 0.25));
+    const trim30Val = Math.round(trim30Qty * ltp);
+    const add50kNewAvg = ((inv + 50000) / (qty + (50000 / Math.max(1, ltp)))).toFixed(2);
+    const taxHarvestNote = pnl <= -5000
+      ? `Realizing ~30% (${trim30Qty} sh) before 31 Mar harvests ~₹${Math.abs(Math.round(pnl * 0.3)).toLocaleString("en-IN")} of capital loss to offset realized STCG/LTCG tax.`
+      : "";
+
+    let bucket = "HOLD";
+    let verdict = "🟡 HOLD & WATCH KEY LEVELS";
+    let verdictColor = "#b45309";
+    let verdictBg = "#fffbeb";
+    let rule1Title = "", rule1Body = "";
+    let rule2Title = "", rule2Body = "";
+    let levels = [];
+
+    if (pnlPct <= -10 && (inDowntrend || !tech.live)) {
+      bucket = pnlPct <= -22 ? "ACTION" : (dist52LowPct <= 5 ? "ACTION" : "ACTION");
+      const nearFloor = dist52LowPct <= 6;
+      verdict = isFullSized
+        ? "🟡 HOLD — HARD STOP ON AVERAGING DOWN"
+        : (pnlPct <= -22 ? "🔴 REVIEW / TAX-LOSS HARVEST CANDIDATE" : "🟡 HOLD — DO NOT CATCH FALLING KNIFE");
+      verdictColor = pnlPct <= -22 ? "#b91c1c" : "#b45309";
+      verdictBg = pnlPct <= -22 ? "#fef2f2" : "#fffbeb";
+
+      rule1Title = isFullSized ? "1. Do NOT buy more (hard stop on averaging down)" : "1. Do NOT average down in a downtrend";
+      rule1Body = isFullSized
+        ? `You already hold ₹${Math.round(inv).toLocaleString("en-IN")} (${weightPct.toFixed(1)}% of portfolio). Even adding ₹50,000 at ₹${ltp.toFixed(1)} would only pull your avg from ₹${avg.toFixed(2)} to ₹${add50kNewAvg} while bloating single-stock risk.`
+        : `Price (₹${ltp.toFixed(1)}) is below 20-EMA (₹${ema20.toFixed(1)}) and 50-EMA (₹${ema50.toFixed(1)}). Wait for a daily close above ₹${ema20.toFixed(1)} before adding fresh capital.`;
+
+      rule2Title = nearFloor
+        ? `2. Do NOT panic-sell everything at ₹${ltp.toFixed(1)}`
+        : "2. Avoid emotional full exit — manage in tranches";
+      rule2Body = nearFloor
+        ? `It’s sitting only ${dist52LowPct.toFixed(1)}% above its 52-week low (₹${low52.toFixed(1)}). Dumping the full position right at 52W support is classic bottom-selling; let it base or break weekly support first.`
+        : `Down ${pnlPct.toFixed(1)}% from your ₹${avg.toFixed(2)} avg (${off52HighPct.toFixed(1)}% off 52W high). Use structured weekly levels below instead of reacting to intraday noise.`;
+
+      const weeklyTrim = +(low52 * 0.975).toFixed(1);
+      const reboundLow = +(Math.min(avg, Math.max(ema50, ltp * 1.10))).toFixed(1);
+      const reboundHigh = +avg.toFixed(1);
+      const hardFloor = +(low52 * 0.88).toFixed(1);
+
+      levels = [
+        `<strong>Right now (₹${ltp.toFixed(2)}):</strong> HOLD — zero buying, zero panic selling.`,
+        `<strong>Weekly breakdown trim (&lt; ₹${weeklyTrim}):</strong> If it breaks 52W low (₹${low52.toFixed(1)}) and closes below ₹${weeklyTrim} weekly, <strong>trim ${trim30Qty} shares</strong> (~₹${trim30Val.toLocaleString("en-IN")}) to cap drag.${taxHarvestNote ? " " + taxHarvestNote : ""}`,
+        `<strong>Rebound right-size zone (₹${reboundLow}–₹${reboundHigh}):</strong> Trim <strong>${trim30Qty} shares</strong> near breakeven/resistance to reduce single-stock exposure and rotate into trend leaders.`,
+        `<strong>Hard thesis review floor:</strong> <strong>₹${hardFloor}</strong> — reassess holding the rest if that breaks.`
+      ];
+    } else if (pnlPct >= 30 || isOverweight || (rsi >= 72 && distEma20Pct >= 8)) {
+      bucket = "TRIM";
+      verdict = isOverweight ? "🟠 OVERWEIGHT WINNER — TRAIL & PARTIAL BOOK" : "🟢 STRONG WINNER — TRAIL & BOOK PARTIAL";
+      verdictColor = "#c2410c";
+      verdictBg = "#fff7ed";
+
+      rule1Title = isOverweight ? "1. Right-size concentration risk" : "1. Lock partial gains into strength";
+      rule1Body = `Up ${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(1)}% (₹${Math.round(cur).toLocaleString("en-IN")}, ${weightPct.toFixed(1)}% of equity book). Booking <strong>${trim25Qty} shares (~25%)</strong> locks ~₹${Math.round(pnl * 0.25).toLocaleString("en-IN")} profit while keeping 75% compounding.`;
+
+      rule2Title = "2. Let the remaining 75% ride with a trailing stop";
+      rule2Body = `Don’t exit a compounder completely while it holds above its 50-EMA (₹${ema50.toFixed(1)}). Only step aside on a weekly close below trend support.`;
+
+      const trailSl = +(Math.min(ema20 * 0.985, ema50)).toFixed(1);
+      const nextTarget = +(Math.max(high52 * 1.05, ltp * 1.12)).toFixed(1);
+      levels = [
+        `<strong>Partial book now / into strength:</strong> Trim <strong>${trim25Qty} shares</strong> (~₹${Math.round(trim25Qty * ltp).toLocaleString("en-IN")}) if RSI &gt; 70 or weight &gt; 13%.`,
+        `<strong>Trailing Stop-Loss (remaining ${qty - trim25Qty} sh):</strong> Trail below <strong>₹${trailSl}</strong> (50-EMA support).`,
+        `<strong>Next upside milestone:</strong> <strong>₹${nextTarget}</strong> — re-check weight cap if it stretches further.`
+      ];
+    } else if (inStrongUptrend && !isFullSized && weightPct < 9) {
+      bucket = "ADD";
+      verdict = "💎 HEALTHY UPTREND — HOLD & ADD ON DIPS";
+      verdictColor = "#047857";
+      verdictBg = "#ecfdf5";
+
+      rule1Title = "1. Trend is in your favour";
+      rule1Body = `Trading cleanly above 20-EMA (₹${ema20.toFixed(1)}) and 50-EMA (₹${ema50.toFixed(1)}) with RSI ${rsi}. Current weight is only ${weightPct.toFixed(1)}% — room to scale if you want a larger core stake.`;
+
+      rule2Title = "2. Never chase vertical spikes — buy the 20-EMA dip";
+      rule2Body = distEma20Pct > 5
+        ? `Currently +${distEma20Pct.toFixed(1)}% above 20-EMA — slightly extended. Wait for a pullback toward ₹${ema20.toFixed(1)} instead of chasing today.`
+        : `Trading right near its 20-EMA trendline (₹${ema20.toFixed(1)}) — clean low-risk add zone.`;
+
+      const slFloor = +(ema50 * 0.97).toFixed(1);
+      const tgt1 = +(Math.max(high52, ltp * 1.12)).toFixed(1);
+      levels = [
+        `<strong>Right now (₹${ltp.toFixed(2)}):</strong> HOLD full ${qty} shares.`,
+        `<strong>Clean Add-on-Dip zone:</strong> <strong>₹${(ema20 * 0.99).toFixed(1)}–₹${(ema20 * 1.01).toFixed(1)}</strong> (near 20-EMA), capped at 10% total portfolio weight.`,
+        `<strong>Trailing Stop / Review line:</strong> Weekly close below <strong>₹${slFloor}</strong> (under 50-EMA).`,
+        `<strong>Upside Target zone:</strong> <strong>₹${tgt1}</strong> (review partial booking above +30% gain).`
+      ];
+    } else {
+      bucket = "HOLD";
+      verdict = isFullSized ? "🟢 CORE HOLD — CAP POSITION SIZE HERE" : "🟢 HOLD & TRAIL KEY LEVELS";
+      verdictColor = "#0369a1";
+      verdictBg = "#f0f9ff";
+
+      rule1Title = isFullSized ? "1. Core position already full-sized" : "1. Hold patiently inside current range";
+      rule1Body = isFullSized
+        ? `At ₹${Math.round(cur).toLocaleString("en-IN")} (${weightPct.toFixed(1)}% weight), this position is fully sized — cap new additions here and let it compound.`
+        : `P&L is ${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(1)}% with RSI ${rsi}. No urgent buy or sell trigger today.`;
+
+      rule2Title = "2. Watch the breakout vs. support boundaries";
+      rule2Body = `Strength confirms above ₹${Math.max(ema20, ema50).toFixed(1)}; weakness begins only if it breaks below ₹${Math.min(ema50, low52 * 1.03).toFixed(1)}.`;
+
+      const sup = +(Math.min(ema50, ltp * 0.93)).toFixed(1);
+      const brk = +(Math.max(ema20, ema50) * 1.015).toFixed(1);
+      levels = [
+        `<strong>Right now (₹${ltp.toFixed(2)}):</strong> HOLD all ${qty} shares.`,
+        `<strong>Strength confirmation:</strong> Daily close above <strong>₹${brk}</strong>.`,
+        `<strong>Support / Stop-Loss check:</strong> Weekly close below <strong>₹${sup}</strong> (trim ${trim30Qty} sh if broken).`
+      ];
+    }
+
+    const plainText = [
+      `=== PIAI ACTION PLAN: ${h.n} (${cleanNseSymForPlan(h)}) ===`,
+      `Position: ${qty} sh @ ₹${avg.toFixed(2)} | Inv: ₹${Math.round(inv).toLocaleString("en-IN")} | Live: ₹${ltp.toFixed(2)} (${tech.dayPct >= 0 ? "+" : ""}${tech.dayPct}%) | P&L: ${pnl >= 0 ? "+" : "-"}₹${Math.abs(Math.round(pnl)).toLocaleString("en-IN")} (${pnlPct.toFixed(1)}%) | Weight: ${weightPct.toFixed(1)}%`,
+      `Technicals: 52W L/H ₹${low52}/₹${high52} | 20-EMA ₹${ema20} | 50-EMA ₹${ema50} | 200-EMA ₹${ema200} | RSI ${rsi}`,
+      `Verdict: ${verdict}`,
+      `${rule1Title}: ${rule1Body.replace(/<[^>]+>/g, "")}`,
+      `${rule2Title}: ${rule2Body.replace(/<[^>]+>/g, "")}`,
+      `Action Levels:`,
+      ...levels.map(l => `• ${l.replace(/<[^>]+>/g, "")}`)
+    ].join("\n");
+
+    return {
+      h, tech, qty, avg, ltp, inv, cur, pnl, pnlPct, weightPct,
+      low52, high52, ema20, ema50, ema200, rsi, dist52LowPct, off52HighPct,
+      bucket, verdict, verdictColor, verdictBg, rule1Title, rule1Body, rule2Title, rule2Body, levels, plainText
+    };
+  }
+
+  function renderSinglePlanHtml(plan) {
+    const p = plan;
+    const newsHtml = (p.tech.headlines && p.tech.headlines.length)
+      ? `<div style="margin-top:12px; padding:10px 12px; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0;">
+          <div style="font-weight:700; font-size:0.76rem; color:#334155; margin-bottom:6px;">📰 Latest News Catalysts</div>
+          ${p.tech.headlines.map(n => `<div style="font-size:0.75rem; margin-bottom:4px;">• <a href="${n.link}" target="_blank" rel="noopener noreferrer" style="color:#0369a1; text-decoration:none; font-weight:600;">${n.title}</a> <span style="color:#64748b;">(${n.publisher})</span></div>`).join("")}
+        </div>`
+      : "";
+
+    return `
+      <div style="padding:10px 12px; border-radius:10px; background:${p.verdictBg}; border:1.5px solid ${p.verdictColor}; margin-bottom:12px;">
+        <div style="font-weight:800; font-size:0.88rem; color:${p.verdictColor};">${p.verdict}</div>
+        <div style="font-size:0.75rem; color:#334155; margin-top:3px;">
+          ${p.qty} sh @ ₹${p.avg.toFixed(2)} · Inv ₹${Math.round(p.inv).toLocaleString("en-IN")} (${p.weightPct.toFixed(1)}% of portfolio) ·
+          P&amp;L <strong style="color:${p.pnl >= 0 ? '#059669' : '#dc2626'};">${p.pnl >= 0 ? '+' : '-'}₹${Math.abs(Math.round(p.pnl)).toLocaleString("en-IN")} (${p.pnlPct >= 0 ? '+' : ''}${p.pnlPct.toFixed(1)}%)</strong>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:12px; font-size:0.73rem;">
+        <div style="background:#f8fafc; padding:7px 9px; border-radius:8px; border:1px solid #e2e8f0;">
+          <div style="color:#64748b; font-size:0.68rem;">Live LTP ${p.tech.live ? '🟢' : '⚠️'}</div>
+          <div style="font-weight:800; font-size:0.84rem;">₹${p.ltp.toFixed(2)}</div>
+          <div style="color:${p.tech.dayPct >= 0 ? '#059669' : '#dc2626'}; font-size:0.69rem;">${p.tech.dayPct >= 0 ? '+' : ''}${p.tech.dayPct}% today</div>
+        </div>
+        <div style="background:#f8fafc; padding:7px 9px; border-radius:8px; border:1px solid #e2e8f0;">
+          <div style="color:#64748b; font-size:0.68rem;">52W Low / High</div>
+          <div style="font-weight:800; font-size:0.8rem;">₹${p.low52.toFixed(0)} / ₹${p.high52.toFixed(0)}</div>
+          <div style="color:#475569; font-size:0.69rem;">+${p.dist52LowPct.toFixed(1)}% vs 52W L</div>
+        </div>
+        <div style="background:#f8fafc; padding:7px 9px; border-radius:8px; border:1px solid #e2e8f0;">
+          <div style="color:#64748b; font-size:0.68rem;">EMAs &amp; RSI(14)</div>
+          <div style="font-weight:800; font-size:0.78rem;">20E ₹${p.ema20.toFixed(0)} · 50E ₹${p.ema50.toFixed(0)}</div>
+          <div style="color:#475569; font-size:0.69rem;">200E ₹${p.ema200.toFixed(0)} · RSI ${p.rsi}</div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <div style="font-weight:800; color:#0f172a; margin-bottom:2px;">${p.rule1Title}</div>
+        <div style="color:#334155; font-size:0.79rem;">${p.rule1Body}</div>
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <div style="font-weight:800; color:#0f172a; margin-bottom:2px;">${p.rule2Title}</div>
+        <div style="color:#334155; font-size:0.79rem;">${p.rule2Body}</div>
+      </div>
+
+      <div style="background:#f8fafc; border-left:3px solid #0284c7; padding:10px 12px; border-radius:0 8px 8px 0;">
+        <div style="font-weight:800; color:#0f172a; margin-bottom:6px;">3. Exact Action Levels</div>
+        <ul style="margin:0; padding-left:16px; color:#1e293b; font-size:0.79rem;">
+          ${p.levels.map(l => `<li style="margin-bottom:5px;">${l}</li>`).join("")}
+        </ul>
+      </div>
+      ${newsHtml}
+    `;
+  }
+
+  window.closePiaiPlanModal = function() {
+    const bd = document.getElementById("piai-plan-modal-backdrop");
+    if (bd) bd.style.display = "none";
+  };
+
+  window.copyActivePiaiPlanText = function() {
+    if (!window._piaiActivePlanCopyText) return;
+    navigator.clipboard?.writeText(window._piaiActivePlanCopyText).then(() => {
+      const btn = document.getElementById("piai-plan-copy-btn");
+      if (btn) { btn.textContent = "✅ Copied"; setTimeout(() => { btn.textContent = "📋 Copy"; }, 1800); }
+    }).catch(() => {});
+  };
+
+  window.openStockActionPlanModal = async function(hKey) {
+    const h = (typeof holdings !== "undefined" ? holdings : []).find(x => getHoldingKey(x) === hKey);
+    if (!h) return;
+    const bd = document.getElementById("piai-plan-modal-backdrop");
+    const titleEl = document.getElementById("piai-plan-modal-title");
+    const bodyEl = document.getElementById("piai-plan-modal-body");
+    if (!bd || !bodyEl) return;
+
+    titleEl.textContent = `🧠 Action Plan: ${h.n}`;
+    bd.style.display = "block";
+
+    const cached = window._piaiStockPlanCache[hKey];
+    if (cached && (Date.now() - cached.ts < 5 * 60 * 1000)) {
+      window._piaiActivePlanCopyText = cached.plan.plainText;
+      bodyEl.innerHTML = renderSinglePlanHtml(cached.plan);
+      return;
+    }
+
+    bodyEl.innerHTML = `<div style="padding:26px 10px; text-align:center; color:#475569;">⏳ Fetching live 1-year NSE chart, 20/50/200 EMAs, 52W range &amp; news for <strong>${h.n}</strong>...</div>`;
+    const tech = await fetchLiveStockTechnicals(h);
+    const plan = buildStockActionPlan(h, tech, getTotalEquityPortfolioValue());
+    window._piaiStockPlanCache[hKey] = { ts: Date.now(), plan };
+    window._piaiActivePlanCopyText = plan.plainText;
+    bodyEl.innerHTML = renderSinglePlanHtml(plan);
+  };
+
+  window.openFullPortfolioActionPlan = async function() {
+    const eqList = (typeof holdings !== "undefined" ? holdings : []).filter(h => {
+      const nm = String(h?.n || "").trim().toUpperCase();
+      return nm && !/^(NIFTY|BANKNIFTY|FINNIFTY|SENSEX)$/.test(nm) && !/\b(CE|PE|FUT)\b/.test(nm);
+    });
+    const bd = document.getElementById("piai-plan-modal-backdrop");
+    const titleEl = document.getElementById("piai-plan-modal-title");
+    const bodyEl = document.getElementById("piai-plan-modal-body");
+    if (!bd || !bodyEl) return;
+
+    titleEl.textContent = `🧠 Full Portfolio Action Plan (${eqList.length} Stocks)`;
+    bd.style.display = "block";
+
+    if (!eqList.length) {
+      bodyEl.innerHTML = `<div style="padding:20px; text-align:center; color:#64748b;">Upload your Kotak / Dhan holdings CSV in <strong>Admin → Tab 2</strong> first to analyse your portfolio.</div>`;
+      return;
+    }
+
+    const totalPortVal = getTotalEquityPortfolioValue();
+    const plans = [];
+    const sortedEq = [...eqList].sort((a, b) => (b.cur || b.inv || 0) - (a.cur || a.inv || 0));
+
+    for (let i = 0; i < sortedEq.length; i += 6) {
+      const batch = sortedEq.slice(i, i + 6);
+      bodyEl.innerHTML = `<div style="padding:22px 10px; text-align:center; color:#475569;">⏳ Analysing live technicals &amp; position sizing: <strong>${Math.min(i + batch.length, sortedEq.length)} / ${sortedEq.length}</strong> stocks...</div>`;
+      const resBatch = await Promise.all(batch.map(async h => {
+        const key = getHoldingKey(h);
+        const cached = window._piaiStockPlanCache[key];
+        if (cached && (Date.now() - cached.ts < 5 * 60 * 1000)) return cached.plan;
+        const tech = await fetchLiveStockTechnicals(h);
+        const plan = buildStockActionPlan(h, tech, totalPortVal);
+        window._piaiStockPlanCache[key] = { ts: Date.now(), plan };
+        return plan;
+      }));
+      plans.push(...resBatch);
+    }
+
+    const groups = [
+      { key: "ACTION", title: "🚨 Needs Action / Drawdown Review", color: "#b91c1c", bg: "#fef2f2" },
+      { key: "TRIM",   title: "🟠 Overweight / Partial Book Zone", color: "#c2410c", bg: "#fff7ed" },
+      { key: "ADD",    title: "💎 Underweight Leaders — Safe to Add on Dips", color: "#047857", bg: "#ecfdf5" },
+      { key: "HOLD",   title: "🟢 Core Hold & Trail", color: "#0369a1", bg: "#f0f9ff" }
+    ];
+
+    const summaryLines = [`=== PIAI FULL PORTFOLIO ACTION PLAN (${plans.length} Stocks) ===`];
+    const sectionsHtml = groups.map(g => {
+      const items = plans.filter(x => x.bucket === g.key);
+      if (!items.length) return "";
+      summaryLines.push(`\n[${g.title} (${items.length})]`);
+      items.forEach(x => summaryLines.push(`• ${x.h.n}: ${x.verdict} | LTP ₹${x.ltp.toFixed(1)} | P&L ${x.pnlPct >= 0 ? "+" : ""}${x.pnlPct.toFixed(1)}% | Wt ${x.weightPct.toFixed(1)}%`));
+      return `
+        <div style="margin-bottom:14px;">
+          <div style="font-weight:800; font-size:0.82rem; color:${g.color}; background:${g.bg}; padding:6px 10px; border-radius:8px; margin-bottom:6px;">
+            ${g.title} (${items.length})
+          </div>
+          ${items.map(x => {
+            const safeK = getHoldingKey(x.h).replace(/'/g, "\\'");
+            return `
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 8px; border-bottom:1px solid #f1f5f9;">
+                <div style="min-width:0;">
+                  <div style="font-weight:700; color:#0f172a; font-size:0.8rem;">${x.h.n} <span style="font-weight:500; color:#64748b; font-size:0.72rem;">(${x.weightPct.toFixed(1)}% wt · LTP ₹${x.ltp.toFixed(1)})</span></div>
+                  <div style="font-size:0.72rem; color:#475569;">${x.verdict} · <strong style="color:${x.pnl >= 0 ? '#059669' : '#dc2626'};">${x.pnlPct >= 0 ? '+' : ''}${x.pnlPct.toFixed(1)}%</strong></div>
+                </div>
+                <button type="button" class="btn-secondary" style="padding:3px 9px; font-size:0.71rem; white-space:nowrap;" onclick="openStockActionPlanModal('${safeK}')">View Plan →</button>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }).join("");
+
+    window._piaiActivePlanCopyText = summaryLines.join("\n");
+    bodyEl.innerHTML = `
+      <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px; text-align:center; font-size:0.72rem;">
+        <div style="background:#fef2f2; color:#b91c1c; padding:6px; border-radius:8px;"><strong>${plans.filter(x=>x.bucket==='ACTION').length}</strong><br>Action</div>
+        <div style="background:#fff7ed; color:#c2410c; padding:6px; border-radius:8px;"><strong>${plans.filter(x=>x.bucket==='TRIM').length}</strong><br>Trim</div>
+        <div style="background:#ecfdf5; color:#047857; padding:6px; border-radius:8px;"><strong>${plans.filter(x=>x.bucket==='ADD').length}</strong><br>Add Dips</div>
+        <div style="background:#f0f9ff; color:#0369a1; padding:6px; border-radius:8px;"><strong>${plans.filter(x=>x.bucket==='HOLD').length}</strong><br>Core Hold</div>
+      </div>
+      ${sectionsHtml}
+    `;
+  };
+})();
+</script>
+
 </body>
 </html>
