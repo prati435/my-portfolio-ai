@@ -33,8 +33,7 @@
     }
     /* Shared PIAI Top Nav */
     .global-app-nav {
-      position: sticky;
-      top: 0;
+      position: relative;
       z-index: 900;
       background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(10px);
@@ -69,21 +68,18 @@
       max-width: 100%;
       min-width: 0;
       display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
+      flex-wrap: wrap;
+      gap: 4px;
       padding-bottom: 2px;
     }
-    .global-nav-scroll::-webkit-scrollbar { display: none; }
     .app-nav-tab {
       appearance: none;
-      border: 1px solid #cbd5e1;
+      border: 1px solid #e2e8f0;
       background: #f8fafc;
       color: #334155;
-      padding: 6px 11px;
-      border-radius: 999px;
-      font-size: 0.74rem;
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 0.70rem;
       font-weight: 700;
       white-space: nowrap;
       cursor: pointer;
@@ -221,7 +217,7 @@
       width: 100%;
       max-width: 100%;
       position: sticky;
-      top: 68px;
+      top: 0;
       z-index: 800;
       background: rgba(241, 245, 249, 0.96);
       backdrop-filter: blur(8px);
@@ -229,10 +225,7 @@
       margin-bottom: 8px;
       display: flex;
       gap: 5px;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
+      flex-wrap: wrap;
       align-items: center;
       border-bottom: 1px solid #e2e8f0;
     }
