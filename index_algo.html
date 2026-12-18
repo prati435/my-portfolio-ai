@@ -1323,12 +1323,16 @@
 
 <div class="container">
 
-  <!-- 🚀 2:30 PM MULTI-DAY STOCK SWING SCANNER (BREAKOUT > PREV HIGH · 9:20 AM PREV-LOW TRAIL) -->
+  <!-- 🚀 STOCK SWING SCANNER (MORNING 2.5% BUY/SELL + 2:30 PM MULTI-DAY BREAKOUT) -->
   <div class="card" id="swing-230-scanner-card" style="border:2px solid #059669; margin-bottom:14px;">
     <div class="card-title" style="flex-wrap:wrap; gap:8px;">
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span>🚀 2:30 PM Multi-Day Stock Swing Scanner (High-Probability Breakout)</span>
-        <span class="badge badge-emerald" id="swing-window-badge">Entry Window: 2:30–3:10 PM IST</span>
+        <span id="swing-card-heading">🚀 Stock Swing Scanner (Morning 2.5% Buy/Sell + 2:30 PM Breakout)</span>
+        <span class="badge badge-emerald" id="swing-window-badge">🌅 Morning 2.5% · 9:45–11:30 AM</span>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; width:100%;">
+        <button type="button" id="btn-swing-mode-morning" onclick="setSwingScannerMode('morning')" style="padding:5px 10px; border-radius:999px; font-size:0.72rem; font-weight:800; border:1px solid #0284c7; background:#0284c7; color:#ffffff; cursor:pointer;">🌅 Morning 2.5% Buy/Sell</button>
+        <button type="button" id="btn-swing-mode-afternoon" onclick="setSwingScannerMode('afternoon')" style="padding:5px 10px; border-radius:999px; font-size:0.72rem; font-weight:800; border:1px solid #cbd5e1; background:#ffffff; color:#334155; cursor:pointer;">🚀 2:30 PM Multi-Day (+2.5% / +4.5%)</button>
       </div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
         <label style="font-size:0.72rem; font-weight:700; color:#475569;">Capital/Swing ₹:</label>
@@ -1338,21 +1342,21 @@
     </div>
 
     <div id="swing-regime-banner" style="padding:8px 11px; border-radius:9px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; font-size:0.76rem; font-weight:700; margin-bottom:10px;">
-      📋 Rules: Buy at <strong>2:30–3:10 PM</strong> when Live Price &gt; Prev Day High, up <strong>+1.0% to +4.5%</strong>, top 25% of range, Vol ≥ 1.2×, &gt; 20-EMA, VIX &lt; 16. Exit at <strong>9:20 AM</strong> (5m close) if &lt; Prev Day Low; book 50% at <strong>+4.5%</strong> and trail rest by each new Prev Day Low.
+      📋 <strong>Morning 2.5% Buy/Sell (9:45–11:30 AM):</strong> Scans 20 NIFTY Leaders for both <strong>🟢 BUY (+2.5% Tgt / -1.25% SL)</strong> &amp; <strong>🔴 SELL Short (-2.5% Tgt / +1.25% SL, MIS)</strong> using time-adjusted volume pace &amp; 20-EMA trend. Wait until 9:45 AM to enter.
     </div>
 
-    <div id="swing-scan-status" style="font-size:0.75rem; color:#475569; margin-bottom:8px;">Tap <strong>🔄 Scan 20 NIFTY Leaders Live</strong> around 2:30 PM IST to score all 5 filters live via your Cloudflare Worker.</div>
+    <div id="swing-scan-status" style="font-size:0.75rem; color:#475569; margin-bottom:8px;">Tap <strong>🔄 Scan 20 NIFTY Leaders Live</strong> to score live setups via your Cloudflare Worker.</div>
 
     <div style="overflow-x:auto;">
       <table style="width:100%; border-collapse:collapse; font-size:0.75rem;">
         <thead>
           <tr style="background:#f8fafc; border-bottom:1px solid #cbd5e1; text-align:left;">
-            <th style="padding:7px 8px;">Verdict</th>
+            <th style="padding:7px 8px;">Signal / Side</th>
             <th style="padding:7px 8px;">Stock &amp; LTP</th>
-            <th style="padding:7px 8px;">Prev High / 20-EMA</th>
-            <th style="padding:7px 8px;">Vol &amp; Score</th>
-            <th style="padding:7px 8px;">9:20 AM SL (Prev Low)</th>
-            <th style="padding:7px 8px;">50% Target (+4.5%)</th>
+            <th style="padding:7px 8px;" id="swing-col-ref">Levels / 20-EMA</th>
+            <th style="padding:7px 8px;">Vol &amp; Qty</th>
+            <th style="padding:7px 8px;" id="swing-col-sl">Stop-Loss</th>
+            <th style="padding:7px 8px;" id="swing-col-tgt">Target (2.5%)</th>
             <th style="padding:7px 8px;">Action</th>
           </tr>
         </thead>
@@ -8237,14 +8241,131 @@ dhan.place_order(security_id="${secId}", exchange_segment=dhan.NSE, transaction_
     const verdict = (score === 5 && marketRegimeOk) ? "GO" : (cBreakout && ltp > ema20 && score >= 3) ? "WATCH" : "SKIP";
 
     return {
+      mode: "afternoon", side: "BUY",
       sym, ltp: +ltp.toFixed(2), dayPct: +dayPct.toFixed(2),
       prevHigh: +prev.high.toFixed(2), prevLow: +prev.low.toFixed(2),
       ema20: +ema20.toFixed(2), ema20DistPct: +ema20DistPct.toFixed(1),
       volRatio: +volRatio.toFixed(2),
-      riskPct: +riskPct.toFixed(2), target45: +(ltp * 1.045).toFixed(2),
+      slPrice: +prev.low.toFixed(2),
+      riskPct: +riskPct.toFixed(2),
+      target25: +(ltp * 1.025).toFixed(2),
+      target45: +(ltp * 1.045).toFixed(2),
       score, verdict, fails, flags: { cBreakout, cNotExhausted, cVolume, cTrend, cRisk }
     };
   }
+
+  function evaluateMorning25SwingCandidate(sym, bars, marketRegimeOk, istMins) {
+    if (!bars || bars.length < 22) return null;
+    const cur = bars[bars.length - 1];
+    const prev = bars[bars.length - 2];
+    const closes = bars.map(b => b.close);
+    const ema20 = calcEmaSeries(closes, 20);
+    const priorVols = bars.slice(-11, -1).map(b => b.volume).filter(v => v > 0);
+    const avgVol10 = priorVols.length ? (priorVols.reduce((a, b) => a + b, 0) / priorVols.length) : 0;
+
+    const ltp = cur.close;
+    const dayPct = prev.close > 0 ? ((ltp - prev.close) / prev.close) * 100 : 0;
+    const dayRange = Math.max(0.01, cur.high - cur.low);
+    const posInRange = (ltp - cur.low) / dayRange;
+    // Time-adjusted volume pace during NSE session (9:15 AM = 555m, 3:30 PM = 930m -> 375 mins)
+    const elapsedFrac = (istMins >= 555 && istMins <= 930)
+      ? Math.max(0.05, Math.min(1.0, (istMins - 555) / 375))
+      : 1.0;
+    const expectedVolNow = avgVol10 * elapsedFrac;
+    const volPace = expectedVolNow > 0 ? (cur.volume / expectedVolNow) : 1.0;
+    const ema20DistPct = ema20 > 0 ? ((ltp - ema20) / ema20) * 100 : 0;
+
+    // Decide directional bias: BUY if positive momentum, SELL if negative momentum
+    const isBuy = dayPct >= 0;
+    const absPct = Math.abs(dayPct);
+
+    const cMomentum = absPct >= 0.5 && absPct <= 2.8;
+    const cRangePos = isBuy ? (posInRange >= 0.62) : (posInRange <= 0.38);
+    const cTrend = isBuy ? (ltp >= ema20 && ema20DistPct <= 5.5) : (ltp <= ema20 && ema20DistPct >= -5.5);
+    const cLevel = isBuy ? (ltp > cur.open && ltp >= prev.close * 1.005) : (ltp < cur.open && ltp <= prev.close * 0.995);
+    const cVol = volPace >= 1.0;
+
+    const fails = [];
+    if (!cMomentum) fails.push(absPct > 2.8 ? "Extended >2.8%" : "Move <0.5%");
+    if (!cRangePos) fails.push(isBuy ? "Off Day High" : "Off Day Low");
+    if (!cTrend) fails.push(isBuy ? "Below 20-EMA" : "Above 20-EMA");
+    if (!cLevel) fails.push(isBuy ? "Below Open" : "Above Open");
+    if (!cVol) fails.push(`Vol Pace ${volPace.toFixed(1)}× <1×`);
+
+    const score = [cMomentum, cRangePos, cTrend, cLevel, cVol].filter(Boolean).length;
+    const verdict = (score === 5 && marketRegimeOk) ? "GO" : (score >= 3 && cMomentum && cLevel) ? "WATCH" : "SKIP";
+
+    // Strict 2:1 R:R for 2.5% Morning Swing (+/-2.5% Target, +/-1.25% Max SL or Day Low/High if tighter & >= 0.5%)
+    let slPrice, target25;
+    if (isBuy) {
+      const sl125 = ltp * 0.9875;
+      const dayLowSl = (cur.low > 0 && cur.low < ltp * 0.995 && cur.low > sl125) ? cur.low : sl125;
+      slPrice = +dayLowSl.toFixed(2);
+      target25 = +(ltp * 1.025).toFixed(2);
+    } else {
+      const sl125 = ltp * 1.0125;
+      const dayHighSl = (cur.high > 0 && cur.high > ltp * 1.005 && cur.high < sl125) ? cur.high : sl125;
+      slPrice = +dayHighSl.toFixed(2);
+      target25 = +(ltp * 0.975).toFixed(2);
+    }
+    const riskPct = ltp > 0 ? Math.abs(((ltp - slPrice) / ltp) * 100) : 1.25;
+
+    return {
+      mode: "morning", side: isBuy ? "BUY" : "SELL",
+      sym, ltp: +ltp.toFixed(2), dayPct: +dayPct.toFixed(2),
+      prevHigh: +prev.high.toFixed(2), prevLow: +prev.low.toFixed(2),
+      dayHigh: +cur.high.toFixed(2), dayLow: +cur.low.toFixed(2),
+      ema20: +ema20.toFixed(2), ema20DistPct: +ema20DistPct.toFixed(1),
+      volRatio: +volPace.toFixed(2),
+      slPrice, riskPct: +riskPct.toFixed(2),
+      target25, target45: isBuy ? +(ltp * 1.045).toFixed(2) : +(ltp * 0.955).toFixed(2),
+      score, verdict, fails
+    };
+  }
+
+  let currentSwingMode = (() => {
+    try {
+      const nowIst = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+      const mins = nowIst.getHours() * 60 + nowIst.getMinutes();
+      return mins < 810 ? "morning" : "afternoon"; // Morning 2.5% before 1:30 PM IST, 2:30 PM Breakout from 1:30 PM IST
+    } catch (_) { return "morning"; }
+  })();
+
+  function setSwingScannerMode(mode) {
+    currentSwingMode = (mode === "afternoon") ? "afternoon" : "morning";
+    const bM = document.getElementById("btn-swing-mode-morning");
+    const bA = document.getElementById("btn-swing-mode-afternoon");
+    const badge = document.getElementById("swing-window-badge");
+    const regEl = document.getElementById("swing-regime-banner");
+    const colSl = document.getElementById("swing-col-sl");
+    const colTgt = document.getElementById("swing-col-tgt");
+    if (bM && bA) {
+      const isM = currentSwingMode === "morning";
+      bM.style.background = isM ? "#0284c7" : "#ffffff";
+      bM.style.color = isM ? "#ffffff" : "#334155";
+      bM.style.borderColor = isM ? "#0284c7" : "#cbd5e1";
+      bA.style.background = !isM ? "#059669" : "#ffffff";
+      bA.style.color = !isM ? "#ffffff" : "#334155";
+      bA.style.borderColor = !isM ? "#059669" : "#cbd5e1";
+    }
+    if (badge) {
+      badge.textContent = currentSwingMode === "morning"
+        ? "🌅 Morning 2.5% · 9:45–11:30 AM"
+        : "🚀 Entry Window: 2:30–3:10 PM IST";
+    }
+    if (colSl) colSl.textContent = currentSwingMode === "morning" ? "SL (±1.25%)" : "9:20 AM SL (Prev Low)";
+    if (colTgt) colTgt.textContent = currentSwingMode === "morning" ? "Target (±2.5%)" : "T1 +2.5% / T2 +4.5%";
+    if (regEl) {
+      regEl.style.background = "#eff6ff";
+      regEl.style.borderColor = "#bfdbfe";
+      regEl.style.color = "#1e3a8a";
+      regEl.innerHTML = currentSwingMode === "morning"
+        ? '📋 <strong>Morning 2.5% Buy/Sell (9:45–11:30 AM):</strong> Scans 20 NIFTY Leaders for both <strong>🟢 BUY (+2.5% Tgt / -1.25% SL)</strong> &amp; <strong>🔴 SELL Short (-2.5% Tgt / +1.25% SL, MIS)</strong> using time-adjusted volume pace &amp; 20-EMA trend. Wait until 9:45 AM to enter.'
+        : '📋 <strong>2:30 PM Multi-Day Breakout (2:30–3:10 PM):</strong> Buy when Price &gt; Prev Day High, up <strong>+1.0% to +4.5%</strong>, top 25% of range, Vol ≥ 1.2×, &gt; 20-EMA, VIX &lt; 16. Book 50% at <strong>+2.5% / +4.5%</strong> and trail rest by 9:20 AM Prev Day Low.';
+    }
+  }
+  window.setSwingScannerMode = setSwingScannerMode;
+  setTimeout(() => setSwingScannerMode(currentSwingMode), 60);
 
   async function fetchYahooDailyViaWorker(workerBase, yahooSym) {
     const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?interval=1d&range=2mo`;
@@ -8273,20 +8394,30 @@ dhan.place_order(security_id="${secId}", exchange_segment=dhan.NSE, transaction_
     if (!item) return;
     const cap = Math.max(10000, Number(document.getElementById("swing-cap-input")?.value) || 50000);
     const qty = Math.max(1, Math.floor(cap / item.ltp));
+    const side = item.side || "BUY";
+    const tgt = item.mode === "morning" ? item.target25 : item.target45;
     if (typeof openAlgoZerodhaStageModal === "function") {
-      openAlgoZerodhaStageModal(sym, "BUY", qty, item.ltp, item.prevLow, item.target45);
+      openAlgoZerodhaStageModal(sym, side, qty, item.ltp, item.slPrice, tgt);
       return;
     }
-    const planTxt = [
-      `=== 2:30 PM MULTI-DAY SWING PLAN: ${sym} ===`,
-      `1. Entry (2:30–3:10 PM CNC Limit): BUY ${qty} Qty @ ₹${item.ltp} (~₹${Math.round(qty * item.ltp).toLocaleString("en-IN")})`,
-      `2. 9:20 AM Trailing SL (5m close): ₹${item.prevLow} (-${item.riskPct}% · Prev Day Low)`,
-      `3. Partial Profit Book (50% Qty = ${Math.max(1, Math.floor(qty/2))} sh): ₹${item.target45} (+4.5%), then move SL on rest to ₹${item.ltp}`,
-      `4. Trail remaining 50% up daily to each new Previous Day Low (5-day time-stop if flat).`
-    ].join("\n");
+    const planTxt = item.mode === "morning"
+      ? [
+          `=== MORNING 2.5% ${side} SWING PLAN: ${sym} ===`,
+          `1. Entry (9:45–11:30 AM ${side === "SELL" ? "MIS Intraday Short" : "CNC/MIS Limit"}): ${side} ${qty} Qty @ ₹${item.ltp} (~₹${Math.round(qty * item.ltp).toLocaleString("en-IN")})`,
+          `2. Hard Stop-Loss (${side === "BUY" ? "-" : "+"}${item.riskPct}%): ₹${item.slPrice}`,
+          `3. Target (${side === "BUY" ? "+2.5%" : "-2.5%"}): ₹${item.target25} (Est. Profit ~₹${Math.round(qty * Math.abs(item.target25 - item.ltp)).toLocaleString("en-IN")})`,
+          `4. Risk/Reward: 2:1 · Exit by 3:10 PM if MIS Short.`
+        ].join("\n")
+      : [
+          `=== 2:30 PM MULTI-DAY SWING PLAN: ${sym} ===`,
+          `1. Entry (2:30–3:10 PM CNC Limit): BUY ${qty} Qty @ ₹${item.ltp} (~₹${Math.round(qty * item.ltp).toLocaleString("en-IN")})`,
+          `2. 9:20 AM Trailing SL (5m close): ₹${item.prevLow} (-${item.riskPct}% · Prev Day Low)`,
+          `3. Quick Book T1 (+2.5%): ₹${item.target25} · Partial Book T2 (50% Qty = ${Math.max(1, Math.floor(qty/2))} sh): ₹${item.target45} (+4.5%), then move SL on rest to ₹${item.ltp}`,
+          `4. Trail remaining 50% up daily to each new Previous Day Low (5-day time-stop if flat).`
+        ].join("\n");
     try { navigator.clipboard.writeText(planTxt); } catch (e) {}
     const st = document.getElementById("swing-scan-status");
-    if (st) st.innerHTML = `<span style="color:#059669; font-weight:700;">📋 Copied multi-day swing blueprint for <strong>${sym}</strong> (${qty} qty @ ₹${item.ltp}, 9:20 AM SL ₹${item.prevLow})!</span>`;
+    if (st) st.innerHTML = `<span style="color:#059669; font-weight:700;">📋 Copied ${item.mode === "morning" ? "Morning 2.5% " + side : "Multi-Day"} plan for <strong>${sym}</strong> (${qty} qty @ ₹${item.ltp}, SL ₹${item.slPrice}, Tgt ₹${tgt})!</span>`;
   }
 
   async function runMultiDaySwingScanner() {
@@ -8301,16 +8432,21 @@ dhan.place_order(security_id="${secId}", exchange_segment=dhan.NSE, transaction_
       return;
     }
 
+    const isMorning = currentSwingMode === "morning";
+    const nowIst = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+    const istMins = nowIst.getHours() * 60 + nowIst.getMinutes();
+
     try {
       if (btn) btn.disabled = true;
-      if (st) st.innerHTML = "⏳ Checking live India VIX &amp; NIFTY regime, then scanning 20 NIFTY Leaders...";
+      if (st) st.innerHTML = isMorning
+        ? "⏳ Checking live India VIX &amp; NIFTY regime, then scanning 20 NIFTY Leaders for Morning 2.5% BUY &amp; SELL setups..."
+        : "⏳ Checking live India VIX &amp; NIFTY regime, then scanning 20 NIFTY Leaders for 2:30 PM Breakouts...";
 
       const [vixData, niftyData] = await Promise.all([
         fetchYahooDailyViaWorker(workerBase, "^INDIAVIX").catch(() => null),
         fetchYahooDailyViaWorker(workerBase, "^NSEI").catch(() => null)
       ]);
 
-      // On 1d range=2mo, meta.chartPreviousClose is 2 months ago — always use true prior trading day's close.
       const getTruePrevClose = (data, fallbackVal) => {
         const bars = data?.bars || [];
         if (bars.length >= 2 && Number(bars[bars.length - 2]?.close) > 0) {
@@ -8328,29 +8464,30 @@ dhan.place_order(security_id="${secId}", exchange_segment=dhan.NSE, transaction_
       const niftyPrev = getTruePrevClose(niftyData, niftyVal);
       const niftyPct = niftyPrev > 0 ? ((niftyVal - niftyPrev) / niftyPrev) * 100 : 0;
 
-      const vixSafe = vixVal < 16.0 && vixPct < 5.0;
-      const niftySafe = niftyPct > -0.8;
-      const marketRegimeOk = vixSafe && niftySafe;
+      const vixSafe = vixVal < 17.5 && vixPct < 6.0;
+      const niftySafe = isMorning ? (Math.abs(niftyPct) < 2.2) : (niftyPct > -0.8);
+      const marketRegimeOk = isMorning ? vixSafe : (vixVal < 16.0 && vixPct < 5.0 && niftySafe);
 
       if (regEl) {
         regEl.style.background = marketRegimeOk ? "#ecfdf5" : "#fef2f2";
         regEl.style.borderColor = marketRegimeOk ? "#a7f3d0" : "#fca5a5";
         regEl.style.color = marketRegimeOk ? "#065f46" : "#991b1b";
         regEl.innerHTML = marketRegimeOk
-          ? `🟢 MARKET REGIME SAFE FOR 2:30 PM SWINGS: India VIX <strong>${vixVal.toFixed(2)}</strong> (${vixPct >= 0 ? "+" : ""}${vixPct.toFixed(1)}%) · NIFTY <strong>${niftyVal.toLocaleString("en-IN")}</strong> (${niftyPct >= 0 ? "+" : ""}${niftyPct.toFixed(2)}%).`
-          : `🔴 VIX / MARKET SAFEGUARD ACTIVE — SKIP NEW BREAKOUTS: India VIX <strong>${vixVal.toFixed(2)}</strong> (${vixPct >= 0 ? "+" : ""}${vixPct.toFixed(1)}%) · NIFTY <strong>${niftyVal.toLocaleString("en-IN")}</strong> (${niftyPct >= 0 ? "+" : ""}${niftyPct.toFixed(2)}%). High false-breakout risk.`;
+          ? `🟢 MARKET REGIME SAFE FOR ${isMorning ? "MORNING 2.5% BUY/SELL" : "2:30 PM SWINGS"}: India VIX <strong>${vixVal.toFixed(2)}</strong> (${vixPct >= 0 ? "+" : ""}${vixPct.toFixed(1)}%) · NIFTY <strong>${niftyVal.toLocaleString("en-IN")}</strong> (${niftyPct >= 0 ? "+" : ""}${niftyPct.toFixed(2)}%).`
+          : `🔴 VIX / MARKET SAFEGUARD ACTIVE — SKIP NEW ENTRIES: India VIX <strong>${vixVal.toFixed(2)}</strong> (${vixPct >= 0 ? "+" : ""}${vixPct.toFixed(1)}%) · NIFTY <strong>${niftyVal.toLocaleString("en-IN")}</strong> (${niftyPct >= 0 ? "+" : ""}${niftyPct.toFixed(2)}%). High whipsaw risk.`;
       }
 
       const cap = Math.max(10000, Number(document.getElementById("swing-cap-input")?.value) || 50000);
       const results = [];
-      // Batch 5 at a time so Cloudflare Worker stays fast & clean
       for (let i = 0; i < SWING_NIFTY_LEADERS.length; i += 5) {
         const batch = SWING_NIFTY_LEADERS.slice(i, i + 5);
         const batchRes = await Promise.all(batch.map(async sym => {
           try {
             const d = await fetchYahooDailyViaWorker(workerBase, sym + ".NS");
             if (!d || !d.bars) return null;
-            return evaluateMultiDaySwingCandidate(sym, d.bars, marketRegimeOk);
+            return isMorning
+              ? evaluateMorning25SwingCandidate(sym, d.bars, marketRegimeOk, istMins)
+              : evaluateMultiDaySwingCandidate(sym, d.bars, marketRegimeOk);
           } catch (e) { return null; }
         }));
         batchRes.forEach(x => { if (x) results.push(x); });
@@ -8362,34 +8499,56 @@ dhan.place_order(security_id="${secId}", exchange_segment=dhan.NSE, transaction_
 
       const goCount = results.filter(r => r.verdict === "GO").length;
       const watchCount = results.filter(r => r.verdict === "WATCH").length;
-      const nowIst = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
-      const istMins = nowIst.getHours() * 60 + nowIst.getMinutes();
-      const preWindowNote = (istMins >= 555 && istMins < 870)
-        ? ' <span style="color:#b45309; font-weight:700;">· ⏳ Pre-2:30 PM preview (wait until 2:30 PM IST to confirm volume &amp; close).</span>'
-        : '';
-      const nowT = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
-      if (st) st.innerHTML = `✅ Scanned ${results.length} NIFTY Leaders at <strong>${nowT} IST</strong>: <strong>${goCount} 🟢 GO</strong> · <strong>${watchCount} 🟡 WATCH</strong> (showing top setups).${preWindowNote}`;
+      const buyCnt = results.filter(r => r.verdict !== "SKIP" && r.side === "BUY").length;
+      const sellCnt = results.filter(r => r.verdict !== "SKIP" && r.side === "SELL").length;
 
-      const displayList = results.filter(r => r.verdict !== "SKIP").slice(0, 10);
+      let windowNote = "";
+      if (isMorning) {
+        if (istMins >= 555 && istMins < 585) {
+          windowNote = ' <span style="color:#b45309; font-weight:700;">· ⏳ 9:15–9:45 AM Lockout (preview only — wait for 9:45 AM close).</span>';
+        }
+      } else if (istMins >= 555 && istMins < 870) {
+        windowNote = ' <span style="color:#b45309; font-weight:700;">· ⏳ Pre-2:30 PM preview (switch to Morning 2.5% mode above for morning trades).</span>';
+      }
+
+      const nowT = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+      const sideSummary = isMorning ? ` (${buyCnt} BUY · ${sellCnt} SELL)` : "";
+      if (st) st.innerHTML = `✅ Scanned ${results.length} NIFTY Leaders at <strong>${nowT} IST</strong>: <strong>${goCount} 🟢 GO</strong> · <strong>${watchCount} 🟡 WATCH</strong>${sideSummary}.${windowNote}`;
+
+      const displayList = results.filter(r => r.verdict !== "SKIP").slice(0, 12);
       if (!displayList.length) {
-        tbody.innerHTML = `<tr><td colspan="7" style="padding:12px; text-align:center; color:#475569;">No NIFTY Leaders currently pass the 2:30 PM breakout filters (Price &gt; Prev High + 1–4.5% gain + Vol ≥ 1.2× + &gt; 20-EMA). Staying in cash protects capital!</td></tr>`;
+        tbody.innerHTML = isMorning
+          ? `<tr><td colspan="7" style="padding:12px; text-align:center; color:#475569;">No NIFTY Leaders pass the Morning 2.5% Buy/Sell filters (±0.5–2.8% move + Vol Pace ≥ 1× + 20-EMA alignment). Staying in cash protects capital!</td></tr>`
+          : `<tr><td colspan="7" style="padding:12px; text-align:center; color:#475569;">No NIFTY Leaders currently pass the 2:30 PM breakout filters (Price &gt; Prev High + 1–4.5% gain + Vol ≥ 1.2× + &gt; 20-EMA). Staying in cash protects capital!</td></tr>`;
       } else {
         tbody.innerHTML = displayList.map(r => {
           const qty = Math.max(1, Math.floor(cap / r.ltp));
+          const isSell = r.side === "SELL";
           const failHint = (r.fails && r.fails.length)
             ? `<div style="font-size:0.65rem; color:#b45309; font-weight:700; margin-top:3px;">⚠️ ${r.fails.join(" · ")}</div>`
             : "";
+          const sidePill = isSell
+            ? '<span class="badge" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">🔴 SELL (MIS)</span>'
+            : '<span class="badge badge-emerald">🟢 BUY</span>';
           const bdg = r.verdict === "GO"
-            ? '<span class="badge badge-emerald">🟢 GO (5/5)</span>'
-            : `<span class="badge badge-amber">🟡 WATCH (${r.score}/5)</span>${failHint}`;
+            ? `${sidePill}<div style="font-size:0.64rem;font-weight:800;color:#059669;margin-top:2px;">GO (5/5)</div>`
+            : `${sidePill}<div style="font-size:0.64rem;font-weight:700;color:#b45309;margin-top:2px;">WATCH (${r.score}/5)</div>${failHint}`;
+          const rowBg = r.verdict === "GO" ? (isSell ? "#fef2f2" : "#f0fdf4") : "#ffffff";
+          const slLabel = isSell ? `+${r.riskPct}%` : `-${r.riskPct}%`;
+          const tgtHtml = isMorning
+            ? `<span style="color:${isSell ? "#b91c1c" : "#059669"}; font-weight:800;">₹${r.target25}<br>(${isSell ? "-2.5%" : "+2.5%"})</span>`
+            : `<span style="color:#059669; font-weight:700;">T1 ₹${r.target25} (+2.5%)<br>T2 ₹${r.target45} (+4.5%)</span>`;
+          const refHtml = isMorning
+            ? `Day: ₹${r.dayLow}–₹${r.dayHigh}<br>20-EMA: ₹${r.ema20} (${r.ema20DistPct >= 0 ? "+" : ""}${r.ema20DistPct}%)`
+            : `Prev H: ₹${r.prevHigh}<br>20-EMA: ₹${r.ema20} (${r.ema20DistPct >= 0 ? "+" : ""}${r.ema20DistPct}%)`;
           return `
-            <tr style="border-bottom:1px solid #e2e8f0; background:${r.verdict === "GO" ? "#f0fdf4" : "#ffffff"};">
+            <tr style="border-bottom:1px solid #e2e8f0; background:${rowBg};">
               <td style="padding:7px 8px;">${bdg}</td>
               <td style="padding:7px 8px;"><strong>${r.sym}</strong><br>₹${r.ltp} (<span style="color:${r.dayPct >= 0 ? "#059669" : "#dc2626"}; font-weight:700;">${r.dayPct >= 0 ? "+" : ""}${r.dayPct}%</span>)</td>
-              <td style="padding:7px 8px;">Prev H: ₹${r.prevHigh}<br>20-EMA: ₹${r.ema20} (${r.ema20DistPct >= 0 ? "+" : ""}${r.ema20DistPct}%)</td>
+              <td style="padding:7px 8px;">${refHtml}</td>
               <td style="padding:7px 8px;">Vol: <strong>${r.volRatio}×</strong><br>Qty: ${qty} sh</td>
-              <td style="padding:7px 8px; color:#dc2626; font-weight:700;">₹${r.prevLow}<br>(-${r.riskPct}%)</td>
-              <td style="padding:7px 8px; color:#059669; font-weight:700;">₹${r.target45}<br>(+4.5%)</td>
+              <td style="padding:7px 8px; color:#dc2626; font-weight:700;">₹${r.slPrice}<br>(${slLabel})</td>
+              <td style="padding:7px 8px;">${tgtHtml}</td>
               <td style="padding:7px 8px;"><button type="button" class="btn-primary" style="padding:4px 9px; font-size:0.71rem;" onclick="stageSwingOrderPlan('${r.sym}')">🪁 Stage / Copy</button></td>
             </tr>`;
         }).join("");
