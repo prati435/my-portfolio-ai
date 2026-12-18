@@ -477,7 +477,7 @@ function navigateToModule(targetFile) {
 
   const PRESETS = {
     verified: {
-      niftyClose: 26150.55, giftNifty: 257200,
+      niftyClose: 26150.55, giftNifty: 25720,
       fiiCash: 6305, diiCash: -2306,
       fiiIdxFut: -86619, niftyDayChg: 2.12,
       spFut: 0.49, nqFut: 0.95,
@@ -1091,26 +1091,39 @@ function navigateToModule(targetFile) {
       } catch (_) {}
     }));
 
-    // Auto-anchor GIFT Nifty Live if user hasn't manually typed today's GIFT Nifty (prevents stale multi-day fake gaps!)
-    if (syncedNiftyClose > 1000) {
-      const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-      let editedDate = '';
-      try { editedDate = localStorage.getItem('piai_gift_manual_date_v1') || ''; } catch (_) {}
-      const hintEl = $('giftNiftySourceHint');
-      if (editedDate !== todayKey) {
+    // Fetch real LIVE GIFT Nifty via Worker (Moneycontrol JSON -> Moneycontrol Live HTML -> Groww -> 5Paisa), falling back to INDA only if all live sources fail
+    const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    let editedDate = '';
+    try { editedDate = localStorage.getItem('piai_gift_manual_date_v1') || ''; } catch (_) {}
+    const hintEl = $('giftNiftySourceHint');
+    const refNifty = syncedNiftyClose > 1000 ? syncedNiftyClose : (parseFloat($('niftyClose')?.value) || 0);
+
+    if (editedDate !== todayKey) {
+      const liveGift = await fetchLiveGiftNiftyViaWorker(baseW, refNifty);
+      if (liveGift && liveGift.price > 10000) {
+        if ($('giftNifty')) $('giftNifty').value = liveGift.price.toFixed(1);
+        okCount++;
+        if (hintEl) {
+          const chgTxt = (typeof liveGift.chg === 'number' && !isNaN(liveGift.chg))
+            ? ` (${liveGift.chg >= 0 ? '+' : ''}${liveGift.chg.toFixed(1)})`
+            : '';
+          hintEl.innerHTML = `🟢 Live GIFT Nifty (${liveGift.source})${chgTxt} · tap <strong>Live ↗</strong> to verify`;
+          hintEl.style.color = '#059669';
+        }
+      } else if (syncedNiftyClose > 1000) {
         const estPct = (syncedIndaPct !== null && Math.abs(syncedIndaPct) < 5) ? syncedIndaPct : 0;
         const estGift = Math.round((syncedNiftyClose * (1 + estPct / 100)) * 2) / 2;
         if ($('giftNifty')) $('giftNifty').value = estGift.toFixed(1);
         if (hintEl) {
           hintEl.innerHTML = syncedIndaPct !== null
-            ? `📡 Auto-est via INDA (${estPct >= 0 ? '+' : ''}${estPct.toFixed(2)}%) · tap <strong>Live ↗</strong> to override`
+            ? `⚠️ Live GIFT feed blocked · est via INDA (${estPct >= 0 ? '+' : ''}${estPct.toFixed(2)}%) · tap <strong>Live ↗</strong> to override`
             : `⚓ Anchored to Nifty Close (0 gap) · tap <strong>Live ↗</strong> to enter exact GIFT Nifty`;
           hintEl.style.color = '#b45309';
         }
-      } else if (hintEl) {
-        hintEl.textContent = '✅ Using your manual GIFT Nifty entry for today';
-        hintEl.style.color = '#059669';
       }
+    } else if (hintEl) {
+      hintEl.innerHTML = `✅ Using your manual GIFT Nifty for today · <a href="#" onclick="resetGiftNiftyAuto();return false;" style="color:#0284c7;text-decoration:underline;font-weight:700;">↺ Auto</a>`;
+      hintEl.style.color = '#059669';
     }
 
     recalc();
@@ -1159,15 +1172,126 @@ function navigateToModule(targetFile) {
     return `${Math.round(hrs / 24)}d ago`;
   }
 
+  function isValidGiftPrice(p, refNifty) {
+    if (!Number.isFinite(p) || p < 10000 || p > 60000) return false;
+    if (refNifty > 1000) {
+      const diffPct = Math.abs((p - refNifty) / refNifty) * 100;
+      if (diffPct > 8.0) return false;
+    }
+    return true;
+  }
+
+  function parseNumLoose(v) {
+    if (v === null || v === undefined) return NaN;
+    return parseFloat(String(v).replace(/,/g, '').trim());
+  }
+
+  async function fetchLiveGiftNiftyViaWorker(baseW, refNifty) {
+    // 1. Moneycontrol Pricefeed JSON API (in;gsx = GIFT NIFTY)
+    try {
+      const mcApi = 'https://priceapi.moneycontrol.com/pricefeed/notapplicable/inidicesindia/in%3Bgsx';
+      const r = await fetch(`${baseW}/?url=${encodeURIComponent(mcApi)}`, { cache: 'no-store' });
+      if (r.ok) {
+        const j = await r.json();
+        const d = j?.data || j || {};
+        const p = parseNumLoose(d.pricecurrent ?? d.lastprice ?? d.price ?? d.ltp);
+        const chg = parseNumLoose(d.pricechange ?? d.change);
+        if (isValidGiftPrice(p, refNifty)) {
+          return { price: p, chg: Number.isFinite(chg) ? chg : null, source: 'Moneycontrol' };
+        }
+      }
+    } catch (_) {}
+
+    // 2. Moneycontrol Live GIFT Nifty page (JSON/HTML parse)
+    try {
+      const mcPage = 'https://www.moneycontrol.com/live-index/gift-nifty';
+      const r = await fetch(`${baseW}/?url=${encodeURIComponent(mcPage)}`, { cache: 'no-store' });
+      if (r.ok) {
+        const txt = await r.text();
+        const jsonPatterns = [
+          /"pricecurrent"\s*:\s*"?([0-9,]+(?:\.[0-9]+)?)"?/i,
+          /"lastprice"\s*:\s*"?([0-9,]+(?:\.[0-9]+)?)"?/i,
+          /"in;gsx"[\s\S]{0,400}?"pricecurrent"\s*:\s*"?([0-9,]+(?:\.[0-9]+)?)"?/i,
+          /GIFT\s*NIFTY[\s\S]{0,500}?([1-5][0-9],[0-9]{3}(?:\.[0-9]{1,2})?)/i
+        ];
+        for (const rx of jsonPatterns) {
+          const m = txt.match(rx);
+          if (m && m[1]) {
+            const p = parseNumLoose(m[1]);
+            if (isValidGiftPrice(p, refNifty)) {
+              return { price: p, chg: null, source: 'Moneycontrol' };
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 3. Groww Live GIFT Nifty page (SSR JSON/HTML fallback)
+    try {
+      const growwUrl = 'https://groww.in/indices/global-indices/sgx-nifty';
+      const r = await fetch(`${baseW}/?url=${encodeURIComponent(growwUrl)}`, { cache: 'no-store' });
+      if (r.ok) {
+        const txt = await r.text();
+        const patterns = [
+          /"value"\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*,\s*"dayChange"/i,
+          /"ltp"\s*:\s*([0-9]+(?:\.[0-9]+)?)/i,
+          /GIFT\s*NIFTY[\s\S]{0,400}?([1-5][0-9],[0-9]{3}(?:\.[0-9]{1,2})?)/i
+        ];
+        for (const rx of patterns) {
+          const m = txt.match(rx);
+          if (m && m[1]) {
+            const p = parseNumLoose(m[1]);
+            if (isValidGiftPrice(p, refNifty)) {
+              return { price: p, chg: null, source: 'Groww' };
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 4. 5Paisa Live GIFT Nifty page (SSR fallback)
+    try {
+      const p5Url = 'https://www.5paisa.com/share-market-today/gift-nifty';
+      const r = await fetch(`${baseW}/?url=${encodeURIComponent(p5Url)}`, { cache: 'no-store' });
+      if (r.ok) {
+        const txt = await r.text();
+        const patterns = [
+          /Gift\s*Nifty\s*live\s*price\s*:\s*([0-9,]+(?:\.[0-9]+)?)/i,
+          /Gift\s*Nifty[\s\S]{0,400}?([1-5][0-9],[0-9]{3}(?:\.[0-9]{1,2})?)/i
+        ];
+        for (const rx of patterns) {
+          const m = txt.match(rx);
+          if (m && m[1]) {
+            const p = parseNumLoose(m[1]);
+            if (isValidGiftPrice(p, refNifty)) {
+              return { price: p, chg: null, source: '5Paisa' };
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    return null;
+  }
+
   function markGiftNiftyManualToday() {
     try {
       const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
       localStorage.setItem('piai_gift_manual_date_v1', todayKey);
       const hintEl = $('giftNiftySourceHint');
-      if (hintEl) { hintEl.textContent = '✅ Manual GIFT Nifty saved for today'; hintEl.style.color = '#059669'; }
+      if (hintEl) {
+        hintEl.innerHTML = `✅ Manual GIFT Nifty saved for today · <a href="#" onclick="resetGiftNiftyAuto();return false;" style="color:#0284c7;text-decoration:underline;font-weight:700;">↺ Auto</a>`;
+        hintEl.style.color = '#059669';
+      }
     } catch (_) {}
   }
   window.markGiftNiftyManualToday = markGiftNiftyManualToday;
+
+  function resetGiftNiftyAuto() {
+    try { localStorage.removeItem('piai_gift_manual_date_v1'); } catch (_) {}
+    syncLiveFeedsViaWorker();
+  }
+  window.resetGiftNiftyAuto = resetGiftNiftyAuto;
 
   async function fetchPulseMarketNews(manual = false) {
     const stEl = $('pulse-news-status');
