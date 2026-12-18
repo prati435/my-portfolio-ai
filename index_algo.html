@@ -1268,7 +1268,7 @@
     <div class="global-left-brand-and-tabs">
       <span class="global-brand-heading">🤖 PIAI Equity Algo</span>
       <div class="app-module-tabs" role="navigation" aria-label="PIAI Modules">
-        <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_analyse.html')">🧠 Analyse</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_orders.html')">📋 Orders &amp; GTT</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_premarket.html')">🌅 Pulse</button><button type="button" class="app-nav-tab active" onclick="navigateToModule('index_algo.html')">🤖 Algo</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html')">🎯 Options</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_selling.html')">💰 Selling</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_daily_target.html')">⚡ 2.5% Daily</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_hedge.html')">🛡️ Hedge</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_learn.html')">🎓 Learn</button><button type="button" class="app-nav-tab" id="nav-tab-admin" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_analyse.html')">🧠 Analyse</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_orders.html')">📋 Orders &amp; GTT</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_premarket.html')">🌅 Pulse</button><button type="button" class="app-nav-tab active" onclick="navigateToModule('index_algo.html')">🤖 Algo</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_swing.html')">🚀 Swing</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html')">🎯 Options</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_selling.html')">💰 Selling</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_daily_target.html')">⚡ 2.5% Daily</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_hedge.html')">🛡️ Hedge</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button><button type="button" class="app-nav-tab" onclick="navigateToModule('index_learn.html')">🎓 Learn</button><button type="button" class="app-nav-tab" id="nav-tab-admin" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
       </div>
     </div>
 
@@ -1323,35 +1323,13 @@
 
 <div class="container">
 
-  <!-- 🚀 STOCK SWING SCANNER (MORNING 2.5% BUY/SELL + 2:30 PM MULTI-DAY BREAKOUT) -->
-  <div class="card" id="swing-230-scanner-card" style="border:2px solid #059669; margin-bottom:14px;">
-    <div class="card-title" style="flex-wrap:wrap; gap:8px;">
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span id="swing-card-heading">🚀 Stock Swing Scanner (Morning 2.5% Buy/Sell + 2:30 PM Breakout)</span>
-        <span class="badge badge-emerald" id="swing-window-badge">🌅 Morning 2.5% · 9:45–11:30 AM</span>
-      </div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; width:100%;">
-        <button type="button" id="btn-swing-mode-morning" onclick="setSwingScannerMode('morning')" style="padding:5px 10px; border-radius:999px; font-size:0.72rem; font-weight:800; border:1px solid #0284c7; background:#0284c7; color:#ffffff; cursor:pointer;">🌅 Morning 2.5% Buy/Sell</button>
-        <button type="button" id="btn-swing-mode-afternoon" onclick="setSwingScannerMode('afternoon')" style="padding:5px 10px; border-radius:999px; font-size:0.72rem; font-weight:800; border:1px solid #cbd5e1; background:#ffffff; color:#334155; cursor:pointer;">🚀 2:30 PM Multi-Day (+2.5% / +4.5%)</button>
-      </div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-        <label style="font-size:0.72rem; font-weight:700; color:#475569;">Capital/Swing ₹:</label>
-        <input type="number" id="swing-cap-input" value="50000" step="10000" min="10000" style="width:92px; padding:4px 7px; border:1px solid #cbd5e1; border-radius:7px; font-size:0.76rem; font-weight:700;">
-        <button type="button" class="btn-emerald" id="btn-run-swing-scan" style="padding:5px 12px; font-size:0.74rem;" onclick="runMultiDaySwingScanner()">🔄 Scan 20 NIFTY Leaders Live</button>
-      </div>
+  <!-- 🚀 STOCK SWING SCANNER MOVED TO DEDICATED PAGE -->
+  <div class="card" style="border:1.5px solid #059669; background:#f0fdf4; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 12px;">
+    <div style="font-size:0.79rem; color:#065f46; font-weight:700;">
+      🚀 <strong>Stock Swing Scanner (9:15 AM 2.5% Buy/Sell &amp; 2:30 PM Breakout + Background GO Alerts)</strong> now has its own dedicated page.
     </div>
-
-    <div id="swing-regime-banner" style="padding:8px 11px; border-radius:9px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; font-size:0.76rem; font-weight:700; margin-bottom:10px;">
-      📋 <strong>Morning 2.5% Buy/Sell (9:45–11:30 AM):</strong> Scans 20 NIFTY Leaders for both <strong>🟢 BUY (+2.5% Tgt / -1.25% SL)</strong> &amp; <strong>🔴 SELL Short (-2.5% Tgt / +1.25% SL, MIS)</strong> using time-adjusted volume pace &amp; 20-EMA trend. Wait until 9:45 AM to enter.
-    </div>
-
-    <div id="swing-scan-status" style="font-size:0.75rem; color:#475569; margin-bottom:8px;">Tap <strong>🔄 Scan 20 NIFTY Leaders Live</strong> to score live setups via your Cloudflare Worker.</div>
-
-    <div id="swing-results-tbody" style="display:flex; flex-direction:column; gap:10px;">
-      <div style="padding:14px 12px; text-align:center; color:#64748b; font-size:0.78rem; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px;">No scan run yet. Tap <strong>🔄 Scan 20 NIFTY Leaders Live</strong> above.</div>
-    </div>
+    <button type="button" class="btn-emerald" style="padding:6px 12px; font-size:0.75rem; font-weight:800;" onclick="navigateToModule('index_swing.html')">Open 🚀 Swing →</button>
   </div>
-
 
   <div class="upload-card" style="display:none;">
     <div>
