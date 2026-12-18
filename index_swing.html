@@ -530,17 +530,28 @@
     // 2. ntfy Push Notification (works on iPhone even if browser is backgrounded)
     const topic = getNtfyTopic();
     if (topic) {
-      try {
-        await fetch('https://ntfy.sh/' + encodeURIComponent(topic), {
-          method: 'POST',
-          headers: {
-            'Title': `🚀 ${newGos.length} New Swing GO (${newGos.map(x => x.sym).join(', ')}) · PIAI`,
-            'Priority': 'high',
-            'Tags': 'rocket,bell'
-          },
-          body
-        });
-      } catch (_) {}
+      const titleClean = `${newGos.length} New Swing GO (${newGos.map(x => x.sym).join(', ')}) - PIAI`;
+      const msgTrim = body.length > 3600 ? body.slice(0, 3550) : body;
+      const wBase = getWorkerBase();
+      let pushed = false;
+      if (wBase) {
+        try {
+          const rw = await fetch(`${wBase}/?url=${encodeURIComponent('https://ntfy.sh')}&hdr_ct=application/json`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ topic, title: titleClean, priority: 4, tags: ['rocket', 'bell'], message: msgTrim })
+          });
+          if (rw.ok) pushed = true;
+        } catch (_) {}
+      }
+      if (!pushed) {
+        try {
+          await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}?title=${encodeURIComponent(titleClean)}&priority=high&tags=rocket,bell`, {
+            method: 'POST',
+            body: msgTrim
+          });
+        } catch (_) {}
+      }
     }
     showToast(`🔔 New 5/5 GO Alert: ${newGos.map(x => x.sym).join(', ')}`);
   }

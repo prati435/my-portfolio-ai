@@ -2352,31 +2352,54 @@
       return false;
     }
     const cleanTopic = topic.replace(/[^a-zA-Z0-9_-]/g, "");
-    const textPayload = (bodyText || buildActionableAlertDigestText(false)).replace(/\*/g, "");
+    const rawPayload = (bodyText || buildActionableAlertDigestText(false)).replace(/\*/g, "");
+    // ntfy.sh caps inline text messages at 4096 bytes; trim cleanly so 62-stock briefings never fail with HTTP 413
+    const textPayload = rawPayload.length > 3600 ? (rawPayload.slice(0, 3550) + "\n... (Open PIAI for full list)") : rawPayload;
     const titleHdr = (customTitle || "PIAI Dynamic Market Alert").replace(/[^\x20-\x7E]/g, "").trim() || "PIAI Market Alert";
+    const workerBase = (localStorage.getItem("piai_cf_worker_v4") || "").replace(/\?url=.*$/i, "").replace(/\/$/, "");
+    let lastErr = "Network / CORS blocked";
 
+    // Path 1: Relay via Cloudflare Worker using ntfy.sh JSON publish API (zero Safari CORS preflight, bypasses ISP blocks)
+    if (workerBase) {
+      try {
+        const resW = await fetch(`${workerBase}/?url=${encodeURIComponent("https://ntfy.sh")}&hdr_ct=application/json`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            topic: cleanTopic,
+            title: titleHdr,
+            priority: 4,
+            tags: ["chart_with_upwards_trend", "bell"],
+            message: textPayload
+          })
+        });
+        if (resW.ok) {
+          if (isManualTest) {
+            markCurrentSignalsAsNotified();
+            if (stEl) stEl.innerHTML = `<span style="color:var(--emerald); font-weight:700;">🚀 Sent instant push via Worker to <code>https://ntfy.sh/${cleanTopic}</code>!</span>`;
+          }
+          return true;
+        }
+        lastErr = `Worker relay HTTP ${resW.status}`;
+      } catch (e) { lastErr = e?.message || lastErr; }
+    }
+
+    // Path 2: Direct simple-CORS fallback (query params, no custom headers so iOS Safari skips preflight)
     try {
-      const res = await fetch(`https://ntfy.sh/${encodeURIComponent(cleanTopic)}`, {
-        method: "POST",
-        headers: {
-          "Title": titleHdr,
-          "Priority": "high",
-          "Tags": "chart_with_upwards_trend,bell"
-        },
-        body: textPayload
-      });
+      const directUrl = `https://ntfy.sh/${encodeURIComponent(cleanTopic)}?title=${encodeURIComponent(titleHdr)}&priority=high&tags=chart_with_upwards_trend,bell`;
+      const res = await fetch(directUrl, { method: "POST", body: textPayload });
       if (res.ok) {
         if (isManualTest) {
           markCurrentSignalsAsNotified();
-          if (stEl) {
-            stEl.innerHTML = `<span style="color:var(--emerald); font-weight:700;">🚀 Sent instant push notification to <code>https://ntfy.sh/${cleanTopic}</code>! Open the ntfy app or web link to view.</span>`;
-          }
+          if (stEl) stEl.innerHTML = `<span style="color:var(--emerald); font-weight:700;">🚀 Sent instant push notification to <code>https://ntfy.sh/${cleanTopic}</code>!</span>`;
         }
         return true;
       }
-    } catch (e) {}
+      lastErr = `ntfy HTTP ${res.status}`;
+    } catch (e) { lastErr = e?.message || lastErr; }
+
     if (isManualTest && stEl) {
-      stEl.innerHTML = `<span style="color:var(--red); font-weight:700;">🔴 Push request blocked or offline — check internet connection.</span>`;
+      stEl.innerHTML = `<span style="color:var(--red); font-weight:700;">🔴 Push failed (${lastErr}). Check your ntfy topic &amp; Cloudflare Worker URL in Tab 1.</span>`;
     }
     return false;
   }
