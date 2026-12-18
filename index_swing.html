@@ -132,6 +132,24 @@
       max-width: 92vw; text-align: center;
     }
     .toast.show { opacity: 1; }
+
+    .bp-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.52);
+      display: none; align-items: flex-end; justify-content: center;
+      z-index: 1000; padding: 12px;
+    }
+    .bp-backdrop.open { display: flex; }
+    .bp-sheet {
+      width: 100%; max-width: 520px; background: #ffffff; border-radius: 16px;
+      padding: 14px; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+      max-height: 85vh; overflow-y: auto;
+    }
+    .bp-pre {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;
+      padding: 11px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem; line-height: 1.52; color: #0f172a;
+      white-space: pre-wrap; word-break: break-word; margin: 10px 0 12px;
+    }
   </style>
 </head>
 <body>
@@ -229,6 +247,22 @@
     <div class="card" style="font-size:0.73rem; color:#475569; line-height:1.45;">
       <strong style="color:#0f172a;">🔔 Background 24/7 GO Alerts (Even When App Is Closed):</strong><br>
       Your Cloudflare Worker runs every <strong>5 minutes</strong> during NSE hours (9:15–12:00 PM for <strong>9:15 AM 2.5% Buy/Sell</strong> &amp; 2:25–3:15 PM for <strong>2:30 PM Breakouts</strong>) and pushes an instant deduplicated <code>ntfy</code> notification whenever a brand-new <strong>5/5 GO</strong> entry triggers. Keep your Worker URL &amp; <code>ntfy</code> topic saved in <strong>⚙️ Admin</strong>.
+    </div>
+  </div>
+
+  <!-- 📋 ORDER BLUEPRINT POP-UP MODAL -->
+  <div class="bp-backdrop" id="bp-modal" onclick="if(event.target===this) closeBlueprintModal()">
+    <div class="bp-sheet" role="dialog" aria-modal="true">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:9px;">
+        <strong id="bp-modal-title" style="font-size:0.92rem; color:#0f172a;">🪁 Order Blueprint</strong>
+        <button type="button" class="btn" style="padding:4px 9px; font-size:0.72rem;" onclick="closeBlueprintModal()">✕ Close</button>
+      </div>
+      <div id="bp-modal-badges" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:9px;"></div>
+      <pre class="bp-pre" id="bp-modal-text"></pre>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-blue" id="bp-copy-btn" style="flex:1; padding:9px 12px; font-size:0.8rem;" onclick="confirmCopyBlueprint()">📋 Copy Blueprint</button>
+        <button type="button" class="btn" style="padding:9px 12px; font-size:0.78rem;" onclick="closeBlueprintModal()">Done</button>
+      </div>
     </div>
   </div>
 
@@ -546,7 +580,7 @@
             <strong style="color:${sideClr}; margin-left:4px;">${e.side} ${e.sym}</strong> @ ₹${e.ltp}
             <span style="color:#475569;">· SL ₹${e.slPrice} · T1 ₹${e.target25} · ${qty} sh</span>
           </div>
-          <button type="button" class="btn btn-blue" style="padding:4px 8px; font-size:0.69rem;" onclick="copySwingPlan('${e.sym}')">📋 Copy</button>
+          <button type="button" class="btn btn-blue" style="padding:4px 8px; font-size:0.69rem;" onclick="copySwingPlan('${e.sym}')">📋 View</button>
         </div>`;
     }).join('');
   }
@@ -648,11 +682,13 @@
             </div>
           </div>
           <div style="margin-top:8px;">
-            <button type="button" class="btn btn-blue" style="width:100%; padding:8px 10px; font-size:0.77rem;" onclick="copySwingPlan('${r.sym}')">🪁 Copy ${r.side} Order Blueprint (${qty} sh)</button>
+            <button type="button" class="btn btn-blue" style="width:100%; padding:8px 10px; font-size:0.77rem;" onclick="copySwingPlan('${r.sym}')">🪁 View / Copy ${r.side} Blueprint (${qty} sh)</button>
           </div>
         </div>`;
     }).join('');
   }
+
+  let activeBlueprintText = '';
 
   function copySwingPlan(sym) {
     const item = lastResultMap[sym];
@@ -660,25 +696,66 @@
     const cap = Math.max(10000, Number($('swing-cap-input')?.value) || 50000);
     const qty = Math.max(1, Math.floor(cap / item.ltp));
     const side = item.side || 'BUY';
+    const posVal = Math.round(qty * item.ltp).toLocaleString('en-IN');
+    const estProfit25 = Math.round(qty * Math.abs(item.target25 - item.ltp)).toLocaleString('en-IN');
+    const estRisk = Math.round(qty * Math.abs(item.ltp - item.slPrice)).toLocaleString('en-IN');
+
     const planTxt = item.mode === 'morning'
       ? [
           `=== 9:15 AM MORNING 2.5% ${side} SWING: ${sym} ===`,
-          `1. Entry (9:45–11:30 AM ${side === 'SELL' ? 'MIS Intraday Short' : 'CNC/MIS Limit'}): ${side} ${qty} Qty @ ₹${item.ltp} (~₹${Math.round(qty * item.ltp).toLocaleString('en-IN')})`,
-          `2. Hard Stop-Loss (${side === 'BUY' ? '-' : '+'}${item.riskPct}%): ₹${item.slPrice}`,
-          `3. Target (${side === 'BUY' ? '+2.5%' : '-2.5%'}): ₹${item.target25} (Est. Profit ~₹${Math.round(qty * Math.abs(item.target25 - item.ltp)).toLocaleString('en-IN')})`,
-          `4. Risk/Reward: 2:1 · Exit MIS Short before 3:10 PM.`
+          `1. Entry (9:45–11:30 AM · ${side === 'SELL' ? 'MIS Intraday Short' : 'CNC / MIS Limit'}):`,
+          `   ${side} ${qty} sh @ ₹${item.ltp} (~₹${posVal})`,
+          `2. Hard Stop-Loss (${side === 'BUY' ? '-' : '+'}${item.riskPct}%):`,
+          `   ₹${item.slPrice} (Max Risk ~₹${estRisk})`,
+          `3. Target (${side === 'BUY' ? '+2.5%' : '-2.5%'}):`,
+          `   ₹${item.target25} (Est. Profit ~₹${estProfit25})`,
+          `4. Rules:`,
+          `   • Wait for 9:45 AM confirmation before entry.`,
+          `   • ${side === 'SELL' ? 'Square off MIS Short strictly before 3:10 PM.' : 'Book at +2.5% or trail SL to breakeven at +1.5%.'}`
         ].join('\n')
       : [
           `=== 2:30 PM MULTI-DAY SWING: ${sym} ===`,
-          `1. Entry (2:30–3:10 PM CNC Limit): BUY ${qty} Qty @ ₹${item.ltp} (~₹${Math.round(qty * item.ltp).toLocaleString('en-IN')})`,
-          `2. 9:20 AM Trailing SL (5m close): ₹${item.prevLow} (-${item.riskPct}% · Prev Day Low)`,
-          `3. T1 Quick Book (+2.5%): ₹${item.target25} · T2 50% Book (+4.5%): ₹${item.target45}`,
-          `4. Trail remaining 50% up daily to each new Previous Day Low.`
+          `1. Entry (2:30–3:10 PM CNC Limit):`,
+          `   BUY ${qty} sh @ ₹${item.ltp} (~₹${posVal})`,
+          `2. 9:20 AM Trailing SL (5m close below Prev Low):`,
+          `   ₹${item.prevLow} (-${item.riskPct}% · Max Risk ~₹${estRisk})`,
+          `3. Profit Targets:`,
+          `   • T1 Quick Book (+2.5%): ₹${item.target25} (~₹${estProfit25})`,
+          `   • T2 50% Book (+4.5%): ₹${item.target45}`,
+          `4. Trail Rule:`,
+          `   • Move SL on remaining shares to breakeven (₹${item.ltp}) after T1/T2, then trail daily to each new Previous Day Low.`
         ].join('\n');
-    try { navigator.clipboard.writeText(planTxt); } catch (_) {}
-    showToast(`📋 Copied ${side} plan for ${sym} (${qty} sh @ ₹${item.ltp})`);
+
+    activeBlueprintText = planTxt;
+    if ($('bp-modal-title')) $('bp-modal-title').textContent = `🪁 ${sym} · ${side} Order Blueprint`;
+    if ($('bp-modal-badges')) {
+      const sideCls = side === 'SELL' ? 'badge-red' : 'badge-emerald';
+      const vCls = item.verdict === 'GO' ? 'badge-emerald' : 'badge-amber';
+      $('bp-modal-badges').innerHTML = `
+        <span class="badge ${sideCls}">${side === 'SELL' ? '🔴 SELL (MIS)' : '🟢 BUY'}</span>
+        <span class="badge ${vCls}">${item.verdict} · ${item.score}/5</span>
+        <span class="badge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;">${qty} sh · ₹${posVal}</span>`;
+    }
+    if ($('bp-modal-text')) $('bp-modal-text').textContent = planTxt;
+    const copyBtn = $('bp-copy-btn');
+    if (copyBtn) { copyBtn.textContent = '📋 Copy Blueprint'; copyBtn.className = 'btn btn-blue'; }
+    if ($('bp-modal')) $('bp-modal').classList.add('open');
   }
   window.copySwingPlan = copySwingPlan;
+
+  function closeBlueprintModal() {
+    if ($('bp-modal')) $('bp-modal').classList.remove('open');
+  }
+  window.closeBlueprintModal = closeBlueprintModal;
+
+  function confirmCopyBlueprint() {
+    if (!activeBlueprintText) return;
+    try { navigator.clipboard.writeText(activeBlueprintText); } catch (_) {}
+    const copyBtn = $('bp-copy-btn');
+    if (copyBtn) { copyBtn.textContent = '✅ Copied!'; copyBtn.className = 'btn btn-green'; }
+    showToast('📋 Blueprint copied to clipboard!');
+  }
+  window.confirmCopyBlueprint = confirmCopyBlueprint;
 
   async function runSwingScan(manual = false) {
     if (isScanning) return;
