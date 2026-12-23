@@ -250,18 +250,94 @@
     </div>
   </div>
 
-  <!-- 📋 ORDER BLUEPRINT POP-UP MODAL -->
+  <!-- ⚡ 1-TAP EXECUTE & BLUEPRINT POP-UP MODAL -->
   <div class="bp-backdrop" id="bp-modal" onclick="if(event.target===this) closeBlueprintModal()">
-    <div class="bp-sheet" role="dialog" aria-modal="true">
+    <div class="bp-sheet" role="dialog" aria-modal="true" style="max-height:90vh; overflow-y:auto;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:9px;">
-        <strong id="bp-modal-title" style="font-size:0.92rem; color:#0f172a;">🪁 Order Blueprint</strong>
+        <strong id="bp-modal-title" style="font-size:0.92rem; color:#0f172a;">⚡ 1-Tap Execute</strong>
         <button type="button" class="btn" style="padding:4px 9px; font-size:0.72rem;" onclick="closeBlueprintModal()">✕ Close</button>
       </div>
       <div id="bp-modal-badges" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:9px;"></div>
-      <pre class="bp-pre" id="bp-modal-text"></pre>
-      <div style="display:flex; gap:8px;">
-        <button type="button" class="btn btn-blue" id="bp-copy-btn" style="flex:1; padding:9px 12px; font-size:0.8rem;" onclick="confirmCopyBlueprint()">📋 Copy Blueprint</button>
-        <button type="button" class="btn" style="padding:9px 12px; font-size:0.78rem;" onclick="closeBlueprintModal()">Done</button>
+
+      <div style="display:flex; gap:6px; margin-top:10px;">
+        <button type="button" id="bp-tab-exec" class="btn btn-blue" style="flex:1; padding:7px 8px; font-size:0.76rem;" onclick="switchSwingModalTab('exec')">⚡ 1-Tap Execute</button>
+        <button type="button" id="bp-tab-text" class="btn" style="flex:1; padding:7px 8px; font-size:0.76rem;" onclick="switchSwingModalTab('text')">📋 Blueprint Text</button>
+      </div>
+
+      <!-- TAB 1: 1-TAP LIVE EXECUTION -->
+      <div id="bp-panel-exec" style="margin-top:10px;">
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <button type="button" id="sw-brk-kotak" class="btn btn-blue" style="flex:1; padding:7px 8px; font-size:0.75rem;" onclick="selectSwingBroker('kotak')">🏦 Kotak Neo</button>
+          <button type="button" id="sw-brk-dhan" class="btn" style="flex:1; padding:7px 8px; font-size:0.75rem;" onclick="selectSwingBroker('dhan')">⚡ Dhan Super Order</button>
+        </div>
+        <div id="sw-broker-conn-bar" style="font-size:0.72rem; padding:7px 9px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; margin-bottom:9px; line-height:1.45;"></div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+          <label style="font-size:0.7rem; font-weight:700; color:#475569; display:flex; flex-direction:column; gap:3px;">
+            Quantity (Shares)
+            <input id="sw-ex-qty" type="number" min="1" step="1" style="padding:7px 8px; border:1px solid #cbd5e1; border-radius:7px; font-size:0.84rem; font-weight:700; width:100%;" />
+          </label>
+          <label style="font-size:0.7rem; font-weight:700; color:#475569; display:flex; flex-direction:column; gap:3px;">
+            Product / Order Type
+            <div style="display:flex; gap:4px;">
+              <select id="sw-ex-prod" style="flex:1; padding:7px 4px; border:1px solid #cbd5e1; border-radius:7px; font-size:0.78rem; font-weight:700; background:#fff;">
+                <option value="MIS">MIS</option>
+                <option value="CNC">CNC</option>
+              </select>
+              <select id="sw-ex-otype" style="flex:1; padding:7px 4px; border:1px solid #cbd5e1; border-radius:7px; font-size:0.78rem; font-weight:700; background:#fff;">
+                <option value="LIMIT">LIMIT</option>
+                <option value="MARKET">MKT</option>
+              </select>
+            </div>
+          </label>
+          <label style="font-size:0.7rem; font-weight:700; color:#475569; display:flex; flex-direction:column; gap:3px;">
+            Entry Limit ₹
+            <input id="sw-ex-entry" type="number" step="0.05" style="padding:7px 8px; border:1px solid #cbd5e1; border-radius:7px; font-size:0.84rem; font-weight:700; width:100%;" />
+          </label>
+          <label style="font-size:0.7rem; font-weight:700; color:#047857; display:flex; flex-direction:column; gap:3px;">
+            Target Price ₹
+            <input id="sw-ex-target" type="number" step="0.05" style="padding:7px 8px; border:1px solid #86efac; border-radius:7px; font-size:0.84rem; font-weight:700; width:100%; color:#047857;" />
+          </label>
+          <label style="font-size:0.7rem; font-weight:700; color:#b91c1c; display:flex; flex-direction:column; gap:3px;">
+            SL Trigger ₹
+            <input id="sw-ex-sl-trig" type="number" step="0.05" style="padding:7px 8px; border:1px solid #fca5a5; border-radius:7px; font-size:0.84rem; font-weight:700; width:100%; color:#b91c1c;" />
+          </label>
+          <label id="sw-ex-sllim-wrap" style="font-size:0.7rem; font-weight:700; color:#b91c1c; display:flex; flex-direction:column; gap:3px;">
+            SL Limit ₹ (Buffered)
+            <input id="sw-ex-sl-lim" type="number" step="0.05" style="padding:7px 8px; border:1px solid #fca5a5; border-radius:7px; font-size:0.84rem; font-weight:700; width:100%; color:#b91c1c;" />
+          </label>
+        </div>
+
+        <div id="sw-kotak-opts" style="margin-bottom:9px; padding:7px 9px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; font-size:0.74rem; color:#1e3a8a;">
+          <label style="display:flex; align-items:center; gap:7px; font-weight:700; cursor:pointer;">
+            <input type="checkbox" id="sw-kotak-attach-sltp" checked />
+            Auto-place SL-LMT &amp; Target Limit orders right after Entry
+          </label>
+        </div>
+
+        <div id="sw-dhan-opts" style="display:none; margin-bottom:9px; padding:7px 9px; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:8px; font-size:0.74rem; color:#4c1d95;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span style="font-weight:700;">Trailing SL Jump ₹ (0 = off):</span>
+            <input id="sw-dhan-trail" type="number" min="0" step="0.5" value="0" style="width:74px; padding:4px 6px; border:1px solid #c4b5fd; border-radius:6px; font-weight:700; font-size:0.8rem;" />
+          </div>
+          <div style="font-size:0.68rem; color:#6d28d9; margin-top:4px;">Sends Entry + Target + SL atomically via Dhan <code>/v2/super/orders</code>.</div>
+        </div>
+
+        <div id="sw-exec-log" style="display:none; font-family:ui-monospace,monospace; font-size:0.72rem; line-height:1.45; padding:8px 10px; border-radius:8px; background:#0f172a; color:#e2e8f0; margin-bottom:9px; max-height:24vh; overflow-y:auto; white-space:pre-wrap;"></div>
+
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-green" id="sw-fire-btn" style="flex:1; padding:10px 12px; font-size:0.82rem; font-weight:800;" onclick="executeSwingLiveOrder()">⚡ Place Live Order</button>
+          <button type="button" class="btn" style="padding:10px 12px; font-size:0.78rem;" onclick="closeBlueprintModal()">Cancel</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: BLUEPRINT TEXT -->
+      <div id="bp-panel-text" style="display:none;">
+        <pre class="bp-pre" id="bp-modal-text"></pre>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-blue" id="bp-copy-btn" style="flex:1; padding:9px 12px; font-size:0.8rem;" onclick="confirmCopyBlueprint()">📋 Copy Blueprint</button>
+          <button type="button" class="btn" style="padding:9px 12px; font-size:0.78rem;" onclick="closeBlueprintModal()">Done</button>
+        </div>
       </div>
     </div>
   </div>
@@ -697,7 +773,7 @@
             </div>
           </div>
           <div style="margin-top:8px;">
-            <button type="button" class="btn btn-blue" style="width:100%; padding:8px 10px; font-size:0.77rem;" onclick="copySwingPlan('${r.sym}')">🪁 View / Copy ${r.side} Blueprint (${qty} sh)</button>
+            <button type="button" class="btn btn-blue" style="width:100%; padding:8px 10px; font-size:0.77rem;" onclick="copySwingPlan('${r.sym}')">⚡ 1-Tap Execute / Blueprint (${r.side} · ${qty} sh)</button>
           </div>
         </div>`;
     }).join('');
@@ -751,9 +827,25 @@
         <span class="badge ${vCls}">${item.verdict} · ${item.score}/5</span>
         <span class="badge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;">${qty} sh · ₹${posVal}</span>`;
     }
+    activeSwingItem = item;
     if ($('bp-modal-text')) $('bp-modal-text').textContent = planTxt;
     const copyBtn = $('bp-copy-btn');
     if (copyBtn) { copyBtn.textContent = '📋 Copy Blueprint'; copyBtn.className = 'btn btn-blue'; }
+    if ($('sw-ex-qty')) $('sw-ex-qty').value = qty;
+    if ($('sw-ex-prod')) $('sw-ex-prod').value = (currentMode === 'morning' || side === 'SELL') ? 'MIS' : 'CNC';
+    if ($('sw-ex-otype')) $('sw-ex-otype').value = 'LIMIT';
+    if ($('sw-ex-entry')) $('sw-ex-entry').value = roundTick(item.ltp).toFixed(2);
+    if ($('sw-ex-target')) $('sw-ex-target').value = roundTick(item.t1).toFixed(2);
+    const slBase = roundTick(item.sl);
+    const slBuf = Math.max(1, roundTick(item.ltp * 0.001));
+    const slLimVal = side === 'SELL' ? roundTick(slBase + slBuf) : roundTick(Math.max(0.05, slBase - slBuf));
+    if ($('sw-ex-sl-trig')) $('sw-ex-sl-trig').value = slBase.toFixed(2);
+    if ($('sw-ex-sl-lim')) $('sw-ex-sl-lim').value = slLimVal.toFixed(2);
+    if ($('sw-exec-log')) { $('sw-exec-log').textContent = ''; $('sw-exec-log').style.display = 'none'; }
+    const hasK = !!(getSavedKotakCreds().sessionAuth);
+    const hasD = !!(getSavedDhanCreds().accessToken);
+    selectSwingBroker((!hasK && hasD) ? 'dhan' : 'kotak');
+    switchSwingModalTab('exec');
     if ($('bp-modal')) $('bp-modal').classList.add('open');
   }
   window.copySwingPlan = copySwingPlan;
@@ -771,6 +863,235 @@
     showToast('📋 Blueprint copied to clipboard!');
   }
   window.confirmCopyBlueprint = confirmCopyBlueprint;
+
+  const DHAN_SWING_SEC_IDS = {
+    RELIANCE: "2885", HDFCBANK: "1333", ICICIBANK: "4963", INFY: "1594", TCS: "11536",
+    SBIN: "3045", BHARTIARTL: "10604", LT: "11483", AXISBANK: "5900", KOTAKBANK: "1922",
+    ITC: "1660", "M&M": "2031", SUNPHARMA: "3351", BAJFINANCE: "317", MARUTI: "10999",
+    TITAN: "3506", NTPC: "11630", TRENT: "1964", BEL: "383", TATAPOWER: "3426"
+  };
+
+  let activeSwingItem = null;
+  let activeSwingBroker = 'kotak';
+
+  function getSavedKotakCreds() {
+    try { return JSON.parse(localStorage.getItem('piai_kotak_creds_v1') || '{}') || {}; } catch (_) { return {}; }
+  }
+  function getSavedDhanCreds() {
+    try { return JSON.parse(localStorage.getItem('piai_dhan_creds_v3') || '{}') || {}; } catch (_) { return {}; }
+  }
+  function roundTick(v) { return Math.round(Number(v || 0) * 20) / 20; }
+
+  function switchSwingModalTab(tab) {
+    const isExec = tab === 'exec';
+    if ($('bp-panel-exec')) $('bp-panel-exec').style.display = isExec ? '' : 'none';
+    if ($('bp-panel-text')) $('bp-panel-text').style.display = isExec ? 'none' : '';
+    if ($('bp-tab-exec')) $('bp-tab-exec').className = isExec ? 'btn btn-blue' : 'btn';
+    if ($('bp-tab-text')) $('bp-tab-text').className = isExec ? 'btn' : 'btn btn-blue';
+  }
+  window.switchSwingModalTab = switchSwingModalTab;
+
+  function renderSwingBrokerStatus() {
+    const bar = $('sw-broker-conn-bar');
+    const fireBtn = $('sw-fire-btn');
+    if (!bar) return;
+    if (activeSwingBroker === 'kotak') {
+      const k = getSavedKotakCreds();
+      const ok = !!(k.sessionAuth && k.sessionSid);
+      bar.innerHTML = ok
+        ? `<span style="color:#047857; font-weight:800;">🟢 Kotak Neo Session Active</span> (${k.ucc || 'UCC'}) · Endpoint: <code>${(k.baseUrl || 'gw-napi.kotaksecurities.com').replace(/^https?:\/\//, '')}</code>`
+        : `<span style="color:#b45309; font-weight:800;">⚠️ Kotak Neo not logged in today.</span> Go to <a href="index_admin.html" style="color:#1d4ed8; font-weight:800;">⚙️ Admin → Broker APIs</a> and authenticate TOTP+MPIN (takes 10s).`;
+      if (fireBtn) fireBtn.textContent = `⚡ Execute ${activeSwingItem?.side || ''} in Kotak Neo`;
+    } else {
+      const d = getSavedDhanCreds();
+      const ok = !!(d.accessToken && d.clientId);
+      const secId = DHAN_SWING_SEC_IDS[activeSwingItem?.sym] || 'N/A';
+      bar.innerHTML = ok
+        ? `<span style="color:#047857; font-weight:800;">🟢 DhanHQ Connected</span> (ID: ${d.clientId}) · Security ID: <code>${secId}</code>`
+        : `<span style="color:#b45309; font-weight:800;">⚠️ DhanHQ token missing.</span> Save your Client ID &amp; JWT Token in <a href="index_admin.html" style="color:#1d4ed8; font-weight:800;">⚙️ Admin → Broker APIs</a>.`;
+      if (fireBtn) fireBtn.textContent = `⚡ Place Dhan Super Order (${activeSwingItem?.side || ''})`;
+    }
+  }
+
+  function selectSwingBroker(brk) {
+    activeSwingBroker = brk === 'dhan' ? 'dhan' : 'kotak';
+    if ($('sw-brk-kotak')) $('sw-brk-kotak').className = activeSwingBroker === 'kotak' ? 'btn btn-blue' : 'btn';
+    if ($('sw-brk-dhan')) $('sw-brk-dhan').className = activeSwingBroker === 'dhan' ? 'btn btn-blue' : 'btn';
+    if ($('sw-kotak-opts')) $('sw-kotak-opts').style.display = activeSwingBroker === 'kotak' ? '' : 'none';
+    if ($('sw-dhan-opts')) $('sw-dhan-opts').style.display = activeSwingBroker === 'dhan' ? '' : 'none';
+    if ($('sw-ex-sllim-wrap')) $('sw-ex-sllim-wrap').style.display = activeSwingBroker === 'kotak' ? 'flex' : 'none';
+    renderSwingBrokerStatus();
+  }
+  window.selectSwingBroker = selectSwingBroker;
+
+  async function relayPostOrder(workerBase, targetUrl, headers, bodyStr, qpObj) {
+    const baseW = workerBase.includes('?url=') ? workerBase : workerBase.replace(/\/$/, '') + '/?url=';
+    const qp = Object.entries(qpObj || {})
+      .filter(([, v]) => v !== undefined && v !== null && v !== '')
+      .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+      .join('&');
+    const url = `${baseW}${encodeURIComponent(targetUrl)}${qp ? '&' + qp : ''}`;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 10000);
+    try {
+      const resp = await fetch(url, { method: 'POST', headers, body: bodyStr, signal: ctrl.signal });
+      const raw = await resp.text();
+      let json = null;
+      try { json = JSON.parse(raw); } catch (_) {}
+      return { ok: resp.ok, status: resp.status, json, raw };
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  async function executeSwingLiveOrder() {
+    if (!activeSwingItem) return;
+    const logEl = $('sw-exec-log');
+    const btn = $('sw-fire-btn');
+    const workerBase = getWorkerBase();
+    const sym = activeSwingItem.sym;
+    const side = activeSwingItem.side; // BUY or SELL
+    const oppSide = side === 'SELL' ? 'BUY' : 'SELL';
+    const qty = Math.max(1, Math.floor(Number($('sw-ex-qty')?.value || 1)));
+    const prod = $('sw-ex-prod')?.value || 'MIS';
+    const otype = $('sw-ex-otype')?.value || 'LIMIT';
+    const entry = roundTick($('sw-ex-entry')?.value || activeSwingItem.ltp);
+    const target = roundTick($('sw-ex-target')?.value || activeSwingItem.t1);
+    const slTrig = roundTick($('sw-ex-sl-trig')?.value || activeSwingItem.sl);
+    const slLim = roundTick($('sw-ex-sl-lim')?.value || slTrig);
+
+    const log = (line) => {
+      if (!logEl) return;
+      logEl.style.display = '';
+      logEl.textContent += (logEl.textContent ? '\n' : '') + line;
+      logEl.scrollTop = logEl.scrollHeight;
+    };
+    if (logEl) { logEl.textContent = ''; logEl.style.display = ''; }
+
+    if (!workerBase) {
+      log('🔴 Save your Cloudflare Worker URL in ⚙️ Admin first.');
+      return;
+    }
+
+    const brkLabel = activeSwingBroker === 'kotak' ? 'KOTAK NEO' : 'DHAN SUPER ORDER';
+    if (!confirm(`Confirm LIVE ${brkLabel} Order?\n\n${side} ${qty} sh ${sym} (${prod} ${otype})\nEntry: ₹${entry} | Target: ₹${target} | SL: ₹${slTrig}`)) {
+      log('⚪ Cancelled by user.');
+      return;
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Placing Order...'; }
+    try {
+      if (activeSwingBroker === 'kotak') {
+        const k = getSavedKotakCreds();
+        if (!k.sessionAuth || !k.sessionSid) {
+          log('🔴 Kotak Neo session missing. Authenticate TOTP+MPIN in ⚙️ Admin → Broker APIs first.');
+          return;
+        }
+        const baseUrl = (k.baseUrl || 'https://gw-napi.kotaksecurities.com').replace(/\/$/, '');
+        const placeUrl = `${baseUrl}/quick/order/rule/ms/place`;
+        const kHdrs = { 'Content-Type': 'text/plain;charset=UTF-8', 'Accept': 'application/json' };
+        const kQp = {
+          hdr_auth: k.sessionAuth,
+          hdr_sid: k.sessionSid,
+          hdr_neokey: 'neotradeapi',
+          hdr_authorization: k.consumerKey || '',
+          hdr_ct: 'application/x-www-form-urlencoded'
+        };
+        const ts = `${sym}-EQ`;
+
+        // Step 1: Entry order
+        const entryPayload = {
+          am: 'NO', dq: '0', es: 'nse_cm', mp: '0', pc: prod, pf: 'N',
+          pr: otype === 'MARKET' ? '0' : String(entry),
+          pt: otype === 'MARKET' ? 'MKT' : 'L',
+          qt: String(qty), rt: 'DAY', tp: '0', ts,
+          tt: side === 'SELL' ? 'S' : 'B'
+        };
+        log(`⏳ Step 1: Sending Kotak ${side} ${qty} ${ts} (${prod} ${otype} @ ₹${entry})...`);
+        const r1 = await relayPostOrder(workerBase, placeUrl, kHdrs, 'jData=' + encodeURIComponent(JSON.stringify(entryPayload)), kQp);
+        const ord1 = r1.json?.nOrdNo || r1.json?.data?.nOrdNo;
+        if (!r1.ok || (r1.json?.stat && r1.json.stat !== 'Ok') || !ord1) {
+          log(`🔴 Entry REJECTED (HTTP ${r1.status}): ${r1.json?.emsg || r1.json?.message || r1.raw.slice(0, 180)}`);
+          log('🛑 Aborted SL/Target placement because Entry did not succeed.');
+          return;
+        }
+        log(`✅ Step 1 DONE — Entry Order #${ord1}`);
+
+        if ($('sw-kotak-attach-sltp')?.checked) {
+          await new Promise(r => setTimeout(r, 900));
+          const slPayload = {
+            am: 'NO', dq: '0', es: 'nse_cm', mp: '0', pc: prod, pf: 'N',
+            pr: String(slLim), pt: 'SL', qt: String(qty), rt: 'DAY',
+            tp: String(slTrig), ts, tt: oppSide === 'SELL' ? 'S' : 'B'
+          };
+          log(`⏳ Step 2: Placing SL-LMT (${oppSide} Trig ₹${slTrig} / Lim ₹${slLim})...`);
+          const r2 = await relayPostOrder(workerBase, placeUrl, kHdrs, 'jData=' + encodeURIComponent(JSON.stringify(slPayload)), kQp);
+          const ord2 = r2.json?.nOrdNo || r2.json?.data?.nOrdNo;
+          if (r2.ok && ord2) log(`✅ Step 2 DONE — SL-LMT Order #${ord2}`);
+          else log(`⚠️ SL-LMT warning (HTTP ${r2.status}): ${r2.json?.emsg || r2.raw.slice(0, 140)}`);
+
+          await new Promise(r => setTimeout(r, 600));
+          const tpPayload = {
+            am: 'NO', dq: '0', es: 'nse_cm', mp: '0', pc: prod, pf: 'N',
+            pr: String(target), pt: 'L', qt: String(qty), rt: 'DAY',
+            tp: '0', ts, tt: oppSide === 'SELL' ? 'S' : 'B'
+          };
+          log(`⏳ Step 3: Placing Target Limit (${oppSide} @ ₹${target})...`);
+          const r3 = await relayPostOrder(workerBase, placeUrl, kHdrs, 'jData=' + encodeURIComponent(JSON.stringify(tpPayload)), kQp);
+          const ord3 = r3.json?.nOrdNo || r3.json?.data?.nOrdNo;
+          if (r3.ok && ord3) log(`✅ Step 3 DONE — Target Order #${ord3}`);
+          else log(`⚠️ Target warning (HTTP ${r3.status}): ${r3.json?.emsg || r3.raw.slice(0, 140)}`);
+          log('🎯 Reminder: Cancel leftover opposite order once Target or SL fills, and exit MIS by 3:10 PM.');
+        }
+      } else {
+        // Dhan Super Order (atomic Entry + Target + SL + Trailing Jump)
+        const d = getSavedDhanCreds();
+        if (!d.accessToken || !d.clientId) {
+          log('🔴 DhanHQ credentials missing. Save Client ID & JWT Token in ⚙️ Admin → Broker APIs first.');
+          return;
+        }
+        const secId = DHAN_SWING_SEC_IDS[sym];
+        if (!secId) {
+          log(`🔴 Security ID not mapped for ${sym}.`);
+          return;
+        }
+        const trail = Math.max(0, Number($('sw-dhan-trail')?.value || 0));
+        const dPayload = {
+          dhanClientId: String(d.clientId),
+          correlationId: `piai-sw-${Date.now()}`.slice(0, 30),
+          transactionType: side,
+          exchangeSegment: 'NSE_EQ',
+          productType: prod === 'CNC' ? 'CNC' : 'INTRADAY',
+          orderType: otype === 'MARKET' ? 'MARKET' : 'LIMIT',
+          securityId: String(secId),
+          quantity: qty,
+          price: otype === 'MARKET' ? 0 : entry,
+          targetPrice: target,
+          stopLossPrice: slTrig,
+          trailingJump: trail
+        };
+        log(`⏳ Sending Dhan Super Order (${side} ${qty} ${sym} · Entry ₹${entry} · TP ₹${target} · SL ₹${slTrig})...`);
+        const rd = await relayPostOrder(
+          workerBase,
+          'https://api.dhan.co/v2/super/orders',
+          { 'Content-Type': 'text/plain;charset=UTF-8', 'Accept': 'application/json' },
+          JSON.stringify(dPayload),
+          { dhan_tok: d.accessToken, dhan_cid: d.clientId, hdr_ct: 'application/json' }
+        );
+        if (rd.ok && (rd.json?.orderId || rd.json?.orderStatus)) {
+          log(`✅ DHAN SUPER ORDER PLACED! Order ID: ${rd.json.orderId} (${rd.json.orderStatus || 'PENDING'})`);
+        } else {
+          log(`🔴 Dhan Rejected (HTTP ${rd.status}): ${rd.json?.errorMessage || rd.json?.remarks || rd.raw.slice(0, 200)}`);
+          log('💡 If Dhan says Static IP required, use Kotak Neo tab or Dhan Webhooks.');
+        }
+      }
+    } catch (e) {
+      log(`🔴 Network/Relay Error: ${e.message || e}`);
+    } finally {
+      if (btn) { btn.disabled = false; renderSwingBrokerStatus(); }
+    }
+  }
+  window.executeSwingLiveOrder = executeSwingLiveOrder;
 
   async function runSwingScan(manual = false) {
     if (isScanning) return;

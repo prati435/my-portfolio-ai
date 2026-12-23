@@ -5375,7 +5375,7 @@
     if (stEl) stEl.innerHTML = '<span style="color:#047857; font-weight:700;">✅ Copied DhanHQ v2 JSON payload to clipboard!</span>';
   }
 
-  function openKotakBlueprintPopup(title, blueprintText, pythonCode) {
+  function openKotakBlueprintPopup(title, blueprintText, pythonCode, structuredLegs = []) {
     const m = document.getElementById("piai-stage-order-modal");
     const titleEl = document.getElementById("piai-popup-title");
     const bodyEl = document.getElementById("piai-popup-body");
@@ -5386,28 +5386,278 @@
     if (stEl) stEl.textContent = "";
     window._piaiPopupKotakBp = blueprintText;
     window._piaiPopupKotakPy = pythonCode;
+    // Always sort BUY hedge wings FIRST so margin benefit registers before SELL legs
+    const sortedLegs = Array.isArray(structuredLegs)
+      ? [...structuredLegs].sort((a, b) => (a.side === "BUY" ? -1 : 1))
+      : [];
+    window._piaiSpreadLegs = sortedLegs;
+
+    let kCreds = {}, dCreds = {};
+    try { kCreds = JSON.parse(safeGetStorage("piai_kotak_creds_v1", "{}") || "{}"); } catch (_) {}
+    try { dCreds = JSON.parse(safeGetStorage("piai_dhan_creds_v3", "{}") || "{}"); } catch (_) {}
+    window._piaiSpreadBroker = (!kCreds.sessionAuth && dCreds.accessToken) ? "dhan" : "kotak";
+
+    const legsHtml = sortedLegs.map((leg, i) => {
+      const isBuy = leg.side === "BUY";
+      const borderCol = isBuy ? "#86efac" : "#fca5a5";
+      const bgCol = isBuy ? "#f0fdf4" : "#fef2f2";
+      const badge = isBuy
+        ? `<span style="background:#dcfce7;color:#047857;border:1px solid #86efac;padding:2px 6px;border-radius:999px;font-size:0.68rem;font-weight:800;">STEP ${i + 1} · BUY FIRST</span>`
+        : `<span style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;padding:2px 6px;border-radius:999px;font-size:0.68rem;font-weight:800;">STEP ${i + 1} · SELL</span>`;
+      return `
+        <div style="border:1px solid ${borderCol}; background:${bgCol}; border-radius:9px; padding:8px 9px; margin-bottom:7px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+            ${badge}
+            <span style="font-size:0.72rem; font-weight:800; color:#0f172a;">Qty: ${leg.qty} (${leg.lots || 1} lot)</span>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <label style="font-size:0.66rem; font-weight:700; color:#475569; display:flex; flex-direction:column; gap:2px;">
+              Kotak Symbol (nse_fo)
+              <input id="sp-leg-ts-${i}" type="text" value="${leg.kotakSymbol || ''}" style="padding:5px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.76rem; font-weight:700; background:#fff; width:100%;" />
+            </label>
+            <label style="font-size:0.66rem; font-weight:700; color:#475569; display:flex; flex-direction:column; gap:2px;">
+              Limit Price ₹
+              <input id="sp-leg-pr-${i}" type="number" step="0.05" value="${Number(leg.limit || 0).toFixed(2)}" style="padding:5px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.78rem; font-weight:700; background:#fff; width:100%;" />
+            </label>
+            <label class="sp-dhan-sec-wrap" style="font-size:0.66rem; font-weight:700; color:#5b21b6; display:none; flex-direction:column; gap:2px; grid-column:span 2;">
+              Dhan Security ID (from Option Chain)
+              <input id="sp-leg-sec-${i}" type="text" value="${leg.dhanSecId || ''}" placeholder="Pull Dhan Option Chain or enter numeric ID" style="padding:5px 6px; border:1px solid #c4b5fd; border-radius:6px; font-size:0.76rem; font-weight:700; background:#fff; width:100%;" />
+            </label>
+            ${!isBuy ? `
+            <label style="font-size:0.66rem; font-weight:700; color:#b91c1c; display:flex; flex-direction:column; gap:2px;">
+              Leg SL Trigger ₹
+              <input id="sp-leg-sltrig-${i}" type="number" step="0.05" value="${Number(leg.slTrig || 0).toFixed(2)}" style="padding:5px 6px; border:1px solid #fca5a5; border-radius:6px; font-size:0.76rem; font-weight:700; background:#fff; width:100%;" />
+            </label>
+            <label style="font-size:0.66rem; font-weight:700; color:#b91c1c; display:flex; flex-direction:column; gap:2px;">
+              Leg SL Limit ₹
+              <input id="sp-leg-sllim-${i}" type="number" step="0.05" value="${Number(leg.slLim || 0).toFixed(2)}" style="padding:5px 6px; border:1px solid #fca5a5; border-radius:6px; font-size:0.76rem; font-weight:700; background:#fff; width:100%;" />
+            </label>` : ''}
+          </div>
+        </div>`;
+    }).join("");
 
     bodyEl.innerHTML = `
-      <div style="display:flex; gap:6px; margin-bottom:10px;">
-        <button type="button" id="pop-kotak-tab-bp" class="btn-primary" style="flex:1; font-size:0.74rem;" onclick="switchKotakPopupTab('bp')">📋 Strategy Bot (No Code)</button>
-        <button type="button" id="pop-kotak-tab-py" class="btn-secondary" style="flex:1; font-size:0.74rem;" onclick="switchKotakPopupTab('py')">🐍 Python Algo (Static IP)</button>
+      <div style="display:flex; gap:5px; margin-bottom:9px; flex-wrap:wrap;">
+        <button type="button" id="pop-kotak-tab-ex" class="btn-primary" style="flex:1; font-size:0.72rem; padding:7px 6px;" onclick="switchKotakPopupTab('ex')">⚡ 1-Tap Execute</button>
+        <button type="button" id="pop-kotak-tab-bp" class="btn-secondary" style="flex:1; font-size:0.72rem; padding:7px 6px;" onclick="switchKotakPopupTab('bp')">📋 Strategy Bot</button>
+        <button type="button" id="pop-kotak-tab-py" class="btn-secondary" style="flex:1; font-size:0.72rem; padding:7px 6px;" onclick="switchKotakPopupTab('py')">🐍 Python</button>
       </div>
-      <pre id="pop-kotak-code-view" style="white-space:pre-wrap; font-size:0.73rem; line-height:1.5; padding:10px; border-radius:8px; max-height:46vh; overflow:auto; margin-bottom:10px;"></pre>
-      <div style="display:flex; gap:8px;">
-        <button type="button" class="btn-emerald" style="flex:1;" onclick="copyKotakPopupActiveText()">📋 Copy to Clipboard</button>
+
+      <div id="pop-kotak-exec-panel">
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <button type="button" id="sp-brk-kotak" class="btn-primary" style="flex:1; font-size:0.74rem; padding:6px 8px;" onclick="selectSpreadExecBroker('kotak')">🏦 Kotak Neo</button>
+          <button type="button" id="sp-brk-dhan" class="btn-secondary" style="flex:1; font-size:0.74rem; padding:6px 8px;" onclick="selectSpreadExecBroker('dhan')">⚡ DhanHQ</button>
+        </div>
+        <div id="sp-broker-conn-bar" style="font-size:0.71rem; padding:6px 8px; border-radius:7px; background:#f8fafc; border:1px solid #e2e8f0; margin-bottom:8px; line-height:1.4;"></div>
+        <div style="max-height:38vh; overflow-y:auto; padding-right:2px;">${legsHtml || '<div style="font-size:0.76rem;color:#64748b;padding:8px;">No legs loaded.</div>'}</div>
+        <div style="margin:7px 0; padding:6px 8px; background:#fffbeb; border:1px solid #fde68a; border-radius:7px; font-size:0.7rem; color:#92400e;">
+          <label style="display:flex; align-items:center; gap:6px; font-weight:700; cursor:pointer; margin-bottom:4px;">
+            <input type="checkbox" id="sp-auto-sl-chk" checked />
+            Auto-place SL-LMT on SELL leg(s) after execution
+          </label>
+          <div>🛡️ <strong>Margin Safety:</strong> BUY hedge wing executes first; if BUY rejects, SELL leg is automatically aborted. API places individual NRML legs (not Spot Strategy Bot).</div>
+        </div>
+        <div id="sp-exec-log" style="display:none; font-family:ui-monospace,monospace; font-size:0.7rem; line-height:1.45; padding:8px; border-radius:7px; background:#0f172a; color:#e2e8f0; margin-bottom:8px; max-height:20vh; overflow-y:auto; white-space:pre-wrap;"></div>
+        <button type="button" id="sp-fire-btn" class="btn-emerald" style="width:100%; padding:9px 12px; font-size:0.8rem; font-weight:800;" onclick="executeSpreadOneTap()">⚡ Place Spread Legs (BUY First → SELL)</button>
+      </div>
+
+      <div id="pop-kotak-text-panel" style="display:none;">
+        <pre id="pop-kotak-code-view" style="white-space:pre-wrap; font-size:0.73rem; line-height:1.5; padding:10px; border-radius:8px; max-height:46vh; overflow:auto; margin-bottom:10px;"></pre>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn-emerald" style="flex:1;" onclick="copyKotakPopupActiveText()">📋 Copy to Clipboard</button>
+        </div>
       </div>
     `;
     document.getElementById("pop-kotak-code-view").textContent = blueprintText;
-    window._piaiPopupKotakTab = "bp";
+    selectSpreadExecBroker(window._piaiSpreadBroker);
+    switchKotakPopupTab(sortedLegs.length ? "ex" : "bp");
     m.classList.add("open");
+  }
+
+  function selectSpreadExecBroker(brk) {
+    window._piaiSpreadBroker = brk === "dhan" ? "dhan" : "kotak";
+    const bk = document.getElementById("sp-brk-kotak");
+    const bd = document.getElementById("sp-brk-dhan");
+    if (bk) bk.className = window._piaiSpreadBroker === "kotak" ? "btn-primary" : "btn-secondary";
+    if (bd) bd.className = window._piaiSpreadBroker === "dhan" ? "btn-primary" : "btn-secondary";
+    document.querySelectorAll(".sp-dhan-sec-wrap").forEach(el => {
+      el.style.display = window._piaiSpreadBroker === "dhan" ? "flex" : "none";
+    });
+    const bar = document.getElementById("sp-broker-conn-bar");
+    const btn = document.getElementById("sp-fire-btn");
+    if (window._piaiSpreadBroker === "kotak") {
+      let k = {}; try { k = JSON.parse(safeGetStorage("piai_kotak_creds_v1", "{}") || "{}"); } catch (_) {}
+      if (bar) bar.innerHTML = (k.sessionAuth && k.sessionSid)
+        ? `<span style="color:#047857;font-weight:800;">🟢 Kotak Neo Ready</span> (${k.ucc || 'UCC'}) · Verify exact NSE symbol format before firing.`
+        : `<span style="color:#b45309;font-weight:800;">⚠️ Kotak Neo not logged in.</span> Authenticate TOTP+MPIN in <a href="index_admin.html" style="color:#1d4ed8;font-weight:800;">⚙️ Admin → Broker APIs</a>.`;
+      if (btn) btn.textContent = "⚡ Execute Spread in Kotak Neo (BUY First → SELL)";
+    } else {
+      let d = {}; try { d = JSON.parse(safeGetStorage("piai_dhan_creds_v3", "{}") || "{}"); } catch (_) {}
+      if (bar) bar.innerHTML = (d.accessToken && d.clientId)
+        ? `<span style="color:#047857;font-weight:800;">🟢 DhanHQ Ready</span> (ID: ${d.clientId}) · Ensure numeric Security IDs are filled.`
+        : `<span style="color:#b45309;font-weight:800;">⚠️ DhanHQ token missing.</span> Save credentials in <a href="index_admin.html" style="color:#1d4ed8;font-weight:800;">⚙️ Admin → Broker APIs</a>.`;
+      if (btn) btn.textContent = "⚡ Execute Spread in DhanHQ (BUY First → SELL)";
+    }
+  }
+
+  async function executeSpreadOneTap() {
+    const legs = window._piaiSpreadLegs || [];
+    const logEl = document.getElementById("sp-exec-log");
+    const btn = document.getElementById("sp-fire-btn");
+    const brk = window._piaiSpreadBroker || "kotak";
+    const autoSl = !!document.getElementById("sp-auto-sl-chk")?.checked;
+    const workerBase = (safeGetStorage("piai_cf_worker_v4", "") || "").trim();
+    const log = (msg) => {
+      if (!logEl) return;
+      logEl.style.display = "";
+      logEl.textContent += (logEl.textContent ? "\n" : "") + msg;
+      logEl.scrollTop = logEl.scrollHeight;
+    };
+    if (logEl) { logEl.textContent = ""; logEl.style.display = ""; }
+    if (!legs.length) { log("🔴 No legs to execute."); return; }
+    if (!workerBase) { log("🔴 Save Cloudflare Worker URL in ⚙️ Admin first."); return; }
+
+    const resolved = legs.map((leg, i) => ({
+      ...leg,
+      ts: (document.getElementById(`sp-leg-ts-${i}`)?.value || leg.kotakSymbol || "").trim().toUpperCase(),
+      pr: Number(document.getElementById(`sp-leg-pr-${i}`)?.value || leg.limit || 0),
+      secId: (document.getElementById(`sp-leg-sec-${i}`)?.value || leg.dhanSecId || "").trim(),
+      slTrig: Number(document.getElementById(`sp-leg-sltrig-${i}`)?.value || leg.slTrig || 0),
+      slLim: Number(document.getElementById(`sp-leg-sllim-${i}`)?.value || leg.slLim || 0)
+    }));
+
+    const summary = resolved.map((l, i) => `${i + 1}. ${l.side} ${l.qty} ${l.ts} @ ₹${l.pr}`).join("\n");
+    if (!confirm(`Confirm LIVE ${brk.toUpperCase()} Spread Execution?\n\n${summary}\n\nBUY hedge wings execute FIRST.`)) {
+      log("⚪ Cancelled by user.");
+      return;
+    }
+
+    const postViaWorker = async (targetUrl, bodyStr, qpObj) => {
+      const baseW = workerBase.includes("?url=") ? workerBase : workerBase.replace(/\/$/, "") + "/?url=";
+      const qp = Object.entries(qpObj || {}).filter(([, v]) => v).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
+      const resp = await fetch(`${baseW}${encodeURIComponent(targetUrl)}${qp ? "&" + qp : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=UTF-8", "Accept": "application/json" },
+        body: bodyStr
+      });
+      const raw = await resp.text();
+      let json = null; try { json = JSON.parse(raw); } catch (_) {}
+      return { ok: resp.ok, status: resp.status, json, raw };
+    };
+
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Executing Legs..."; }
+    try {
+      if (brk === "kotak") {
+        let k = {}; try { k = JSON.parse(safeGetStorage("piai_kotak_creds_v1", "{}") || "{}"); } catch (_) {}
+        if (!k.sessionAuth || !k.sessionSid) { log("🔴 Kotak session missing. Login via ⚙️ Admin → Broker APIs."); return; }
+        const placeUrl = `${(k.baseUrl || "https://gw-napi.kotaksecurities.com").replace(/\/$/, "")}/quick/order/rule/ms/place`;
+        const kQp = { hdr_auth: k.sessionAuth, hdr_sid: k.sessionSid, hdr_neokey: "neotradeapi", hdr_authorization: k.consumerKey || "", hdr_ct: "application/x-www-form-urlencoded" };
+
+        for (let i = 0; i < resolved.length; i++) {
+          const leg = resolved[i];
+          const jData = {
+            am: "NO", dq: "0", es: "nse_fo", mp: "0", pc: "NRML", pf: "N",
+            pr: String(leg.pr), pt: "L", qt: String(leg.qty), rt: "DAY",
+            tp: "0", ts: leg.ts, tt: leg.side === "BUY" ? "B" : "S"
+          };
+          log(`⏳ Leg ${i + 1}/${resolved.length}: Kotak ${leg.side} ${leg.qty} ${leg.ts} @ ₹${leg.pr}...`);
+          const res = await postViaWorker(placeUrl, "jData=" + encodeURIComponent(JSON.stringify(jData)), kQp);
+          const oid = res.json?.nOrdNo || res.json?.data?.nOrdNo;
+          if (!res.ok || (res.json?.stat && res.json.stat !== "Ok") || !oid) {
+            log(`🔴 Leg ${i + 1} REJECTED (HTTP ${res.status}): ${res.json?.emsg || res.json?.message || res.raw.slice(0, 160)}`);
+            if (leg.side === "BUY") {
+              log("🛑 SAFETY ABORT: BUY hedge wing failed — SELL leg will NOT be placed!");
+              return;
+            }
+          } else {
+            log(`✅ Leg ${i + 1} PLACED — Order #${oid}`);
+            if (leg.side === "BUY") await new Promise(r => setTimeout(r, 1200));
+            if (leg.side === "SELL" && autoSl && leg.slTrig > 0) {
+              await new Promise(r => setTimeout(r, 700));
+              const slData = {
+                am: "NO", dq: "0", es: "nse_fo", mp: "0", pc: "NRML", pf: "N",
+                pr: String(leg.slLim || (leg.slTrig + 4)), pt: "SL", qt: String(leg.qty),
+                rt: "DAY", tp: String(leg.slTrig), ts: leg.ts, tt: "B"
+              };
+              log(`⏳ Placing SL-LMT on ${leg.ts} (Trig ₹${leg.slTrig} / Lim ₹${slData.pr})...`);
+              const rSl = await postViaWorker(placeUrl, "jData=" + encodeURIComponent(JSON.stringify(slData)), kQp);
+              const slId = rSl.json?.nOrdNo || rSl.json?.data?.nOrdNo;
+              if (rSl.ok && slId) log(`✅ SL-LMT PLACED — Order #${slId}`);
+              else log(`⚠️ SL-LMT warning: ${rSl.json?.emsg || rSl.raw.slice(0, 130)}`);
+            }
+          }
+        }
+      } else {
+        let d = {}; try { d = JSON.parse(safeGetStorage("piai_dhan_creds_v3", "{}") || "{}"); } catch (_) {}
+        if (!d.accessToken || !d.clientId) { log("🔴 Dhan credentials missing. Save in ⚙️ Admin → Broker APIs."); return; }
+        const dQp = { dhan_tok: d.accessToken, dhan_cid: d.clientId, hdr_ct: "application/json" };
+        for (let i = 0; i < resolved.length; i++) {
+          const leg = resolved[i];
+          if (!leg.secId || isNaN(Number(leg.secId))) {
+            log(`🔴 Leg ${i + 1} missing numeric Dhan Security ID for ${leg.ts}. Pull Option Chain first or enter ID.`);
+            if (leg.side === "BUY") { log("🛑 SAFETY ABORT: BUY wing missing ID."); return; }
+            continue;
+          }
+          const payload = {
+            dhanClientId: String(d.clientId),
+            correlationId: `piai-sp-${i}-${Date.now()}`.slice(0, 30),
+            transactionType: leg.side,
+            exchangeSegment: "NSE_FNO",
+            productType: "MARGIN",
+            orderType: "LIMIT",
+            validity: "DAY",
+            securityId: String(leg.secId),
+            quantity: Number(leg.qty),
+            disclosedQuantity: 0,
+            price: Number(leg.pr),
+            triggerPrice: 0,
+            afterMarketOrder: false
+          };
+          log(`⏳ Leg ${i + 1}/${resolved.length}: Dhan ${leg.side} ${leg.qty} ${leg.ts} (ID ${leg.secId}) @ ₹${leg.pr}...`);
+          const res = await postViaWorker("https://api.dhan.co/v2/orders", JSON.stringify(payload), dQp);
+          if (!res.ok || !res.json?.orderId) {
+            log(`🔴 Leg ${i + 1} REJECTED (HTTP ${res.status}): ${res.json?.errorMessage || res.raw.slice(0, 160)}`);
+            if (leg.side === "BUY") { log("🛑 SAFETY ABORT: BUY wing failed — SELL leg aborted!"); return; }
+          } else {
+            log(`✅ Leg ${i + 1} PLACED — Dhan Order #${res.json.orderId} (${res.json.orderStatus || "PENDING"})`);
+            if (leg.side === "BUY") await new Promise(r => setTimeout(r, 1200));
+            if (leg.side === "SELL" && autoSl && leg.slTrig > 0) {
+              await new Promise(r => setTimeout(r, 700));
+              const slPayload = {
+                ...payload,
+                correlationId: `piai-sl-${i}-${Date.now()}`.slice(0, 30),
+                transactionType: "BUY",
+                orderType: "STOP_LOSS",
+                price: Number(leg.slLim || (leg.slTrig + 4)),
+                triggerPrice: Number(leg.slTrig)
+              };
+              const rSl = await postViaWorker("https://api.dhan.co/v2/orders", JSON.stringify(slPayload), dQp);
+              if (rSl.ok && rSl.json?.orderId) log(`✅ SL-LMT PLACED — Order #${rSl.json.orderId}`);
+              else log(`⚠️ SL-LMT warning: ${rSl.json?.errorMessage || rSl.raw.slice(0, 130)}`);
+            }
+          }
+        }
+      }
+      log("🏁 Sequence complete. Verify live fills in your broker Orders tab!");
+    } catch (e) {
+      log(`🔴 Error: ${e.message || e}`);
+    } finally {
+      if (btn) { btn.disabled = false; selectSpreadExecBroker(brk); }
+    }
   }
 
   function switchKotakPopupTab(tab) {
     window._piaiPopupKotakTab = tab;
+    const execPanel = document.getElementById("pop-kotak-exec-panel");
+    const textPanel = document.getElementById("pop-kotak-text-panel");
     const pre = document.getElementById("pop-kotak-code-view");
+    const bEx = document.getElementById("pop-kotak-tab-ex");
     const bBp = document.getElementById("pop-kotak-tab-bp");
     const bPy = document.getElementById("pop-kotak-tab-py");
-    if (pre) pre.textContent = tab === "py" ? (window._piaiPopupKotakPy || "") : (window._piaiPopupKotakBp || "");
+    if (execPanel) execPanel.style.display = tab === "ex" ? "" : "none";
+    if (textPanel) textPanel.style.display = tab === "ex" ? "none" : "";
+    if (pre && tab !== "ex") pre.textContent = tab === "py" ? (window._piaiPopupKotakPy || "") : (window._piaiPopupKotakBp || "");
+    if (bEx) bEx.className = tab === "ex" ? "btn-primary" : "btn-secondary";
     if (bBp) bBp.className = tab === "bp" ? "btn-primary" : "btn-secondary";
     if (bPy) bPy.className = tab === "py" ? "btn-primary" : "btn-secondary";
   }
@@ -5560,7 +5810,32 @@
     refreshKotakNeoHedgeBridge(tierIdx);
     const bp = document.getElementById("box-kotak-strategy-bot-blueprint")?.textContent || "";
     const py = document.getElementById("box-kotak-python-algo")?.textContent || "";
-    openKotakBlueprintPopup("🏦 Kotak Neo: Portfolio Hedge Blueprint", bp, py);
+    const tiers = window._computedOtmHedgeTiers || [];
+    const c = tiers[tierIdx] || tiers[0];
+    const legs = [];
+    if (c) {
+      legs.push({
+        side: "BUY",
+        kotakSymbol: `${c.uKey}${c.expInfo.compact}${c.strike}PE`,
+        qty: c.totalQty,
+        lots: c.lots,
+        limit: +((c.longPrem || c.prem) * 1.02).toFixed(1),
+        slTrig: 0, slLim: 0,
+        dhanSecId: c.securityId || ""
+      });
+      if (c.isSpread && c.shortStrike) {
+        legs.push({
+          side: "SELL",
+          kotakSymbol: `${c.uKey}${c.expInfo.compact}${c.shortStrike}PE`,
+          qty: c.totalQty,
+          lots: c.lots,
+          limit: Math.max(0.5, +((c.shortPrem || 0) * 0.98).toFixed(1)),
+          slTrig: 0, slLim: 0,
+          dhanSecId: c.shortSecurityId || ""
+        });
+      }
+    }
+    openKotakBlueprintPopup("⚡ 1-Tap Execute: Portfolio Hedge", bp, py, legs);
   }
 
   function refreshKotakNeoHedgeBridge(tierIdx = 0) {
@@ -5616,7 +5891,25 @@
     refreshKotakNeoStrategyBridge(planIdx);
     const bp = document.getElementById("box-kotak-strategy-bot-blueprint")?.textContent || "";
     const py = document.getElementById("box-kotak-python-algo")?.textContent || "";
-    openKotakBlueprintPopup("🏦 Kotak Neo: ₹5L Option Selling Strategy Bot", bp, py);
+    const plans = window._computedSellerPlans || [];
+    const p = plans[planIdx] || plans[0];
+    const legs = (p && Array.isArray(p.legs)) ? p.legs.map(l => {
+      const isSell = l.side === "SELL";
+      const lim = isSell ? Math.max(0.5, +(l.prem * 0.985).toFixed(1)) : +(l.prem * 1.02).toFixed(1);
+      const slTrig = isSell ? +(l.prem * 2.0).toFixed(1) : 0;
+      const slLim = isSell ? +(slTrig + 4).toFixed(1) : 0;
+      return {
+        side: l.side,
+        kotakSymbol: `${p.uKey}${p.expInfo.compact}${l.strike}${l.optType}`,
+        qty: p.totalQty,
+        lots: p.lots,
+        limit: lim,
+        slTrig,
+        slLim,
+        dhanSecId: l.securityId || ""
+      };
+    }) : [];
+    openKotakBlueprintPopup("⚡ 1-Tap Execute: Option Selling Spread", bp, py, legs);
   }
 
   function refreshKotakNeoStrategyBridge(planIdx = 0) {
