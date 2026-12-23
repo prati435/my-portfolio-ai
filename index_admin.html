@@ -1354,6 +1354,7 @@
         </div>
         
         <button type="button" class="btn-primary" onclick="verifyFeedAndDhanDiagnostics('dhan-status-msg')">🔍 Verify Worker &amp; Active Brokers</button>
+            <button type="button" class="btn-secondary" onclick="testNseMcpDiagnostics('dhan-status-msg')">🏛️ Test NSE MCP</button>
       </div>
 
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
@@ -5732,6 +5733,29 @@
     }
     if (box) {
       box.innerHTML = `Active Feed: <strong>${lastSyncTelemetry.activeSource}</strong> · Last Sync: <strong>${lastSyncTelemetry.lastRun}</strong> · Indices: ${lastSyncTelemetry.indicesOk}/7 · Stocks: ${lastSyncTelemetry.stocksOk}/${holdings.length}`;
+    }
+  }
+
+  async function testNseMcpDiagnostics(targetElId) {
+    const out = document.getElementById(targetElId);
+    const workerUrl = ((document.getElementById("dhan-proxy-url")?.value || "") || (document.getElementById("cf-worker-url-input")?.value || "") || safeGetStorage(STORAGE_KEY_WORKER, "")).trim().replace(/\?url=.*$/i, "").replace(/\/$/, "");
+    if (!workerUrl) {
+      if (out) out.innerHTML = '<span style="color:var(--red);">🔴 Save your Cloudflare Worker URL first.</span>';
+      return;
+    }
+    if (out) out.innerHTML = '⏳ Testing Official NSE MCP servers (<code>cmmkt</code> + <code>bhavcopy</code>) via Worker...';
+    try {
+      const [r1, r2] = await Promise.all([
+        fetch(`${workerUrl}/?piai_nse_mcp=1&server=cmmkt&action=list`).then(r => r.json()),
+        fetch(`${workerUrl}/?piai_nse_mcp=1&server=bhavcopy&action=list`).then(r => r.json())
+      ]);
+      const lines = [
+        r1.ok ? `🟢 <strong>NSE Live MCP (cmmkt):</strong> ONLINE (${(r1.tools || []).length} official tools)` : `🔴 <strong>NSE Live MCP (cmmkt):</strong> ${r1.error || 'Failed — re-paste updated Worker JS'}`,
+        r2.ok ? `🟢 <strong>NSE Bhavcopy MCP (5Y EOD):</strong> ONLINE (${(r2.tools || []).length} official tools)` : `🔴 <strong>NSE Bhavcopy MCP:</strong> ${r2.error || 'Failed — re-paste updated Worker JS'}`
+      ];
+      if (out) out.innerHTML = lines.join("<br>");
+    } catch (e) {
+      if (out) out.innerHTML = `<span style="color:var(--red);">🔴 NSE MCP test failed: ${e.message || e}</span>`;
     }
   }
 

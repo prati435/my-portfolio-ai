@@ -468,11 +468,29 @@
           <button type="button" class="btn btn-emerald" id="btn-refresh-now" onclick="runFullAnalysis(true)">🔄 Sync</button>
           <button type="button" class="btn btn-auto-on" id="btn-toggle-auto" onclick="toggleAutoRefresh()">⏱️ 60s</button>
           <button type="button" class="btn" id="btn-toggle-all-cards" onclick="toggleAllPlanCards()">➖ Collapse All</button>
-          <button type="button" class="btn" id="btn-copy-all" onclick="copyAllPlans()" title="Copy all plans">📋</button>
+          <button type="button" class="btn btn-blue" id="btn-nse-mcp" onclick="toggleNseMcpDrawer()">🏛️ NSE MCP</button>
+        <button type="button" class="btn" id="btn-copy-all" onclick="copyAllPlans()" title="Copy all plans">📋</button>
         </div>
       </div>
 
       <div id="worker-warning" class="warn-banner" style="display:none;"></div>
+    <section id="nse-mcp-drawer" style="display:none; background:#fff; border:1px solid #bfdbfe; border-radius:12px; padding:12px; margin-bottom:12px; box-shadow:0 2px 8px rgba(37,99,235,0.06);">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+        <strong style="font-size:0.86rem; color:#1e3a8a;">🏛️ Official NSE MCP Live Feed (mcp.nseindia.in)</strong>
+        <button type="button" class="btn" style="padding:3px 8px; font-size:0.72rem;" onclick="toggleNseMcpDrawer(false)">✕</button>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+        <button type="button" class="btn btn-blue" style="font-size:0.72rem; padding:6px 9px;" onclick="runNseMcpQuick('cmmkt','cm_get_live_indices',{})">📈 Live Indices</button>
+        <button type="button" class="btn btn-emerald" style="font-size:0.72rem; padding:6px 9px;" onclick="runNseMcpQuick('bhavcopy','get_market_mood',{})">🌡️ Market Mood</button>
+        <button type="button" class="btn" style="font-size:0.72rem; padding:6px 9px;" onclick="runNseMcpQuick('cmmkt','nse_get_gainers',{})">🚀 Top Gainers</button>
+        <button type="button" class="btn" style="font-size:0.72rem; padding:6px 9px;" onclick="runNseMcpQuick('cmmkt','',null,'list')">🧰 List Tools</button>
+      </div>
+      <div style="display:flex; gap:6px; margin-bottom:8px;">
+        <input id="nse-mcp-sym" type="text" placeholder="NSE Symbol (e.g. MARUTI, RELIANCE, TMPV)" style="flex:1; padding:7px 9px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.78rem; font-weight:700; text-transform:uppercase;" />
+        <button type="button" class="btn btn-blue" style="font-size:0.74rem; padding:7px 11px;" onclick="runNseMcpStockLookup()">🔍 Quote + Corp Actions</button>
+      </div>
+      <pre id="nse-mcp-out" style="white-space:pre-wrap; font-size:0.72rem; line-height:1.45; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:9px; max-height:34vh; overflow-y:auto; color:#0f172a; margin:0;">Tap any button above or enter a stock symbol to query official NSE MCP directly via your Cloudflare Worker.</pre>
+    </section>
 
       <div class="kpi-grid">
         <div class="kpi-box">
@@ -1248,7 +1266,67 @@
       }
     }
 
-    function startAutoTimer() {
+    function toggleNseMcpDrawer(forceState) {
+  const el = document.getElementById("nse-mcp-drawer");
+  if (!el) return;
+  const show = typeof forceState === "boolean" ? forceState : (el.style.display === "none");
+  el.style.display = show ? "" : "none";
+}
+
+async function callWorkerNseMcp(server, tool, argsObj, action = "call") {
+  const baseW = (getWorkerBaseUrl() || "").replace(/\?url=.*$/i, "").replace(/\/$/, "");
+  if (!baseW) throw new Error("Save your Cloudflare Worker URL in ⚙️ Admin first.");
+  const qs = new URLSearchParams({ piai_nse_mcp: "1", server, action });
+  if (tool) qs.set("tool", tool);
+  if (argsObj && Object.keys(argsObj).length) qs.set("args", JSON.stringify(argsObj));
+  const resp = await fetch(`${baseW}/?${qs.toString()}`);
+  return await resp.json();
+}
+
+async function runNseMcpQuick(server, tool, argsObj, action = "call") {
+  const out = document.getElementById("nse-mcp-out");
+  if (out) out.textContent = `⏳ Querying Official NSE MCP (${server}${tool ? " → " + tool : " → tools/list"})...`;
+  try {
+    const res = await callWorkerNseMcp(server, tool, argsObj || {}, action);
+    if (!res.ok) {
+      if (out) out.textContent = `🔴 NSE MCP Error: ${JSON.stringify(res.error || res, null, 2)}\n\n💡 Make sure you pasted the latest piai_cloudflare_worker.js into Cloudflare Workers.`;
+      return;
+    }
+    if (action === "list" && Array.isArray(res.tools)) {
+      if (out) out.textContent = `✅ Connected to ${res.endpoint} (${res.tools.length} tools):\n` + res.tools.map((t, i) => `${i + 1}. ${t.name} — ${t.description}`).join("\n");
+      return;
+    }
+    const text = res.contentText || JSON.stringify(res.data || res, null, 2);
+    if (out) out.textContent = `✅ Official NSE MCP (${server} · ${tool}):\n\n${text}`;
+  } catch (e) {
+    if (out) out.textContent = `🔴 ${e.message || e}`;
+  }
+}
+
+async function runNseMcpStockLookup() {
+  const sym = (document.getElementById("nse-mcp-sym")?.value || "").trim().toUpperCase();
+  const out = document.getElementById("nse-mcp-out");
+  if (!sym) { if (out) out.textContent = "⚠️ Enter an NSE symbol (e.g. MARUTI, RELIANCE, ITC)."; return; }
+  if (out) out.textContent = `⏳ Fetching Official NSE Quote + 52W Range + Corporate Actions for ${sym}...`;
+  try {
+    const [qRes, caRes] = await Promise.all([
+      callWorkerNseMcp("cmmkt", "cm_get_stock_quote", { symbol: sym }),
+      callWorkerNseMcp("bhavcopy", "get_corporate_actions", { symbol: sym })
+    ]);
+    const parts = [
+      `=== 🏛️ OFFICIAL NSE LIVE QUOTE (${sym}) ===`,
+      qRes.ok ? (qRes.contentText || JSON.stringify(qRes.data, null, 2)) : `Error: ${JSON.stringify(qRes.error || qRes)}`,
+      ``,
+      `=== 📅 CORPORATE ACTIONS (Dividends / Splits / Bonus) ===`,
+      caRes.ok ? (caRes.contentText || JSON.stringify(caRes.data, null, 2)) : `Error: ${JSON.stringify(caRes.error || caRes)}`
+    ];
+    if (out) out.textContent = parts.join("\n");
+  } catch (e) {
+    if (out) out.textContent = `🔴 ${e.message || e}`;
+  }
+}
+
+function startAutoTimer() {
       if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
       if (!autoRefreshOn) return;
       autoTimer = setInterval(() => {
