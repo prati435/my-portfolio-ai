@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#f8fafc" />
+  <title>PIAI — Official NSE MCP Intelligence Hub</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --blue: #2563eb;
+      --emerald: #059669;
+      --red: #dc2626;
+      --amber: #b45309;
+    }
+    * { box-sizing: border-box; }
+    html, body { max-width: 100vw; overflow-x: hidden; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: 48px;
+    }
+    /* Shared PIAI Top Nav */
+    .global-app-nav {
+      position: relative;
+      z-index: 900;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 10px;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    .global-nav-inner {
+      width: 100%;
+      max-width: 1120px;
+      min-width: 0;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .global-brand-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .global-brand-heading {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+    .global-nav-scroll {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding: 2px 0;
+    }
+    .app-nav-tab {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 9px;
+      padding: 5px 9px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .app-nav-tab.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+    .wrap {
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 12px 10px 24px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+      max-width: 100%;
+      overflow: hidden;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 9px;
+      padding: 7px 11px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-blue { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .btn-emerald { background: var(--emerald); color: #fff; border-color: var(--emerald); }
+    .btn-soft { background: var(--bg); color: var(--ink); border-color: var(--border); }
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .mcp-tab {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .mcp-tab.active {
+      background: #1e3a8a;
+      color: #fff;
+      border-color: #1e3a8a;
+    }
+    .sec-title {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--ink);
+      margin: 0 0 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .sub-lbl {
+      font-size: 0.65rem;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 5px;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .kpi {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 9px;
+      min-width: 0;
+    }
+    .kpi-l { font-size: 0.63rem; font-weight: 800; color: var(--muted); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi-v { font-size: 0.88rem; font-weight: 800; margin-top: 2px; }
+    .row-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 5px;
+      min-width: 0;
+    }
+    .row-card.clickable { cursor: pointer; }
+    .row-card.clickable:hover { border-color: var(--blue); }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 0.69rem;
+      font-weight: 800;
+      cursor: pointer;
+      color: var(--ink);
+    }
+    .chip.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .inp {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      background: var(--card);
+      color: var(--ink);
+    }
+    .pct-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 0.72rem;
+      white-space: nowrap;
+    }
+    .pct-pos { color: #059669; background: rgba(5, 150, 105, 0.12); }
+    .pct-neg { color: #dc2626; background: rgba(220, 38, 38, 0.12); }
+    .bar-track {
+      height: 8px;
+      border-radius: 99px;
+      background: rgba(220, 38, 38, 0.24);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: #059669;
+      border-radius: 99px;
+    }
+    .warn-box {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .tbl-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.71rem; }
+    th, td { padding: 6px 6px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    th { font-size: 0.64rem; color: var(--muted); text-transform: uppercase; font-weight: 800; }
+    .pane { display: none; }
+    .pane.active { display: block; }
+    .muted { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <nav class="global-app-nav">
+    <div class="global-nav-inner">
+      <div class="global-brand-row">
+        <span class="global-brand-heading">🏛️ PIAI — Official NSE MCP Hub</span>
+        <span id="nav-live-pill" style="font-size:0.69rem; font-weight:700; color:#047857; background:#ecfdf5; border:1px solid #a7f3d0; padding:2px 8px; border-radius:999px;">Ready</span>
+      </div>
+      <div class="global-nav-scroll">
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index_analyse.html')">🧠 Analyse</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index_orders.html')">📋 Orders &amp; GTT</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index_premarket.html')">🌅 Pulse</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index_algo.html')">🤖 Algo</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index_swing.html')">🚀 Swing</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html')">🎯 Options</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index_selling.html')">💰 Selling</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index_daily_target.html')">⚡ 2.5% Daily</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index_hedge.html')">🛡️ Hedge</button>
+        <button type="button" class="app-nav-tab active" onclick="navigateToModule('index_mcp.html')">🏛️ NSE MCP</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index_learn.html')">🎓 Learn</button>
+        <button type="button" class="app-nav-tab" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <div id="worker-warn" class="warn-box" style="display:none;"></div>
+
+    <!-- Top Header & Mode Tabs -->
+    <div class="card" style="padding:10px 12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+        <div>
+          <div style="font-size:0.92rem; font-weight:800;">Official NSE MCP Intelligence</div>
+          <div style="font-size:0.69rem; color:var(--muted);">Direct bridge to <code>mcp.nseindia.in</code> (Live Cash Market + 5Y Bhavcopy)</div>
+        </div>
+        <button type="button" class="btn btn-blue" onclick="refreshActiveTab()">🔄 Refresh</button>
+      </div>
+      <div class="tab-bar" style="margin-bottom:0;">
+        <button type="button" class="mcp-tab active" data-tab="pulse" onclick="switchMcpTab('pulse')">📈 Indices &amp; Mood</button>
+        <button type="button" class="mcp-tab" data-tab="movers" onclick="switchMcpTab('movers')">🚀 Movers &amp; Active</button>
+        <button type="button" class="mcp-tab" data-tab="stock" onclick="switchMcpTab('stock')">🔍 Stock 360°</button>
+        <button type="button" class="mcp-tab" data-tab="compare" onclick="switchMcpTab('compare')">⚔️ Compare &amp; Bulk</button>
+        <button type="button" class="mcp-tab" data-tab="tools" onclick="switchMcpTab('tools')">🧰 All Tools</button>
+      </div>
+    </div>
+
+    <!-- TAB 1: INDICES & MARKET MOOD -->
+    <section id="pane-pulse" class="pane active">
+      <div class="card">
+        <div class="sec-title">
+          <span>🌡️ Market Mood &amp; Breadth</span>
+          <button type="button" class="btn btn-soft" style="padding:4px 8px; font-size:0.69rem;" onclick="loadMarketMoodAndBreadth()">Reload</button>
+        </div>
+        <div id="out-mood" class="muted" style="font-size:0.75rem;">Loading NSE Market Mood &amp; Breadth...</div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">
+          <span>📈 Official Live Indices</span>
+          <button type="button" class="btn btn-soft" style="padding:4px 8px; font-size:0.69rem;" onclick="loadLiveIndices()">Reload</button>
+        </div>
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <input id="idx-filter" class="inp" type="text" placeholder="Filter indices (e.g. BANK, IT, AUTO, VIX, MIDCAP)" oninput="renderFilteredIndices()" />
+        </div>
+        <div id="out-indices" class="muted" style="font-size:0.75rem;">Loading live NSE indices...</div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MOVERS & MOST ACTIVE -->
+    <section id="pane-movers" class="pane">
+      <div class="card">
+        <div class="sec-title">
+          <span>🚀 Top Gainers &amp; Losers (Live)</span>
+          <span style="font-size:0.66rem; color:var(--muted);">Tap any stock for 360° Scan</span>
+        </div>
+        <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
+          <button type="button" class="chip active" data-seg="NIFTY" onclick="loadMovers('NIFTY', this)">NIFTY 50</button>
+          <button type="button" class="chip" data-seg="BANKNIFTY" onclick="loadMovers('BANKNIFTY', this)">BANKNIFTY</button>
+          <button type="button" class="chip" data-seg="NIFTYNEXT50" onclick="loadMovers('NIFTYNEXT50', this)">NEXT 50</button>
+          <button type="button" class="chip" data-seg="" onclick="loadMovers('', this)">ALL NSE</button>
+        </div>
+        <div id="out-movers" class="muted" style="font-size:0.75rem;">Tap a segment above to load live gainers &amp; losers.</div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">
+          <span>🔥 Most Active Stocks (Bhavcopy)</span>
+          <div style="display:flex; gap:5px;">
+            <button type="button" class="btn btn-soft" style="padding:4px 8px; font-size:0.69rem;" onclick="loadMostActive('value')">By Turnover</button>
+            <button type="button" class="btn btn-soft" style="padding:4px 8px; font-size:0.69rem;" onclick="loadMostActive('volume')">By Volume</button>
+          </div>
+        </div>
+        <div id="out-active" class="muted" style="font-size:0.75rem;">Loading most active stocks...</div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><span>📅 Historical Date Top Movers</span></div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+          <input id="hist-mover-date" class="inp" type="date" style="max-width:165px;" />
+          <button type="button" class="btn btn-emerald" onclick="loadHistoricalMovers('gain')">🟢 Date Gainers</button>
+          <button type="button" class="btn" style="color:#dc2626; border-color:#fecaca;" onclick="loadHistoricalMovers('loss')">🔴 Date Losers</button>
+        </div>
+        <div id="out-hist-movers" class="muted" style="font-size:0.74rem;">Pick a date (or leave blank for latest EOD) and tap Gainers or Losers.</div>
+      </div>
+    </section>
+
+    <!-- TAB 3: STOCK 360° RESEARCH -->
+    <section id="pane-stock" class="pane">
+      <div class="card">
+        <div class="sec-title"><span>🔍 Stock 360° Deep-Dive</span></div>
+        <div style="display:flex; gap:6px; margin-bottom:7px;">
+          <input id="stock-sym" class="inp" type="text" placeholder="NSE Symbol or Company Name (e.g. TMPV, MARUTI, TATA)" style="text-transform:uppercase;" onkeydown="if(event.key==='Enter')runStock360()" />
+          <button type="button" class="btn btn-blue" onclick="runStock360()">🔍 360° Scan</button>
+          <button type="button" class="btn btn-soft" onclick="runSymbolSearch()">🔎 Search</button>
+        </div>
+        <div id="portfolio-chips-wrap" style="margin-bottom:8px; display:none;">
+          <div class="sub-lbl">Your Portfolio Quick-Pick</div>
+          <div id="portfolio-chips" style="display:flex; gap:5px; flex-wrap:wrap;"></div>
+        </div>
+        <div id="out-stock-360" class="muted" style="font-size:0.75rem;">Enter any NSE symbol (or tap a portfolio chip above) to run Live Quote + 52W Range + 20/50/200 SMA + Volume Spikes + 5Y Corporate Actions in one shot.</div>
+      </div>
+
+      <div class="card" id="card-stock-extra" style="display:none;">
+        <div class="sec-title">
+          <span>📜 History &amp; Specific Date Close</span>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-soft" style="padding:4px 8px; font-size:0.69rem;" onclick="loadStockHistory(1)">1M OHLCV</button>
+            <button type="button" class="btn btn-soft" style="padding:4px 8px; font-size:0.69rem;" onclick="loadStockHistory(3)">3M OHLCV</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+          <input id="stock-ltp-date" class="inp" type="date" style="max-width:165px;" />
+          <button type="button" class="btn btn-soft" onclick="loadStockDateClose()">📅 Close on Date</button>
+        </div>
+        <div id="out-stock-extra" class="muted" style="font-size:0.74rem;">Tap 1M/3M OHLCV or pick a date to inspect historical close.</div>
+      </div>
+    </section>
+
+    <!-- TAB 4: COMPARE & BULK WATCHLIST -->
+    <section id="pane-compare" class="pane">
+      <div class="card">
+        <div class="sec-title"><span>⚔️ Compare Stocks &amp; Bulk EOD Snapshot</span></div>
+        <div class="sub-lbl">Quick Presets</div>
+        <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
+          <button type="button" class="chip" onclick="setComparePreset('PORTFOLIO')">💼 My Top 8 Holdings</button>
+          <button type="button" class="chip" onclick="setComparePreset('MARUTI,TMPV,M&M,BAJAJ-AUTO,EICHERMOT')">🚗 Auto</button>
+          <button type="button" class="chip" onclick="setComparePreset('TCS,INFY,HCLTECH,WIPRO,TECHM')">💻 IT</button>
+          <button type="button" class="chip" onclick="setComparePreset('HDFCBANK,ICICIBANK,SBIN,KOTAKBANK,AXISBANK')">🏦 Banks</button>
+          <button type="button" class="chip" onclick="setComparePreset('HAL,BEL,MAZDOCK,BDL,COCHINSHIP')">🛡️ Defence</button>
+        </div>
+        <div style="display:flex; gap:6px; margin-bottom:7px;">
+          <input id="cmp-syms" class="inp" type="text" value="MARUTI,TMPV,M&M,BAJAJ-AUTO" placeholder="Comma-separated symbols (up to 10)" style="text-transform:uppercase;" />
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:9px;">
+          <span class="sub-lbl" style="margin:0;">Period:</span>
+          <button type="button" class="chip" data-m="1" onclick="setCompareMonths(1,this)">1M</button>
+          <button type="button" class="chip" data-m="3" onclick="setCompareMonths(3,this)">3M</button>
+          <button type="button" class="chip active" data-m="6" onclick="setCompareMonths(6,this)">6M</button>
+          <button type="button" class="chip" data-m="12" onclick="setCompareMonths(12,this)">1Y</button>
+          <button type="button" class="chip" data-m="24" onclick="setCompareMonths(24,this)">2Y</button>
+          <button type="button" class="btn btn-blue" onclick="runCompareStocks()">⚔️ Compare Returns</button>
+          <button type="button" class="btn btn-emerald" onclick="runBulkQuote()">📋 Bulk EOD Quotes</button>
+        </div>
+        <div id="out-compare" class="muted" style="font-size:0.75rem;">Tap Compare Returns or Bulk EOD Quotes to benchmark stocks side-by-side.</div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ALL TOOLS & SEGMENTS -->
+    <section id="pane-tools" class="pane">
+      <div class="card">
+        <div class="sec-title">
+          <span>📡 Live Feed Freshness &amp; Segment Listings</span>
+          <button type="button" class="btn btn-soft" style="padding:4px 8px; font-size:0.69rem;" onclick="loadFeedStatus()">Check Status</button>
+        </div>
+        <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
+          <button type="button" class="btn btn-soft" onclick="runSegmentListing('cm_get_equity_stocks','Equities (EQ)')">📊 Equities</button>
+          <button type="button" class="btn btn-soft" onclick="runSegmentListing('cm_get_sme_stocks','SME Segment')">🏢 SME</button>
+          <button type="button" class="btn btn-soft" onclick="runSegmentListing('cm_get_bond_stocks','Bonds / SGB / REITs')">🏛️ Bonds &amp; SGBs</button>
+          <button type="button" class="btn btn-soft" onclick="runSegmentListing('cm_get_call_auction_stocks','Call Auction')">🔔 Call Auction</button>
+        </div>
+        <div id="out-segments" class="muted" style="font-size:0.74rem;">Tap Check Status or any NSE segment above.</div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">
+          <span>🧰 Interactive Catalog (All NSE MCP Tools)</span>
+          <button type="button" class="btn btn-blue" style="padding:4px 9px; font-size:0.7rem;" onclick="loadAllToolsCatalog()">Reload Catalog</button>
+        </div>
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <input id="tool-runner-sym" class="inp" type="text" value="RELIANCE" placeholder="Default symbol for tool runs (e.g. RELIANCE, TMPV)" style="text-transform:uppercase;" />
+        </div>
+        <div id="out-tool-result" style="display:none; margin-bottom:10px; padding:10px; background:var(--bg); border:1px solid #bfdbfe; border-radius:10px;"></div>
+        <div id="out-tools-list" class="muted" style="font-size:0.74rem;">Loading all live tools from cmmkt &amp; bhavcopy...</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const WORKER_KEY = "piai_cf_worker_v4";
+    const STATE_KEY = "piai_dynamic_state_v4";
+    let activeTab = "pulse";
+    let cachedIndexRows = [];
+    let cachedIndexRaw = null;
+    let compareMonths = 6;
+    let loadedTabs = {};
+
+    function navigateToModule(file) {
+      window.location.href = file;
+    }
+
+    function getWorkerBaseUrl() {
+      const raw = (localStorage.getItem(WORKER_KEY) || "").trim();
+      return raw.replace(/\?url=.*$/i, "").replace(/\/$/, "");
+    }
+
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function num(v, dec = 2) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return "—";
+      return n.toLocaleString("en-IN", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
+
+    function compact(v) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return "—";
+      if (Math.abs(n) >= 1e7) return (n / 1e7).toFixed(2) + " Cr";
+      if (Math.abs(n) >= 1e5) return (n / 1e5).toFixed(2) + " L";
+      if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(1) + "K";
+      return n.toLocaleString("en-IN");
+    }
+
+    function pctBadge(v) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return `<span class="muted" style="font-weight:700;">—</span>`;
+      const pos = n >= 0;
+      return `<span class="pct-pill ${pos ? "pct-pos" : "pct-neg"}">${pos ? "+" : ""}${n.toFixed(2)}%</span>`;
+    }
+
+    function rawToggle(obj) {
+      const txt = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
+      return `<details style="margin-top:8px; border-top:1px solid var(--border); padding-top:6px;">
+        <summary style="cursor:pointer; font-size:0.67rem; color:var(--muted); font-weight:700;">View Raw JSON</summary>
+        <pre style="white-space:pre-wrap; word-break:break-all; font-size:0.65rem; line-height:1.35; margin:6px 0 0; color:var(--muted);">${esc(txt)}</pre>
+      </details>`;
+    }
+
+    function setPill(txt, ok = true) {
+      const p = document.getElementById("nav-live-pill");
+      if (!p) return;
+      p.textContent = txt;
+      p.style.color = ok ? "#047857" : "#b91c1c";
+      p.style.background = ok ? "#ecfdf5" : "#fef2f2";
+      p.style.borderColor = ok ? "#a7f3d0" : "#fecaca";
+    }
+
+    async function callMcp(server, tool, argsObj, action = "call") {
+      const base = getWorkerBaseUrl();
+      if (!base) {
+        const w = document.getElementById("worker-warn");
+        if (w) {
+          w.style.display = "block";
+          w.innerHTML = `⚠️ Cloudflare Worker URL not saved yet. Go to <b>⚙️ Admin</b> and save your Worker URL first.`;
+        }
+        throw new Error("Cloudflare Worker URL not configured in Admin.");
+      }
+      const qs = new URLSearchParams({ piai_nse_mcp: "1", server, action });
+      if (tool) qs.set("tool", tool);
+      if (argsObj && Object.keys(argsObj).length) qs.set("args", JSON.stringify(argsObj));
+      const resp = await fetch(`${base}/?${qs.toString()}`);
+      return await resp.json();
+    }
+
+    function parsePayload(res) {
+      if (res && res.data && typeof res.data === "object") return res.data;
+      if (res && typeof res.contentText === "string") {
+        const t = res.contentText.trim();
+        if (t.startsWith("{") || t.startsWith("[")) {
+          try { return JSON.parse(t); } catch (_) {}
+        }
+      }
+      return null;
+    }
+
+    function labelize(k) {
+      return String(k || "").replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/\b\w/g, c => c.toUpperCase());
+    }
+
+    // Universal smart card renderer so NO tool ever dumps raw JSON as primary view
+    function renderSmartCards(title, data) {
+      if (data == null) return `<div class="muted">No data returned.</div>`;
+      if (typeof data !== "object") {
+        return `<div class="kpi"><div class="kpi-l">${esc(title)}</div><div class="kpi-v">${esc(data)}</div></div>`;
+      }
+      const scalars = [], arrays = [], nested = [];
+      if (Array.isArray(data)) arrays.push(["Items", data]);
+      else {
+        for (const [k, v] of Object.entries(data)) {
+          if (v == null || typeof v !== "object") scalars.push([k, v]);
+          else if (Array.isArray(v)) arrays.push([k, v]);
+          else nested.push([k, v]);
+        }
+      }
+      let out = `<div style="font-size:0.78rem; font-weight:800; color:#059669; margin-bottom:6px;">${esc(title)}</div>`;
+      if (scalars.length) {
+        out += `<div class="grid-2" style="margin-bottom:8px;">` +
+          scalars.slice(0, 12).map(([k, v]) => `<div class="kpi"><div class="kpi-l">${esc(labelize(k))}</div><div class="kpi-v" style="font-size:0.78rem; word-break:break-word;">${typeof v === "number" ? num(v, Number.isInteger(v) ? 0 : 2) : esc(v)}</div></div>`).join("") +
+          `</div>`;
+      }
+      for (const [k, obj] of nested.slice(0, 4)) {
+        const entries = Object.entries(obj).filter(([, vv]) => vv == null || typeof vv !== "object");
+        if (entries.length) {
+          out += `<div class="kpi" style="margin-bottom:6px;"><div class="kpi-l" style="color:#2563eb; margin-bottom:4px;">${esc(labelize(k))}</div><div class="grid-2">` +
+            entries.slice(0, 10).map(([ek, ev]) => `<div style="font-size:0.71rem;"><span class="muted">${esc(labelize(ek))}:</span> <strong>${typeof ev === "number" ? num(ev, Number.isInteger(ev) ? 0 : 2) : esc(ev)}</strong></div>`).join("") +
+            `</div></div>`;
+        }
+      }
+      for (const [k, arr] of arrays.slice(0, 2)) {
+        if (!arr.length) continue;
+        out += `<div class="sub-lbl" style="margin-top:6px;">${esc(labelize(k))} (${arr.length})</div>`;
+        if (typeof arr[0] !== "object") {
+          out += `<div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:6px;">` +
+            arr.slice(0, 25).map(v => `<button type="button" class="chip" onclick="jumpToStock('${esc(v)}')">${esc(v)}</button>`).join("") +
+            `</div>`;
+        } else {
+          out += arr.slice(0, 15).map(r => {
+            const sym = r.symbol || r.SYMBOL || r.index || r.indexName || r.name || "";
+            const price = r.ltp ?? r.lastTradedPrice ?? r.last ?? r.close ?? r.last_close ?? r.end_price;
+            const pct = r.perChange ?? r.percentChange ?? r.pChange ?? r.pct_change ?? r.change_pct ?? r.return_pct;
+            if (sym && (price != null || pct != null)) {
+              return `<div class="row-card ${r.symbol ? "clickable" : ""}" ${r.symbol ? `onclick="jumpToStock('${esc(r.symbol)}')"` : ""}>
+                <strong style="font-size:0.76rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(sym)}</strong>
+                <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                  ${price != null ? `<span style="font-size:0.75rem; font-weight:700;">₹${num(price, 2)}</span>` : ""}
+                  ${pct != null ? pctBadge(pct) : ""}
+                </div>
+              </div>`;
+            }
+            const pairs = Object.entries(r).filter(([, vv]) => vv != null && typeof vv !== "object").slice(0, 6);
+            return `<div class="kpi" style="margin-bottom:4px; font-size:0.71rem;">` +
+              pairs.map(([pk, pv]) => `<span style="margin-right:8px;"><span class="muted">${esc(labelize(pk))}:</span> <strong>${typeof pv === "number" ? num(pv, Number.isInteger(pv) ? 0 : 2) : esc(pv)}</strong></span>`).join("") +
+              `</div>`;
+          }).join("");
+        }
+      }
+      return out + rawToggle(data);
+    }
+
+    function switchMcpTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".mcp-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".pane").forEach(p => p.classList.toggle("active", p.id === "pane-" + tab));
+      if (!loadedTabs[tab]) {
+        loadedTabs[tab] = true;
+        if (tab === "pulse") { loadMarketMoodAndBreadth(); loadLiveIndices(); }
+        if (tab === "movers") { loadMovers("NIFTY"); loadMostActive("value"); }
+        if (tab === "tools") { loadFeedStatus(); loadAllToolsCatalog(); }
+      }
+    }
+
+    function refreshActiveTab() {
+      loadedTabs[activeTab] = true;
+      if (activeTab === "pulse") { loadMarketMoodAndBreadth(); loadLiveIndices(); }
+      else if (activeTab === "movers") { loadMovers("NIFTY"); loadMostActive("value"); }
+      else if (activeTab === "stock") { runStock360(); }
+      else if (activeTab === "compare") { runCompareStocks(); }
+      else if (activeTab === "tools") { loadFeedStatus(); loadAllToolsCatalog(); }
+    }
+
+    function jumpToStock(sym) {
+      const clean = String(sym || "").trim().toUpperCase();
+      if (!clean) return;
+      document.getElementById("stock-sym").value = clean;
+      switchMcpTab("stock");
+      runStock360();
+    }
+
+    // ===== TAB 1: MARKET MOOD, BREADTH & LIVE INDICES =====
+    async function loadMarketMoodAndBreadth() {
+      const out = document.getElementById("out-mood");
+      out.innerHTML = `<div class="muted">⏳ Fetching Official NSE Market Mood &amp; Breadth...</div>`;
+      setPill("Syncing...");
+      try {
+        const [mRes, bRes] = await Promise.all([
+          callMcp("bhavcopy", "get_market_mood", {}),
+          callMcp("bhavcopy", "get_market_breadth", { date: "today" })
+        ]);
+        const d = parsePayload(mRes);
+        const br = parsePayload(bRes);
+        if (!mRes.ok || !d) {
+          out.innerHTML = `<div style="color:#dc2626; font-weight:700;">🔴 Could not load Market Mood: ${esc(JSON.stringify(mRes.error || mRes))}</div>`;
+          setPill("Error", false);
+          return;
+        }
+        const vix = d.vix || d.india_vix || {};
+        const bench = d.benchmarks || {};
+        const benchHtml = Object.entries(bench).map(([k, item]) => `<div class="kpi">
+          <div class="kpi-l">${esc(k)}</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; margin-top:3px;">
+            <strong style="font-size:0.84rem;">${num(item.close ?? item.last ?? item.value, 2)}</strong>
+            ${pctBadge(item.change_pct ?? item.perChange)}
+          </div>
+        </div>`).join("");
+
+        const breadthBar = (lbl, obj) => {
+          if (!obj || (obj.up == null && obj.advances == null)) return "";
+          const up = Number(obj.up ?? obj.advances ?? 0);
+          const dn = Number(obj.down ?? obj.declines ?? 0);
+          const unc = Number(obj.unchanged || 0);
+          const pct = Number(obj.up_pct ?? ((up + dn) > 0 ? (up / (up + dn)) * 100 : 50));
+          const adStr = obj.ad_ratio != null ? ` · A/D ${Number(obj.ad_ratio).toFixed(2)}` : "";
+          return `<div style="margin-top:8px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.71rem; font-weight:700; margin-bottom:3px;">
+              <span>${esc(lbl)}${adStr}</span>
+              <span><span style="color:#059669;">▲ ${up}</span> · <span style="color:#dc2626;">▼ ${dn}</span>${unc ? ` · ${unc} flat` : ""} (${pct.toFixed(1)}%)</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.max(0, Math.min(100, pct))}%;"></div></div>
+          </div>`;
+        };
+
+        const vixHtml = vix.level != null ? `<div class="row-card" style="margin-bottom:8px;">
+          <div>
+            <div class="kpi-l">INDIA VIX · ${esc(d.date || "Latest")}</div>
+            <strong style="font-size:1rem;">${num(vix.level, 2)}</strong>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+            ${pctBadge(vix.change_1d_pct)}
+            ${vix.vs_1w_ago && vix.vs_1w_ago.change_pct != null ? `<span style="font-size:0.7rem; font-weight:700; color:var(--muted);">1W: ${Number(vix.vs_1w_ago.change_pct) >= 0 ? "+" : ""}${Number(vix.vs_1w_ago.change_pct).toFixed(1)}%</span>` : ""}
+          </div>
+        </div>` : "";
+
+        out.innerHTML = `${vixHtml}<div class="grid-2">${benchHtml}</div>${breadthBar("Index Breadth", d.index_breadth)}${breadthBar("Stock Breadth", br || d.stock_breadth)}${rawToggle({ mood: d, breadth: br })}`;
+        setPill("NSE MCP Live");
+      } catch (e) {
+        out.innerHTML = `<div style="color:#dc2626; font-weight:700;">🔴 ${esc(e.message || e)}</div>`;
+        setPill("Offline", false);
+      }
+    }
+
+    // Deep recursive extractor handles ANY JSON structure NSE returns for cm_get_live_indices
+    function extractIndicesDeep(node, seen = new Set()) {
+      const out = [];
+      if (!node || typeof node !== "object") return out;
+      if (Array.isArray(node)) {
+        for (const it of node) {
+          if (it && typeof it === "object" && !Array.isArray(it)) {
+            const name = it.index || it.indexSymbol || it.indexName || it.name || it.symbol || it.title;
+            const val = it.last ?? it.lastPrice ?? it.lastTradedPrice ?? it.close ?? it.indexPrice ?? it.ltp ?? it.value ?? it.current;
+            if (name && val != null && Number.isFinite(Number(val))) {
+              const key = String(name).trim().toUpperCase();
+              if (!seen.has(key)) {
+                seen.add(key);
+                out.push({
+                  name: String(name).trim(),
+                  val: Number(val),
+                  pct: it.percentChange ?? it.perChange ?? it.pChange ?? it.change_pct ?? it.chgPct ?? it.percChange,
+                  open: it.open ?? it.openPrice,
+                  high: it.high ?? it.dayHigh,
+                  low: it.low ?? it.dayLow,
+                  adv: it.advances,
+                  dec: it.declines
+                });
+                continue;
+              }
+            }
+          }
+          out.push(...extractIndicesDeep(it, seen));
+        }
+        return out;
+      }
+      for (const [k, v] of Object.entries(node)) {
+        if (v && typeof v === "object") {
+          if (!Array.isArray(v)) {
+            const val = v.last ?? v.lastPrice ?? v.lastTradedPrice ?? v.close ?? v.indexPrice ?? v.ltp ?? v.value;
+            if (val != null && Number.isFinite(Number(val))) {
+              const name = String(v.index || v.indexName || v.name || k).trim();
+              const key = name.toUpperCase();
+              if (!seen.has(key)) {
+                seen.add(key);
+                out.push({
+                  name,
+                  val: Number(val),
+                  pct: v.percentChange ?? v.perChange ?? v.pChange ?? v.change_pct ?? v.chgPct,
+                  open: v.open ?? v.openPrice,
+                  high: v.high ?? v.dayHigh,
+                  low: v.low ?? v.dayLow
+                });
+                continue;
+              }
+            }
+          }
+          out.push(...extractIndicesDeep(v, seen));
+        }
+      }
+      return out;
+    }
+
+    async function loadLiveIndices() {
+      const out = document.getElementById("out-indices");
+      out.innerHTML = `<div class="muted">⏳ Fetching Official NSE Live Indices...</div>`;
+      try {
+        const res = await callMcp("cmmkt", "cm_get_live_indices", {});
+        const d = parsePayload(res);
+        cachedIndexRaw = d || res.contentText || res;
+        if (!res.ok) {
+          out.innerHTML = `<div style="color:#dc2626; font-weight:700;">🔴 ${esc(JSON.stringify(res.error || res))}</div>`;
+          return;
+        }
+        const rows = extractIndicesDeep(d);
+        if (!rows.length) {
+          out.innerHTML = renderSmartCards("📈 Official NSE Live Indices", d || res.contentText);
+          return;
+        }
+        const priority = [
+          "NIFTY 50", "NIFTY BANK", "INDIA VIX", "NIFTY NEXT 50", "NIFTY FIN SERVICE",
+          "NIFTY FINANCIAL SERVICES", "NIFTY MIDCAP 100", "NIFTY MIDCAP SELECT",
+          "NIFTY SMALLCAP 100", "NIFTY 500", "NIFTY IT", "NIFTY AUTO", "NIFTY PHARMA",
+          "NIFTY FMCG", "NIFTY METAL", "NIFTY ENERGY", "NIFTY PSU BANK", "NIFTY REALTY"
+        ];
+        rows.sort((a, b) => {
+          const ia = priority.indexOf(a.name.toUpperCase()), ib = priority.indexOf(b.name.toUpperCase());
+          if (ia !== -1 && ib !== -1) return ia - ib;
+          if (ia !== -1) return -1;
+          if (ib !== -1) return 1;
+          return a.name.localeCompare(b.name);
+        });
+        cachedIndexRows = rows;
+        renderFilteredIndices();
+      } catch (e) {
+        out.innerHTML = `<div style="color:#dc2626; font-weight:700;">🔴 ${esc(e.message || e)}</div>`;
+      }
+    }
+
+    function renderFilteredIndices() {
+      const out = document.getElementById("out-indices");
+      if (!cachedIndexRows.length) return;
+      const q = (document.getElementById("idx-filter")?.value || "").trim().toUpperCase();
+      const filtered = q ? cachedIndexRows.filter(r => r.name.toUpperCase().includes(q)) : cachedIndexRows;
+      if (!filtered.length) {
+        out.innerHTML = `<div class="muted">No index matching "${esc(q)}".</div>`;
+        return;
+      }
+      const hero = !q ? filtered.slice(0, 4) : [];
+      const list = !q ? filtered.slice(4, 40) : filtered.slice(0, 40);
+      const heroHtml = hero.length ? `<div class="grid-2" style="margin-bottom:8px;">` +
+        hero.map(r => `<div class="kpi">
+          <div class="kpi-l">${esc(r.name)}</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; margin-top:3px;">
+            <strong style="font-size:0.86rem;">${num(r.val, 2)}</strong>
+            ${pctBadge(r.pct)}
+          </div>
+          ${r.high != null && r.low != null ? `<div style="font-size:0.62rem; color:var(--muted); margin-top:3px;">H ${num(r.high,1)} · L ${num(r.low,1)}</div>` : ""}
+        </div>`).join("") + `</div>` : "";
+      const listHtml = list.map(r => `<div class="row-card">
+        <div style="min-width:0;">
+          <strong style="font-size:0.76rem; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(r.name)}</strong>
+          ${r.high != null && r.low != null ? `<span style="font-size:0.64rem; color:var(--muted);">H ${num(r.high,1)} · L ${num(r.low,1)}</span>` : ""}
+        </div>
+        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+          <strong style="font-size:0.78rem;">${num(r.val, 2)}</strong>
+          ${pctBadge(r.pct)}
+        </div>
+      </div>`).join("");
+      out.innerHTML = `<div style="font-size:0.67rem; color:var(--muted); margin-bottom:6px;">Showing ${Math.min(filtered.length, 40)} of ${filtered.length} indices</div>${heroHtml}${listHtml}${rawToggle(cachedIndexRaw)}`;
+    }
+
+    // ===== TAB 2: MOVERS & MOST ACTIVE =====
+    async function loadMovers(seg, btnEl) {
+      if (btnEl) {
+        btnEl.parentElement.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+        btnEl.classList.add("active");
+      }
+      const out = document.getElementById("out-movers");
+      out.innerHTML = `<div class="muted">⏳ Loading Top Gainers &amp; Losers (${esc(seg || "ALL NSE")})...</div>`;
+      try {
+        const res = await callMcp("cmmkt", "nse_get_market_movers", { indexName: seg, limit: 10 });
+        const d = parsePayload(res);
+        if (!res.ok || !d) {
+          out.innerHTML = `<div style="color:#dc2626; font-weight:700;">🔴 ${esc(JSON.stringify(res.error || res))}</div>`;
+          return;
+        }
+        const renderList = (arr) => (arr || []).slice(0, 10).map(r => `<div class="row-card clickable" onclick="jumpToStock('${esc(r.symbol)}')">
+          <div style="min-width:0;">
+            <strong style="font-size:0.78rem;">${esc(r.symbol)}</strong>
+            <div style="font-size:0.64rem; color:var(--muted);">${r.trade_quantity != null ? "Vol: " + compact(r.trade_quantity) : ""}${r.turnover != null ? " · ₹" + num(r.turnover, 1) + "L" : ""}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+            <strong style="font-size:0.78rem;">₹${num(r.ltp ?? r.lastPrice, 2)}</strong>
+            ${pctBadge(r.perChange ?? r.pChange)}
+          </div>
+        </div>`).join("") || `<div class="muted">No records.</div>`;
+
+        out.innerHTML = `<div style="font-size:0.74rem; font-weight:800; color:#059669; margin:4px 0 6px;">🟢 Top Gainers (${esc(d.segment || seg || "ALL")})</div>${renderList(d.gainers)}
+          <div style="font-size:0.74rem; font-weight:800; color:#dc2626; margin:10px 0 6px;">🔴 Top Losers</div>${renderList(d.losers)}${rawToggle(d)}`;
+      } catch (e) {
+        out.innerHTML = `<div style="color:#dc2626; font-weight:700;">🔴 ${esc(e.message || e)}</div>`;
+      }
+    }
+
+    async function loadMostActive(sortBy = "value") {
+      const out = document.getElementById("out-active");
+      out.innerHTML = `<div class="muted">⏳ Loading Most Active by ${esc(sortBy)}...</div>`;
+      try {
+        const res = await callMcp("bhavcopy", "get_top_by_volume", { date: "today", n: 10, sortBy });
+        const d = parsePayload(res);
+        if (!res.ok || !d) {
+          out.innerHTML = `<div style="color:#dc2626; font-weight:700;">🔴 ${esc(JSON.stringify(res.error || res))}</div>`;
+          return;
+        }
+        const arr = Array.isArray(d.stocks) ? d.stocks : [];
+        if (!arr.length) { out.innerHTML = renderSmartCards("Most Active", d); return; }
+        out.innerHTML = `<div style="font-size:0.67rem; color:var(--muted); margin-bottom:6px;">Date: ${esc(d.date || "Latest")} · Sorted by ${esc(sortBy)}</div>` +
+          arr.map((r, i) => `<div class="row-card clickable" onclick="jumpToStock('${esc(r.symbol)}')">
+            <div style="min-width:0;">
+              <strong style="font-size:0.77rem;">${i + 1}. ${esc(r.symbol)}</strong>
+              <div style="font-size:0.64rem; color:var(--muted);">${r.volume != null ? "Vol: " + compact(r.volume) : ""}${r.totalTradedValue != null ? " · Val: ₹" + compact(r.totalTradedValue) : (r.value != null ? " · Val: ₹" + compact(r.value) : "")}</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+              ${r.close != null ? `<strong style="font-size:0.77rem;">₹${num(r.close, 2)}</strong>` : ""}
+              ${pctBadge(r.pct_change ?? r.perChange ?? r.change_pct)}
+            </div>
+          </div>`).join("") + rawToggle(d);
+      } catch (e) {
+        out.innerHTML = `<div style="color:#dc2626; font-weight:700;">🔴 ${esc(e.message || e)}</div>`;
+      }
+    }
+
+    async function loadHistoricalMovers(direction) {
+      const dt = (document.getElementById("hist-mover-date")?.value || "").trim() || "today";
+      const out = document.getElementById("out-hist-movers");
+      out.innerHTML = `<div class="muted">⏳ Fetching ${esc(direction)}ers for ${esc(dt)}...</div>`;
+      try {
+        const res = await callMcp("bhavcopy", "get_top_movers", { date: dt, n: 10, direction });
+        const d = parsePayload(res);
+        if (!res.ok || !d) { out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(JSON.stringify(res.error || res))}</div>`; return; }
+        out.innerHTML = renderSmartCards(`${direction === "gain" ? "🟢 Top Gainers" : "🔴 Top Losers"} (${d.date || dt})`, d);
+      } catch (e) {
+        out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(e.message || e)}</div>`;
+      }
+    }
+
+    // ===== TAB 3: STOCK 360° DEEP-DIVE =====
+    function populatePortfolioChips() {
+      try {
+        const raw = localStorage.getItem(STATE_KEY);
+        if (!raw) return;
+        const st = JSON.parse(raw);
+        const holdings = Array.isArray(st.holdings) ? st.holdings : (Array.isArray(st) ? st : []);
+        const syms = [...new Set(holdings.map(h => String(h.symbol || h.ticker || "").replace(/\.NS$/i, "").trim().toUpperCase()).filter(Boolean))];
+        if (!syms.length) return;
+        const wrap = document.getElementById("portfolio-chips-wrap");
+        const box = document.getElementById("portfolio-chips");
+        wrap.style.display = "block";
+        box.innerHTML = syms.slice(0, 14).map(s => `<button type="button" class="chip" onclick="jumpToStock('${esc(s)}')">${esc(s)}</button>`).join("");
+      } catch (_) {}
+    }
+
+    async function runSymbolSearch() {
+      const q = (document.getElementById("stock-sym")?.value || "").trim();
+      const out = document.getElementById("out-stock-360");
+      if (!q) { out.innerHTML = `<div style="color:#b45309; font-weight:700;">⚠️ Type a partial company name or ticker (e.g. TATA, HDFC, BAJAJ).</div>`; return; }
+      out.innerHTML = `<div class="muted">⏳ Searching NSE symbols matching "${esc(q)}"...</div>`;
+      try {
+        const res = await callMcp("bhavcopy", "search_symbols", { query: q });
+        const d = parsePayload(res);
+        if (!res.ok || !d) { out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(JSON.stringify(res.error || res))}</div>`; return; }
+        const list = Array.isArray(d.results) ? d.results : [];
+        if (!list.length) { out.innerHTML = `<div class="muted">No matches for "${esc(q)}".</div>`; return; }
+        out.innerHTML = `<div class="sub-lbl">Matches (${list.length}) — tap any to run 360° Scan</div>` +
+          list.slice(0, 20).map(r => `<div class="row-card clickable" onclick="jumpToStock('${esc(r.symbol)}')">
+            <div><strong style="font-size:0.78rem;">${esc(r.symbol)}</strong><div style="font-size:0.64rem; color:var(--muted);">Last: ${esc(r.last_date || "—")}</div></div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <strong style="font-size:0.78rem;">₹${num(r.last_close, 2)}</strong>
+              ${pctBadge(r.pct_change)}
+            </div>
+          </div>`).join("") + rawToggle(d);
+      } catch (e) {
+        out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(e.message || e)}</div>`;
+      }
+    }
+
+    async function runStock360() {
+      const sym = (document.getElementById("stock-sym")?.value || "").trim().toUpperCase().split(/[,\s]+/)[0];
+      const out = document.getElementById("out-stock-360");
+      if (!sym) { out.innerHTML = `<div style="color:#b45309; font-weight:700;">⚠️ Enter an NSE symbol above (e.g. TMPV, MARUTI, RELIANCE).</div>`; return; }
+      document.getElementById("card-stock-extra").style.display = "block";
+      out.innerHTML = `<div class="muted">⏳ Running 360° NSE MCP Scan for <b>${esc(sym)}</b> (Quote + 52W + SMAs + Volume + Corporate Actions)...</div>`;
+      setPill(`Scanning ${sym}...`);
+      try {
+        const [qRes, wRes, ma20, ma50, ma200, volRes, caRes] = await Promise.all([
+          callMcp("cmmkt", "cm_get_stock_quote", { symbol: sym }),
+          callMcp("bhavcopy", "get_52_week_high_low", { symbol: sym }),
+          callMcp("bhavcopy", "moving_average", { symbol: sym, days: 20 }),
+          callMcp("bhavcopy", "moving_average", { symbol: sym, days: 50 }),
+          callMcp("bhavcopy", "moving_average", { symbol: sym, days: 200 }),
+          callMcp("bhavcopy", "get_volume_analysis", { symbol: sym, days: 30 }),
+          callMcp("bhavcopy", "get_corporate_actions", { symbol: sym, fromDate: "", toDate: "" })
+        ]);
+        const qData = parsePayload(qRes) || {};
+        const s = qData.stock || qData.data || qData;
+        const w = parsePayload(wRes) || {};
+        const v = parsePayload(volRes) || {};
+        const ca = parsePayload(caRes) || {};
+
+        const ltp = Number(s.lastTradedPrice ?? s.ltp ?? s.lastPrice ?? w.last_close);
+        const pct = s.perChange ?? s.pChange ?? s.change_pct;
+        const s20 = Number(ma20.contentText ?? ma20.data);
+        const s50 = Number(ma50.contentText ?? ma50.data);
+        const s200 = Number(ma200.contentText ?? ma200.data);
+
+        // 1. Live Quote
+        let html = `<div style="background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:10px; margin-bottom:9px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:7px;">
+            <div>
+              <strong style="font-size:1rem;">🏛️ ${esc(s.symbol || sym)}</strong>
+              ${s.series ? `<span style="font-size:0.68rem; color:var(--muted); margin-left:4px;">${esc(s.series)}</span>` : ""}
+            </div>
+            <div style="text-align:right;">
+              <strong style="font-size:1rem; margin-right:5px;">₹${num(ltp, 2)}</strong>
+              ${pctBadge(pct)}
+            </div>
+          </div>
+          <div class="grid-3">
+            <div class="kpi" style="background:var(--card);"><div class="kpi-l">Open</div><div class="kpi-v" style="font-size:0.78rem;">₹${num(s.openPrice ?? s.open, 2)}</div></div>
+            <div class="kpi" style="background:var(--card);"><div class="kpi-l">High</div><div class="kpi-v" style="font-size:0.78rem;">₹${num(s.highPrice ?? s.high ?? s.dayHigh, 2)}</div></div>
+            <div class="kpi" style="background:var(--card);"><div class="kpi-l">Low</div><div class="kpi-v" style="font-size:0.78rem;">₹${num(s.lowPrice ?? s.low ?? s.dayLow, 2)}</div></div>
+            <div class="kpi" style="background:var(--card);"><div class="kpi-l">Prev Close</div><div class="kpi-v" style="font-size:0.78rem;">₹${num(s.previousClose ?? s.preClose ?? s.prevClose, 2)}</div></div>
+            <div class="kpi" style="background:var(--card);"><div class="kpi-l">Volume</div><div class="kpi-v" style="font-size:0.78rem;">${compact(s.volume ?? s.totalTradedVolume)}</div></div>
+            <div class="kpi" style="background:var(--card);"><div class="kpi-l">30D Chg</div><div class="kpi-v" style="font-size:0.78rem;">${s.perChange30d != null ? num(s.perChange30d, 1) + "%" : "—"}</div></div>
+          </div>
+          ${(s.latestTimestamp || qData.updatedAt) ? `<div style="font-size:0.64rem; color:var(--muted); margin-top:5px;">Updated: ${esc(s.latestTimestamp || qData.updatedAt)}</div>` : ""}
+        </div>`;
+
+        // 2. 52W Range Bar
+        if (w["52w_high"] != null || w["52w_low"] != null) {
+          const pos = Math.max(0, Math.min(100, Number(w.position_in_range_pct ?? 50)));
+          html += `<div class="kpi" style="margin-bottom:9px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.7rem; font-weight:800; margin-bottom:4px;">
+              <span style="color:#dc2626;">52W Low: ₹${num(w["52w_low"], 2)} (${esc(w["52w_low_date"] || "")})</span>
+              <span style="color:#059669;">52W High: ₹${num(w["52w_high"], 2)} (${esc(w["52w_high_date"] || "")})</span>
+            </div>
+            <div style="height:8px; border-radius:99px; background:var(--card); border:1px solid var(--border); overflow:hidden; margin-bottom:4px;">
+              <div style="height:100%; width:${pos.toFixed(1)}%; background:linear-gradient(90deg,#dc2626,#f59e0b,#059669); border-radius:99px;"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:0.67rem; color:var(--muted);">
+              <span>Range Position: <b>${pos.toFixed(1)}%</b></span>
+              <span>From High: <b>${num(w.from_52w_high_pct, 1)}%</b> · From Low: <b>+${num(w.from_52w_low_pct, 1)}%</b></span>
+            </div>
+          </div>`;
+        }
+
+        // 3. Trend SMAs (20 / 50 / 200)
+        const smaCard = (lbl, val) => {
+          const ok = Number.isFinite(val);
+          const above = ok && Number.isFinite(ltp) && ltp >= val;
+          return `<div class="kpi">
+            <div class="kpi-l">${lbl}</div>
+            <div class="kpi-v" style="font-size:0.8rem;">${ok ? "₹" + num(val, 2) : "—"}</div>
+            ${ok && Number.isFinite(ltp) ? `<div style="font-size:0.64rem; font-weight:800; color:${above ? "#059669" : "#dc2626"};">${above ? "▲ Above" : "▼ Below"}</div>` : ""}
+          </div>`;
+        };
+        html += `<div class="sub-lbl">Moving Average Trend Alignment (Unadjusted EOD)</div>
+          <div class="grid-3" style="margin-bottom:9px;">${smaCard("20-Day SMA", s20)}${smaCard("50-Day SMA", s50)}${smaCard("200-Day SMA", s200)}</div>`;
+
+        // 4. Volume Spikes
+        if (v.avg_volume != null) {
+          html += `<div class="sub-lbl">30-Day Volume Analysis</div>
+            <div class="grid-3" style="margin-bottom:9px;">
+              <div class="kpi"><div class="kpi-l">Avg Vol</div><div class="kpi-v" style="font-size:0.78rem;">${compact(v.avg_volume)}</div></div>
+              <div class="kpi"><div class="kpi-l">Last vs Avg</div><div class="kpi-v" style="font-size:0.78rem; color:${Number(v.last_vs_avg_pct) >= 0 ? "#059669" : "#dc2626"};">${Number(v.last_vs_avg_pct) >= 0 ? "+" : ""}${num(v.last_vs_avg_pct, 1)}%</div></div>
+              <div class="kpi"><div class="kpi-l">Spike Days (&gt;2x)</div><div class="kpi-v" style="font-size:0.78rem;">${esc(Array.isArray(v.volume_spike_days) ? v.volume_spike_days.length : (v.volume_spike_days ?? 0))}</div></div>
+            </div>`;
+        }
+
+        // 5. Corporate Actions
+        const actions = Array.isArray(ca.actions) ? [...ca.actions].reverse() : [];
+        html += `<div class="sub-lbl">📅 Corporate Actions (${actions.length} in last 5Y)</div>`;
+        if (actions.length) {
+          html += actions.slice(0, 8).map(a => `<div class="row-card" style="display:block;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <span style="font-size:0.69rem; font-weight:800; color:#2563eb;">${esc(a.actionType || "ACTION")}</span>
+              <span style="font-size:0.68rem; color:var(--muted); font-weight:700;">Ex: ${esc(a.exDate || "—")}</span>
+            </div>
+            <div style="font-size:0.73rem; margin-top:2px;">${esc(a.purpose || "")}</div>
+          </div>`).join("");
+        } else {
+          html += `<div class="muted" style="font-size:0.73rem; margin-bottom:6px;">No corporate actions recorded in last 5 years.</div>`;
+        }
+
+        out.innerHTML = html + rawToggle({ quote: qData, w52: w, volume: v, corporateActions: ca });
+        setPill(`${sym} Ready`);
+      } catch (e) {
+        out.innerHTML = `<div style="color:#dc2626; font-weight:700;">🔴 ${esc(e.message || e)}</div>`;
+        setPill("Error", false);
+      }
+    }
+
+    async function loadStockHistory(months = 1) {
+      const sym = (document.getElementById("stock-sym")?.value || "").trim().toUpperCase().split(/[,\s]+/)[0];
+      const out = document.getElementById("out-stock-extra");
+      if (!sym) return;
+      out.innerHTML = `<div class="muted">⏳ Loading ${months}M daily OHLCV for ${esc(sym)}...</div>`;
+      try {
+        const res = await callMcp("bhavcopy", "get_stock_history", { symbol: sym, months, endDate: "today" });
+        const d = parsePayload(res);
+        if (!res.ok || !d || !Array.isArray(d.data)) { out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(JSON.stringify(res.error || res))}</div>`; return; }
+        const rows = [...d.data].reverse().slice(0, 25);
+        out.innerHTML = `<div style="font-size:0.68rem; color:var(--muted); margin-bottom:6px;">${esc(d.from_date)} → ${esc(d.to_date)} (${d.trading_days || d.data.length} trading days · latest 25 shown)</div>
+          <div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Vol</th></tr></thead><tbody>` +
+          rows.map(r => `<tr><td>${esc(r.date)}</td><td>${num(r.open,1)}</td><td>${num(r.high,1)}</td><td>${num(r.low,1)}</td><td><b>${num(r.close,1)}</b></td><td>${compact(r.volume)}</td></tr>`).join("") +
+          `</tbody></table></div>${rawToggle(d)}`;
+      } catch (e) {
+        out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(e.message || e)}</div>`;
+      }
+    }
+
+    async function loadStockDateClose() {
+      const sym = (document.getElementById("stock-sym")?.value || "").trim().toUpperCase().split(/[,\s]+/)[0];
+      const dt = (document.getElementById("stock-ltp-date")?.value || "").trim();
+      const out = document.getElementById("out-stock-extra");
+      if (!sym || !dt) { out.innerHTML = `<div style="color:#b45309; font-weight:700;">⚠️ Pick a date first.</div>`; return; }
+      out.innerHTML = `<div class="muted">⏳ Fetching ${esc(sym)} close on ${esc(dt)}...</div>`;
+      try {
+        const res = await callMcp("bhavcopy", "get_ltp_by_date", { symbol: sym, date: dt });
+        if (!res.ok) { out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(JSON.stringify(res.error || res))}</div>`; return; }
+        out.innerHTML = `<div class="kpi"><div class="kpi-l">${esc(sym)} Close on ${esc(dt)}</div><div class="kpi-v">₹${num(res.contentText ?? res.data, 2)}</div></div>`;
+      } catch (e) {
+        out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(e.message || e)}</div>`;
+      }
+    }
+
+    // ===== TAB 4: COMPARE & BULK WATCHLIST =====
+    function setComparePreset(val) {
+      const inp = document.getElementById("cmp-syms");
+      if (val === "PORTFOLIO") {
+        try {
+          const st = JSON.parse(localStorage.getItem(STATE_KEY) || "{}");
+          const arr = Array.isArray(st.holdings) ? st.holdings : (Array.isArray(st) ? st : []);
+          const syms = [...new Set(arr.map(h => String(h.symbol || h.ticker || "").replace(/\.NS$/i, "").trim().toUpperCase()).filter(Boolean))].slice(0, 8);
+          if (syms.length) { inp.value = syms.join(","); return; }
+        } catch (_) {}
+        inp.value = "RELIANCE,TCS,HDFCBANK,ICICIBANK,INFY,ITC";
+      } else {
+        inp.value = val;
+      }
+    }
+
+    function setCompareMonths(m, btn) {
+      compareMonths = m;
+      btn.parentElement.querySelectorAll(".chip[data-m]").forEach(c => c.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    function getCompareSymbols() {
+      return (document.getElementById("cmp-syms")?.value || "").toUpperCase().split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
+    }
+
+    async function runCompareStocks() {
+      const syms = getCompareSymbols().slice(0, 10);
+      const out = document.getElementById("out-compare");
+      if (syms.length < 2) { out.innerHTML = `<div style="color:#b45309; font-weight:700;">⚠️ Enter at least 2 symbols separated by commas.</div>`; return; }
+      out.innerHTML = `<div class="muted">⏳ Comparing ${syms.length} stocks over ${compareMonths}M...</div>`;
+      try {
+        const res = await callMcp("bhavcopy", "compare_stocks", { symbols: syms, months: compareMonths });
+        const d = parsePayload(res);
+        if (!res.ok || !d || !Array.isArray(d.stocks)) { out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(JSON.stringify(res.error || res))}</div>`; return; }
+        const sorted = [...d.stocks].sort((a, b) => Number(b.return_pct || -999) - Number(a.return_pct || -999));
+        out.innerHTML = `<div style="font-size:0.68rem; color:var(--muted); margin-bottom:7px;">Period: ${esc(d.from_date)} → ${esc(d.to_date)} (${compareMonths}M · Ranked by Return %)</div>` +
+          sorted.map((s, i) => `<div class="row-card clickable" onclick="jumpToStock('${esc(s.symbol)}')">
+            <div style="min-width:0;">
+              <strong style="font-size:0.8rem;">#${i + 1} ${esc(s.symbol)}</strong>
+              <div style="font-size:0.66rem; color:var(--muted);">₹${num(s.start_price, 1)} → ₹${num(s.end_price, 1)} · Max DD: <span style="color:#dc2626; font-weight:700;">${num(s.max_drawdown, 1)}%</span></div>
+            </div>
+            <div>${pctBadge(s.return_pct)}</div>
+          </div>`).join("") + rawToggle(d);
+      } catch (e) {
+        out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(e.message || e)}</div>`;
+      }
+    }
+
+    async function runBulkQuote() {
+      const syms = getCompareSymbols().slice(0, 50);
+      const out = document.getElementById("out-compare");
+      if (!syms.length) { out.innerHTML = `<div style="color:#b45309; font-weight:700;">⚠️ Enter 1+ symbols above.</div>`; return; }
+      out.innerHTML = `<div class="muted">⏳ Fetching Bulk EOD Quotes for ${syms.length} stocks...</div>`;
+      try {
+        const res = await callMcp("bhavcopy", "get_bulk_quote", { symbols: syms });
+        const d = parsePayload(res);
+        if (!res.ok || !d) { out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(JSON.stringify(res.error || res))}</div>`; return; }
+        const list = Array.isArray(d.quotes) ? d.quotes : [];
+        if (!list.length) { out.innerHTML = renderSmartCards("Bulk EOD Quotes", d); return; }
+        out.innerHTML = `<div class="sub-lbl">Bulk EOD Snapshot (${list.length} stocks) — tap any for 360°</div>` +
+          list.map(q => `<div class="row-card clickable" onclick="jumpToStock('${esc(q.symbol)}')">
+            <div>
+              <strong style="font-size:0.79rem;">${esc(q.symbol)}</strong>
+              <div style="font-size:0.65rem; color:var(--muted);">O ${num(q.open,1)} · H ${num(q.high,1)} · L ${num(q.low,1)} · Vol ${compact(q.volume)}</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+              <strong style="font-size:0.8rem;">₹${num(q.close, 2)}</strong>
+              ${pctBadge(q.pct_change)}
+            </div>
+          </div>`).join("") + rawToggle(d);
+      } catch (e) {
+        out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(e.message || e)}</div>`;
+      }
+    }
+
+    // ===== TAB 5: ALL TOOLS & SEGMENTS =====
+    async function loadFeedStatus() {
+      const out = document.getElementById("out-segments");
+      out.innerHTML = `<div class="muted">⏳ Checking live NSE MCP cache freshness...</div>`;
+      try {
+        const [s1, s2] = await Promise.all([
+          callMcp("cmmkt", "cm_get_allstocks_status", {}),
+          callMcp("cmmkt", "cm_get_data_status", {})
+        ]);
+        out.innerHTML = renderSmartCards("📡 Live NSE Feed Status", { allStocks: parsePayload(s1) || s1.contentText, moversCache: parsePayload(s2) || s2.contentText });
+      } catch (e) {
+        out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(e.message || e)}</div>`;
+      }
+    }
+
+    async function runSegmentListing(tool, title) {
+      const out = document.getElementById("out-segments");
+      out.innerHTML = `<div class="muted">⏳ Loading ${esc(title)}...</div>`;
+      try {
+        const res = await callMcp("cmmkt", tool, { limit: 20, symbolFilter: "" });
+        const d = parsePayload(res);
+        out.innerHTML = renderSmartCards(title, d || res.contentText || res);
+      } catch (e) {
+        out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(e.message || e)}</div>`;
+      }
+    }
+
+    async function loadAllToolsCatalog() {
+      const out = document.getElementById("out-tools-list");
+      out.innerHTML = `<div class="muted">⏳ Discovering all live tools from cmmkt &amp; bhavcopy...</div>`;
+      try {
+        const [cmRes, bhRes] = await Promise.all([
+          callMcp("cmmkt", "", null, "list"),
+          callMcp("bhavcopy", "", null, "list")
+        ]);
+        const renderSrv = (srv, label, col, res) => {
+          const tools = Array.isArray(res.tools) ? res.tools : [];
+          if (!tools.length) return `<div style="color:#dc2626; font-size:0.73rem;">${label}: unavailable</div>`;
+          return `<div style="font-size:0.74rem; font-weight:800; color:${col}; margin:8px 0 5px;">${label} (${tools.length} tools)</div>` +
+            tools.map(t => `<div class="row-card">
+              <div style="min-width:0;">
+                <strong style="font-size:0.74rem; word-break:break-word;">${esc(t.name)}</strong>
+                <div style="font-size:0.66rem; color:var(--muted); margin-top:2px;">${esc(t.description || "")}</div>
+              </div>
+              <button type="button" class="btn btn-blue" style="padding:5px 9px; font-size:0.69rem; flex-shrink:0;" onclick="runCatalogTool('${srv}','${esc(t.name)}')">▶ Run</button>
+            </div>`).join("");
+        };
+        out.innerHTML = renderSrv("cmmkt", "⚡ Live Cash Market (cmmkt)", "#2563eb", cmRes) +
+          renderSrv("bhavcopy", "📊 5-Year Bhavcopy & Analytics (bhavcopy)", "#059669", bhRes);
+      } catch (e) {
+        out.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(e.message || e)}</div>`;
+      }
+    }
+
+    async function runCatalogTool(server, toolName) {
+      const sym = (document.getElementById("tool-runner-sym")?.value || "RELIANCE").trim().toUpperCase().split(/[,\s]+/)[0] || "RELIANCE";
+      const box = document.getElementById("out-tool-result");
+      box.style.display = "block";
+      box.innerHTML = `<div class="muted">⏳ Running <b>${esc(toolName)}</b> (${esc(server)})...</div>`;
+      box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const presets = {
+        nse_get_market_movers: { indexName: "NIFTY", limit: 10 },
+        nse_get_gainers: { limit: 10 },
+        nse_get_losers: { limit: 10 },
+        cm_get_live_market_data: { index: "gainers" },
+        cm_get_stock_quote: { symbol: sym },
+        cm_get_equity_stocks: { limit: 15, symbolFilter: "" },
+        cm_get_sme_stocks: { limit: 15, symbolFilter: "" },
+        cm_get_bond_stocks: { limit: 15, symbolFilter: "" },
+        cm_get_call_auction_stocks: { limit: 15, symbolFilter: "" },
+        nse_lookup_symbol: { query: sym },
+        search_symbols: { query: sym },
+        get_stock_history: { symbol: sym, months: 1, endDate: "today" },
+        get_ltp_by_date: { symbol: sym, date: "today" },
+        get_bulk_quote: { symbols: [sym, "TCS", "INFY"] },
+        get_top_movers: { date: "today", n: 10, direction: "gain" },
+        get_top_by_volume: { date: "today", n: 10, sortBy: "value" },
+        get_volume_analysis: { symbol: sym, days: 30 },
+        get_market_breadth: { date: "today" },
+        moving_average: { symbol: sym, days: 20 },
+        get_52_week_high_low: { symbol: sym },
+        compare_stocks: { symbols: [sym, "TCS", "HDFCBANK"], months: 6 },
+        get_corporate_actions: { symbol: sym, fromDate: "", toDate: "" }
+      };
+      try {
+        const res = await callMcp(server, toolName, presets[toolName] || {}, "call");
+        if (!res.ok) {
+          box.innerHTML = `<div style="color:#dc2626; font-weight:700;">🔴 ${esc(toolName)} Error: ${esc(JSON.stringify(res.error || res))}</div>`;
+          return;
+        }
+        const d = parsePayload(res);
+        if (toolName === "cm_get_live_indices" && d) {
+          const rows = extractIndicesDeep(d);
+          if (rows.length) {
+            box.innerHTML = `<div style="font-size:0.76rem; font-weight:800; color:#2563eb; margin-bottom:6px;">📈 ${esc(toolName)} (${rows.length} indices)</div>` +
+              rows.slice(0, 12).map(r => `<div class="row-card"><strong>${esc(r.name)}</strong><div><b>${num(r.val,2)}</b> ${pctBadge(r.pct)}</div></div>`).join("") + rawToggle(d);
+            return;
+          }
+        }
+        box.innerHTML = renderSmartCards(`✅ ${server} · ${toolName}`, d || res.contentText || res);
+      } catch (e) {
+        box.innerHTML = `<div style="color:#dc2626;">🔴 ${esc(e.message || e)}</div>`;
+      }
+    }
+
+    // Boot
+    window.addEventListener("DOMContentLoaded", () => {
+      populatePortfolioChips();
+      loadedTabs.pulse = true;
+      loadMarketMoodAndBreadth();
+      loadLiveIndices();
+    });
+  </script>
+</body>
+</html>
