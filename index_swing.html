@@ -454,6 +454,25 @@
     return ema;
   }
 
+    async function callSwingNseMcp(workerBase, server, tool, argsObj) {
+    if (!workerBase) return null;
+    try {
+      const qs = new URLSearchParams({ piai_nse_mcp: '1', server, action: 'call', tool });
+      if (argsObj && Object.keys(argsObj).length) qs.set('args', JSON.stringify(argsObj));
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 7000);
+      const r = await fetch(`${workerBase}/?${qs.toString()}`, { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(tid);
+      const j = await r.json();
+      if (!j || !j.ok) return null;
+      if (j.data && typeof j.data === 'object') return j.data;
+      if (typeof j.contentText === 'string') {
+        try { return JSON.parse(j.contentText); } catch (_) { return j.contentText; }
+      }
+      return null;
+    } catch (_) { return null; }
+  }
+
   async function fetchYahooDailyViaWorker(workerBase, yahooSym) {
     const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?interval=1d&range=2mo`;
     const ctrl = new AbortController();
@@ -761,6 +780,7 @@
             </div>
           </div>
           ${failRow}
+          ${r.mcpBadge ? `<div style="font-size:0.68rem; color:#1e3a8a; background:#eff6ff; border:1px solid #bfdbfe; border-radius:7px; padding:4px 8px; margin-top:6px; font-weight:700;">🏛️ NSE MCP Verified: ${r.mcpBadge}</div>` : ''}
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;">
             <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:6px 8px;">
               <div style="font-size:0.61rem; font-weight:800; color:#64748b;">${refTitle}</div>
@@ -1253,10 +1273,16 @@
     const ist = getIstNow();
 
     try {
-      const [vixData, niftyData] = await Promise.all([
+      const [vixData, niftyData, mcpBreadth] = await Promise.all([
         fetchYahooDailyViaWorker(workerBase, '^INDIAVIX').catch(() => null),
-        fetchYahooDailyViaWorker(workerBase, '^NSEI').catch(() => null)
+        fetchYahooDailyViaWorker(workerBase, '^NSEI').catch(() => null),
+        callSwingNseMcp(workerBase, 'bhavcopy', 'get_market_breadth', { date: 'today' })
       ]);
+      const mcpAdRatio = Number(mcpBreadth?.ad_ratio ?? (mcpBreadth?.declines > 0 ? mcpBreadth.advances / mcpBreadth.declines : NaN));
+      const mcpBreadthWeak = Number.isFinite(mcpAdRatio) && mcpAdRatio < 0.65;
+      const mcpBreadthTag = Number.isFinite(mcpAdRatio)
+        ? ` · 🏛️ NSE Breadth A/D <strong>${mcpAdRatio.toFixed(2)}</strong> (${mcpBreadth.advances}▲/${mcpBreadth.declines}▼)`
+        : '';
 
       const getTruePrevClose = (data, fallbackVal) => {
         const bars = data?.bars || [];
@@ -1275,7 +1301,7 @@
 
       const marketRegimeOk = isMorning
         ? (vixVal < 17.5 && vixPct < 6.0)
-        : (vixVal < 16.0 && vixPct < 5.0 && niftyPct > -0.8);
+        : (vixVal < 16.0 && vixPct < 5.0 && niftyPct > -0.8 && !mcpBreadthWeak);
 
       if ($('kpi-nifty')) $('kpi-nifty').textContent = `₹${niftyVal.toLocaleString('en-IN')}`;
       if ($('kpi-nifty-sub')) {
@@ -1293,8 +1319,8 @@
         regEl.style.borderColor = marketRegimeOk ? '#a7f3d0' : '#fca5a5';
         regEl.style.color = marketRegimeOk ? '#065f46' : '#991b1b';
         regEl.innerHTML = marketRegimeOk
-          ? `🟢 <strong>${isMorning ? '9:15 AM 2.5% BUY/SELL' : '2:30 PM MULTI-DAY'} REGIME SAFE:</strong> VIX ${vixVal.toFixed(2)} · NIFTY ${niftyVal.toLocaleString('en-IN')} (${niftyPct >= 0 ? '+' : ''}${niftyPct.toFixed(2)}%).`
-          : `🔴 <strong>SAFEGUARD ACTIVE — SKIP NEW ENTRIES:</strong> VIX ${vixVal.toFixed(2)} (${vixPct >= 0 ? '+' : ''}${vixPct.toFixed(1)}%) · NIFTY ${niftyVal.toLocaleString('en-IN')}.`;
+          ? `🟢 <strong>${isMorning ? '9:15 AM 2.5% BUY/SELL' : '2:30 PM MULTI-DAY'} REGIME SAFE:</strong> VIX ${vixVal.toFixed(2)} · NIFTY ${niftyVal.toLocaleString('en-IN')} (${niftyPct >= 0 ? '+' : ''}${niftyPct.toFixed(2)}%)${mcpBreadthTag}.`
+          : `🔴 <strong>SAFEGUARD ACTIVE — SKIP NEW ENTRIES:</strong> VIX ${vixVal.toFixed(2)} (${vixPct >= 0 ? '+' : ''}${vixPct.toFixed(1)}%) · NIFTY ${niftyVal.toLocaleString('en-IN')}${mcpBreadthTag}.`;
       }
 
       const results = [];
@@ -1313,6 +1339,34 @@
       }
 
       results.sort((a, b) => (b.score - a.score) || (b.volRatio - a.volRatio));
+
+      // Official NSE MCP Verification on GO & top WATCH candidates (30D Volume Spikes + 52W Range)
+      const topCandidates = results.filter(r => r.verdict === 'GO' || (r.verdict === 'WATCH' && r.score >= 4)).slice(0, 8);
+      if (topCandidates.length) {
+        await Promise.all(topCandidates.map(async r => {
+          const [volMcp, w52Mcp] = await Promise.all([
+            callSwingNseMcp(workerBase, 'bhavcopy', 'get_volume_analysis', { symbol: r.sym, days: 30 }),
+            callSwingNseMcp(workerBase, 'bhavcopy', 'get_52_week_high_low', { symbol: r.sym })
+          ]);
+          const parts = [];
+          let lowVolWarn = false;
+          if (volMcp && volMcp.last_vs_avg_pct != null) {
+            const vp = Number(volMcp.last_vs_avg_pct);
+            const spk = Array.isArray(volMcp.volume_spike_days) ? volMcp.volume_spike_days.length : Number(volMcp.volume_spike_days || 0);
+            parts.push(`30D Vol ${vp >= 0 ? '+' : ''}${vp.toFixed(0)}%${spk > 0 ? ` · 🔥${spk} spikes` : ''}`);
+            if (vp < -20) lowVolWarn = true;
+          }
+          if (w52Mcp && w52Mcp.position_in_range_pct != null) {
+            const pos = Number(w52Mcp.position_in_range_pct);
+            parts.push(`52W Pos ${pos.toFixed(0)}%`);
+            if (r.side === 'BUY' && pos >= 98 && lowVolWarn) {
+              r.fails = r.fails || [];
+              r.fails.push('NSE MCP: Near 52W High on Low 30D Vol');
+            }
+          }
+          if (parts.length) r.mcpBadge = parts.join(' · ');
+        }));
+      }
       lastResults = results;
       lastResultMap = {};
       results.forEach(r => { lastResultMap[r.sym] = r; });

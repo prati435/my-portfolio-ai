@@ -505,6 +505,7 @@
       <div id="nse-mcp-out" style="font-size:0.76rem; line-height:1.45; background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px; max-height:50vh; overflow-y:auto; overflow-x:hidden; color:var(--ink); word-break:break-word;">Tap any tool button above or enter a stock symbol (e.g. <b>TMPV</b>, <b>MARUTI</b>) to query official NSE MCP live.</div>
     </section>
 
+      <div id="nse-mcp-regime-bar" style="display:none; font-size:0.72rem; font-weight:700; padding:7px 10px; border-radius:9px; border:1px solid #bfdbfe; background:#eff6ff; color:#1e3a8a; margin-bottom:8px; line-height:1.4;"></div>
       <div class="kpi-grid">
         <div class="kpi-box">
           <div class="kpi-lbl">Total Invested</div>
@@ -681,6 +682,45 @@
           }
         }
       } catch (_) {}
+
+      // Official NSE MCP Fallback Quote (if Yahoo Finance failed/lagged) + Corporate Action Guard
+      const rawNseSym = String(ySym || "").replace(/\.(NS|BO)$/i, "").trim().toUpperCase();
+      if (!out.live && rawNseSym && !ySym.endsWith(".BO")) {
+        try {
+          const mq = await callWorkerNseMcp("cmmkt", "cm_get_stock_quote", { symbol: rawNseSym });
+          const md = mq?.data || (mq?.contentText ? JSON.parse(mq.contentText) : null);
+          const s = md?.stock || md?.data || md;
+          const ltp = Number(s?.lastTradedPrice ?? s?.ltp ?? s?.lastPrice ?? 0);
+          if (mq?.ok && ltp > 0) {
+            const prev = Number(s?.previousClose ?? s?.preClose ?? s?.prevClose ?? ltp);
+            out.live = true;
+            out.ltp = +ltp.toFixed(2);
+            out.prevClose = +(prev > 0 ? prev : ltp).toFixed(2);
+            out.dayPct = prev > 0 ? +(((ltp - prev) / prev) * 100).toFixed(2) : Number(s?.perChange || 0);
+            out.high52 = Number(s?.fiftyTwoWeekHigh || 0);
+            out.low52 = Number(s?.fiftyTwoWeekLow || 0);
+            out.quoteSource = "NSE_MCP";
+          }
+        } catch (_) {}
+      }
+      // Corporate Action Guard for deep drawdowns (<= -12% vs avg) or sharp daily drops (<= -5%)
+      const avgCost = Number(h.avg || 0);
+      const pnlPctEst = (avgCost > 0 && out.ltp > 0) ? ((out.ltp - avgCost) / avgCost) * 100 : 0;
+      if (rawNseSym && !ySym.endsWith(".BO") && (pnlPctEst <= -12 || out.dayPct <= -5)) {
+        try {
+          const caRes = await callWorkerNseMcp("bhavcopy", "get_corporate_actions", { symbol: rawNseSym, fromDate: "", toDate: "" });
+          const caData = caRes?.data || (caRes?.contentText ? JSON.parse(caRes.contentText) : null);
+          const acts = Array.isArray(caData?.actions) ? caData.actions : [];
+          const cutoff = Date.now() - (180 * 86400 * 1000);
+          const recent = [...acts].reverse().find(a => {
+            const t = Date.parse(a.exDate || "");
+            return Number.isFinite(t) && t >= cutoff;
+          });
+          if (recent) {
+            out.corpActionAlert = `🏛️ NSE MCP Corp Action (${recent.actionType || "ACTION"} · Ex ${recent.exDate}): ${recent.purpose || "Verify split/bonus/dividend before acting"}`;
+          }
+        } catch (_) {}
+      }
 
       // Live news: Yahoo Finance JSON (fuzzy) with Google News RSS fallback
       try {
@@ -888,6 +928,12 @@
         };
       }
 
+            if (tech.corpActionAlert) {
+        levels.unshift(`<strong style="color:#1d4ed8;">${tech.corpActionAlert}</strong>`);
+      }
+      if (tech.quoteSource === "NSE_MCP") {
+        levels.push(`<span style="color:#047857; font-weight:700;">🏛️ Quote verified via Official NSE MCP (Yahoo fallback)</span>`);
+      }
       return {
         h, sym, tech, qty, avg, ltp, inv, cur, pnl, pnlPct, todayPnl, weightPct,
         low52, high52, ema20, ema50, ema200, rsi, dist52LowPct, off52HighPct,
@@ -1159,6 +1205,30 @@
       if (rBtn) { rBtn.disabled = true; rBtn.textContent = "⏳ ..."; }
       if (pill) pill.textContent = "Syncing...";
       if (pWrap) pWrap.style.display = "block";
+
+      // Non-blocking Official NSE MCP Market Regime (VIX + A/D Breadth)
+      if (baseW) {
+        Promise.all([
+          callWorkerNseMcp("bhavcopy", "get_market_mood", {}).catch(() => null),
+          callWorkerNseMcp("bhavcopy", "get_market_breadth", { date: "today" }).catch(() => null)
+        ]).then(([mRes, bRes]) => {
+          const bar = document.getElementById("nse-mcp-regime-bar");
+          if (!bar) return;
+          const md = mRes?.data || (mRes?.contentText ? (() => { try { return JSON.parse(mRes.contentText); } catch(_) { return null; } })() : null);
+          const bd = bRes?.data || (bRes?.contentText ? (() => { try { return JSON.parse(bRes.contentText); } catch(_) { return null; } })() : null);
+          if (!md && !bd) return;
+          const vix = md?.vix?.level;
+          const ad = Number(bd?.ad_ratio ?? (bd?.declines > 0 ? bd.advances / bd.declines : NaN));
+          const stance = Number.isFinite(ad)
+            ? (ad >= 1.25 ? "🟢 BULLISH BREADTH — dips favor accumulation" : ad <= 0.75 ? "🔴 DEFENSIVE BREADTH — prioritize trims & strict SLs" : "🟡 SELECTIVE BREADTH — stick to high-conviction levels")
+            : "🏛️ Official NSE MCP Connected";
+          bar.style.display = "block";
+          bar.style.background = Number.isFinite(ad) && ad <= 0.75 ? "#fef2f2" : (Number.isFinite(ad) && ad >= 1.25 ? "#ecfdf5" : "#eff6ff");
+          bar.style.borderColor = Number.isFinite(ad) && ad <= 0.75 ? "#fecaca" : (Number.isFinite(ad) && ad >= 1.25 ? "#a7f3d0" : "#bfdbfe");
+          bar.style.color = Number.isFinite(ad) && ad <= 0.75 ? "#991b1b" : (Number.isFinite(ad) && ad >= 1.25 ? "#065f46" : "#1e3a8a");
+          bar.innerHTML = `🏛️ <strong>NSE MCP Regime:</strong> ${stance}${vix != null ? ` · VIX <b>${Number(vix).toFixed(2)}</b>` : ""}${Number.isFinite(ad) ? ` · A/D <b>${ad.toFixed(2)}</b> (${bd.advances}▲ / ${bd.declines}▼)` : ""}`;
+        }).catch(() => {});
+      }
 
       // Sort by largest invested value first so priority holdings populate first
       const sorted = [...equityHoldings].sort((a, b) => (b.cur || b.inv || 0) - (a.cur || a.inv || 0));
