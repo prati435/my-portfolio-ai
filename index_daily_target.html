@@ -315,7 +315,6 @@
       </div>
       <div class="global-top-right">
         <span class="clock-pill" id="hdr-clock">📅 IST</span>
-        <button type="button" class="btn btn-purple" onclick="openKotakDailyTargetPopup()">🏦 Kotak Strategy Bot</button>
       </div>
     </div>
   </header>
@@ -368,7 +367,7 @@
       <div class="card-header">
         <div class="card-title">🎛️ Daily Profit-Booking Calculator (Auto-Calculates Entry, Target &amp; SL)</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-emerald" onclick="openOrderExecutionPopup()">🚀 Stage Order Pop-Up</button>
+          <button type="button" class="btn btn-emerald" onclick="openOrderExecutionPopup()">⚡ 1-Tap Execute / Blueprint</button>
           <button type="button" class="btn btn-secondary" onclick="applyDailyPreset('safe_25')">🛡️ Safe 2.5% on ₹1L Trade</button>
           <button type="button" class="btn btn-secondary" onclick="applyDailyPreset('theta_1')">⚖️ 0.6% Daily Theta (₹5L)</button>
         </div>
@@ -514,18 +513,40 @@
     </div>
   </main>
 
-  <!-- In-Place Mobile Pop-Up Modal -->
+  <!-- ⚡ Unified 1-Tap Execute & Blueprint Modal -->
   <div id="daily-popup-modal" class="piai-popup-backdrop" onclick="if(event.target===this) closeDailyPopup()">
-    <div class="piai-popup-sheet" role="dialog" aria-modal="true">
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
-        <strong id="daily-popup-title" style="font-size:0.9rem;">🚀 Stage Daily 2.5% Order</strong>
+    <div class="piai-popup-sheet" role="dialog" aria-modal="true" style="max-height:90vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:10px;">
+        <strong id="daily-popup-title" style="font-size:0.9rem;">⚡ 1-Tap Execute: Daily 2.5%</strong>
         <button type="button" class="btn btn-secondary" style="padding:3px 9px; min-height:30px;" onclick="closeDailyPopup()">✕ Close</button>
       </div>
-      <pre id="daily-popup-content" style="white-space:pre-wrap; font-size:0.75rem; line-height:1.55; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px; max-height:50vh; overflow:auto; margin:0 0 12px 0;"></pre>
-      <div style="display:flex; gap:8px;">
-        <button type="button" class="btn btn-emerald" style="flex:1;" onclick="copyDailyPopupText()">📋 Copy Blueprint</button>
+      <div style="display:flex; gap:5px; margin-bottom:10px;">
+        <button type="button" id="dt-tab-ex" class="btn btn-primary" style="flex:1; padding:6px 6px; font-size:0.73rem;" onclick="switchDailyModalTab('ex')">⚡ 1-Tap Execute</button>
+        <button type="button" id="dt-tab-bot" class="btn btn-secondary" style="flex:1; padding:6px 6px; font-size:0.73rem;" onclick="switchDailyModalTab('bot')">🏦 Strategy Bot</button>
+        <button type="button" id="dt-tab-card" class="btn btn-secondary" style="flex:1; padding:6px 6px; font-size:0.73rem;" onclick="switchDailyModalTab('card')">📋 Order Card</button>
       </div>
-      <div id="daily-popup-status" style="margin-top:8px; font-size:0.74rem; color:#047857;"></div>
+
+      <div id="dt-panel-exec">
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <button type="button" id="dt-brk-kotak" class="btn btn-primary" style="flex:1; padding:6px 8px; font-size:0.74rem;" onclick="selectDailyExecBroker('kotak')">🏦 Kotak Neo</button>
+          <button type="button" id="dt-brk-dhan" class="btn btn-secondary" style="flex:1; padding:6px 8px; font-size:0.74rem;" onclick="selectDailyExecBroker('dhan')">⚡ DhanHQ</button>
+        </div>
+        <div id="dt-broker-conn-bar" style="font-size:0.71rem; padding:7px 9px; border-radius:7px; background:#f8fafc; border:1px solid #e2e8f0; margin-bottom:8px; line-height:1.4;"></div>
+        <div id="dt-exec-legs-box" style="max-height:36vh; overflow-y:auto; padding-right:2px;"></div>
+        <div style="margin:7px 0; padding:6px 8px; background:#fffbeb; border:1px solid #fde68a; border-radius:7px; font-size:0.7rem; color:#92400e;">
+          🛡️ <strong>Margin Safety:</strong> BUY hedge wing(s) execute FIRST; if any BUY leg fails, SELL leg(s) are aborted automatically. Set Spot TP/SL in broker app if needed.
+        </div>
+        <div id="dt-exec-log" style="display:none; font-family:ui-monospace,monospace; font-size:0.7rem; line-height:1.45; padding:8px; border-radius:7px; background:#0f172a; color:#e2e8f0; margin-bottom:8px; max-height:20vh; overflow-y:auto; white-space:pre-wrap;"></div>
+        <button type="button" id="dt-fire-btn" class="btn btn-emerald" style="width:100%; padding:10px 12px; font-size:0.8rem; font-weight:800;" onclick="executeDailyOneTap()">⚡ Place Live Orders (BUY First → SELL)</button>
+      </div>
+
+      <div id="dt-panel-text" style="display:none;">
+        <pre id="daily-popup-content" style="white-space:pre-wrap; font-size:0.75rem; line-height:1.55; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px; max-height:50vh; overflow:auto; margin:0 0 12px 0;"></pre>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-emerald" style="flex:1;" onclick="copyDailyPopupText()">📋 Copy Blueprint</button>
+        </div>
+        <div id="daily-popup-status" style="margin-top:8px; font-size:0.74rem; color:#047857;"></div>
+      </div>
     </div>
   </div>
 
@@ -1302,11 +1323,71 @@
       document.getElementById("daily-popup-modal").classList.remove("open");
     }
 
-    function openOrderExecutionPopup() {
+    let _dtCardText = "";
+    let _dtBotText = "";
+    let _dtActiveBroker = "kotak";
+    let _dtExecLegs = [];
+
+    function buildDailyKotakSymbol(idx, exp, strike, optType) {
+      const lbl = String((exp && exp.label) || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const m = lbl.match(/(\d{1,2})([A-Z]{3})/);
+      const yy = String(new Date().getFullYear()).slice(-2);
+      if (m) return `${idx}${yy}${m[2]}${strike}${optType}`;
+      return `${idx}${yy}DEC${strike}${optType}`;
+    }
+
+    function parseContractParts(contractStr, idx, exp) {
+      const m = String(contractStr || "").match(/(\d{4,6})\s+(CE|PE)\b/i);
+      const strike = m ? m[1] : "";
+      const optType = m ? m[2].toUpperCase() : "PE";
+      return { strike, optType, kotakSymbol: strike ? buildDailyKotakSymbol(idx, exp, strike, optType) : String(contractStr || "").replace(/\s+/g, "") };
+    }
+
+    function switchDailyModalTab(tab) {
+      const isEx = tab === "ex";
+      const pe = document.getElementById("dt-panel-exec");
+      const pt = document.getElementById("dt-panel-text");
+      if (pe) pe.style.display = isEx ? "" : "none";
+      if (pt) pt.style.display = isEx ? "none" : "";
+      if (document.getElementById("dt-tab-ex")) document.getElementById("dt-tab-ex").className = tab === "ex" ? "btn btn-primary" : "btn btn-secondary";
+      if (document.getElementById("dt-tab-bot")) document.getElementById("dt-tab-bot").className = tab === "bot" ? "btn btn-primary" : "btn btn-secondary";
+      if (document.getElementById("dt-tab-card")) document.getElementById("dt-tab-card").className = tab === "card" ? "btn btn-primary" : "btn btn-secondary";
+      if (!isEx) {
+        const pre = document.getElementById("daily-popup-content");
+        if (pre) pre.textContent = tab === "bot" ? _dtBotText : _dtCardText;
+      }
+    }
+
+    function selectDailyExecBroker(brk) {
+      _dtActiveBroker = brk === "dhan" ? "dhan" : "kotak";
+      if (document.getElementById("dt-brk-kotak")) document.getElementById("dt-brk-kotak").className = _dtActiveBroker === "kotak" ? "btn btn-primary" : "btn btn-secondary";
+      if (document.getElementById("dt-brk-dhan")) document.getElementById("dt-brk-dhan").className = _dtActiveBroker === "dhan" ? "btn btn-primary" : "btn btn-secondary";
+      document.querySelectorAll(".dt-dhan-sec-wrap").forEach(el => {
+        el.style.display = _dtActiveBroker === "dhan" ? "flex" : "none";
+      });
+      const bar = document.getElementById("dt-broker-conn-bar");
+      const btn = document.getElementById("dt-fire-btn");
+      if (_dtActiveBroker === "kotak") {
+        let k = {}; try { k = JSON.parse(localStorage.getItem("piai_kotak_creds_v1") || "{}"); } catch (_) {}
+        if (bar) bar.innerHTML = (k.sessionAuth && k.sessionSid)
+          ? `<span style="color:#047857;font-weight:800;">🟢 Kotak Neo Ready</span> (${k.ucc || "UCC"}) · Check exact NSE F&amp;O symbol (monthly vs weekly) &amp; limit price before firing.`
+          : `<span style="color:#b45309;font-weight:800;">⚠️ Kotak Neo not logged in.</span> Authenticate TOTP+MPIN in <a href="index_admin.html" style="color:#1d4ed8;font-weight:800;">⚙️ Admin → Broker APIs</a>.`;
+        if (btn) btn.textContent = "⚡ Execute in Kotak Neo (BUY First → SELL)";
+      } else {
+        let d = {}; try { d = JSON.parse(localStorage.getItem("piai_dhan_creds_v3") || "{}"); } catch (_) {}
+        if (bar) bar.innerHTML = (d.accessToken && d.clientId)
+          ? `<span style="color:#047857;font-weight:800;">🟢 DhanHQ Ready</span> (ID: ${d.clientId}) · Enter numeric Dhan Security ID for each leg.`
+          : `<span style="color:#b45309;font-weight:800;">⚠️ DhanHQ token missing.</span> Save credentials in <a href="index_admin.html" style="color:#1d4ed8;font-weight:800;">⚙️ Admin → Broker APIs</a>.`;
+        if (btn) btn.textContent = "⚡ Execute in DhanHQ (BUY First → SELL)";
+      }
+    }
+
+    function openOrderExecutionPopup(defaultTab = "ex") {
       if (!lastComputedPlan) return;
       const p = lastComputedPlan;
-      document.getElementById("daily-popup-title").textContent = `🚀 Daily 2.5% Profit-Booking Order (${p.idx} · ${p.lots} Lots)`;
-      document.getElementById("daily-popup-content").textContent = [
+      document.getElementById("daily-popup-title").textContent = `⚡ Daily 2.5% Execute (${p.idx} · ${p.lots} Lot${p.lots > 1 ? "s" : ""})`;
+
+      _dtCardText = [
         `=== DAILY 2.5% PROFIT-BOOKING EXECUTION CARD ===`,
         `Option Chain: ${p.idx} · ${p.exp ? p.exp.label : "Next Weekly"} (${p.exp ? p.exp.kind : ""}) | Spot: ${p.spot}`,
         `Quantity: ${p.totalQty} (${p.lots} Lot${p.lots > 1 ? "s" : ""}) | Mode: ${p.isSell ? "Defined-Risk Credit Spread" : "Intraday ITM/ATM Option Buy"}`,
@@ -1322,15 +1403,8 @@
         ``,
         `Discipline Rule: Once +₹${p.netTargetRs.toLocaleString("en-IN")} or -₹${p.netSlRs.toLocaleString("en-IN")} hits, STOP trading for the day.`
       ].join("\n");
-      document.getElementById("daily-popup-status").textContent = "";
-      document.getElementById("daily-popup-modal").classList.add("open");
-    }
 
-    function openKotakDailyTargetPopup() {
-      if (!lastComputedPlan) return;
-      const p = lastComputedPlan;
-      document.getElementById("daily-popup-title").textContent = `🏦 Kotak Neo Strategy Bot — Daily 2.5% Autopilot`;
-      document.getElementById("daily-popup-content").textContent = [
+      _dtBotText = [
         `=== KOTAK NEO STRATEGY BOT (ZERO CODE / ZERO STATIC IP) ===`,
         `1. Open Kotak Neo App/Web -> F&O -> Strategy Bot`,
         `2. Add ${p.idx} Legs (${p.lots} Lots = ${p.totalQty} Qty):`,
@@ -1342,8 +1416,185 @@
         ...(p.kotakUnderlyingLines || []),
         `   - Global Exit (All Strategies): Set Daily MTM Cap to -₹${p.netSlRs.toLocaleString("en-IN")} & Exit Time 15:10 IST.`
       ].join("\n");
+
+      const sorted = [...(p.chainLegs || [])].sort((a, b) => (a.action === "BUY" ? -1 : 1));
+      _dtExecLegs = sorted.map(l => {
+        const parts = parseContractParts(l.contract, p.idx, p.exp);
+        return {
+          side: l.action === "SELL" ? "SELL" : "BUY",
+          kotakSymbol: parts.kotakSymbol,
+          qty: p.totalQty,
+          lots: p.lots,
+          orderType: "MKT",
+          limitPrice: l.action === "SELL" ? Number(p.entryPrem || 0) : 0
+        };
+      });
+
+      const legsBox = document.getElementById("dt-exec-legs-box");
+      if (legsBox) {
+        legsBox.innerHTML = _dtExecLegs.map((leg, i) => {
+          const isBuy = leg.side === "BUY";
+          return `
+            <div style="border:1px solid ${isBuy ? "#86efac" : "#fca5a5"}; background:${isBuy ? "#f0fdf4" : "#fef2f2"}; border-radius:9px; padding:8px 9px; margin-bottom:7px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span style="background:${isBuy ? "#dcfce7" : "#fee2e2"}; color:${isBuy ? "#047857" : "#b91c1c"}; border:1px solid ${isBuy ? "#86efac" : "#fca5a5"}; padding:2px 6px; border-radius:999px; font-size:0.68rem; font-weight:800;">STEP ${i + 1} · ${isBuy ? "BUY FIRST" : "SELL"}</span>
+                <span style="font-size:0.72rem; font-weight:800; color:#0f172a;">Qty: ${leg.qty} (${leg.lots} lot)</span>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                <label style="font-size:0.66rem; font-weight:700; color:#475569; display:flex; flex-direction:column; gap:2px; grid-column:span 2;">
+                  Kotak Symbol (${p.idx === "SENSEX" ? "bse_fo" : "nse_fo"})
+                  <input id="dt-leg-ts-${i}" type="text" value="${leg.kotakSymbol}" style="padding:5px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.78rem; font-weight:700; background:#fff; width:100%;" />
+                </label>
+                <label style="font-size:0.66rem; font-weight:700; color:#475569; display:flex; flex-direction:column; gap:2px;">
+                  Order Type
+                  <select id="dt-leg-pt-${i}" style="padding:5px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.76rem; font-weight:700; background:#fff;">
+                    <option value="L">LIMIT</option>
+                    <option value="MKT" selected>MARKET</option>
+                  </select>
+                </label>
+                <label style="font-size:0.66rem; font-weight:700; color:#475569; display:flex; flex-direction:column; gap:2px;">
+                  Limit Price ₹ (0 for MKT)
+                  <input id="dt-leg-pr-${i}" type="number" step="0.05" value="${leg.limitPrice ? leg.limitPrice.toFixed(1) : "0"}" style="padding:5px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.78rem; font-weight:700; background:#fff; width:100%;" />
+                </label>
+                <label class="dt-dhan-sec-wrap" style="font-size:0.66rem; font-weight:700; color:#5b21b6; display:none; flex-direction:column; gap:2px; grid-column:span 2;">
+                  Dhan Security ID (numeric)
+                  <input id="dt-leg-sec-${i}" type="text" placeholder="Enter Dhan F&amp;O Security ID" style="padding:5px 6px; border:1px solid #c4b5fd; border-radius:6px; font-size:0.76rem; font-weight:700; background:#fff; width:100%;" />
+                </label>
+              </div>
+            </div>`;
+        }).join("");
+      }
+
+      const logEl = document.getElementById("dt-exec-log");
+      if (logEl) { logEl.textContent = ""; logEl.style.display = "none"; }
+      let k = {}, d = {};
+      try { k = JSON.parse(localStorage.getItem("piai_kotak_creds_v1") || "{}"); } catch (_) {}
+      try { d = JSON.parse(localStorage.getItem("piai_dhan_creds_v3") || "{}"); } catch (_) {}
+      selectDailyExecBroker((!k.sessionAuth && d.accessToken) ? "dhan" : "kotak");
+      switchDailyModalTab(defaultTab);
       document.getElementById("daily-popup-status").textContent = "";
       document.getElementById("daily-popup-modal").classList.add("open");
+    }
+
+    function openKotakDailyTargetPopup() {
+      openOrderExecutionPopup("bot");
+    }
+
+    async function executeDailyOneTap() {
+      if (!lastComputedPlan || !_dtExecLegs.length) return;
+      const p = lastComputedPlan;
+      const logEl = document.getElementById("dt-exec-log");
+      const btn = document.getElementById("dt-fire-btn");
+      const workerBase = (localStorage.getItem("piai_cf_worker_v4") || "").trim();
+      const log = (msg) => {
+        if (!logEl) return;
+        logEl.style.display = "";
+        logEl.textContent += (logEl.textContent ? "\n" : "") + msg;
+        logEl.scrollTop = logEl.scrollHeight;
+      };
+      if (logEl) { logEl.textContent = ""; logEl.style.display = ""; }
+      if (!workerBase) { log("🔴 Save Cloudflare Worker URL in ⚙️ Admin first."); return; }
+
+      const resolved = _dtExecLegs.map((leg, i) => ({
+        ...leg,
+        ts: (document.getElementById(`dt-leg-ts-${i}`)?.value || leg.kotakSymbol || "").trim().toUpperCase(),
+        pt: document.getElementById(`dt-leg-pt-${i}`)?.value || "MKT",
+        pr: Number(document.getElementById(`dt-leg-pr-${i}`)?.value || 0),
+        secId: (document.getElementById(`dt-leg-sec-${i}`)?.value || "").trim()
+      }));
+
+      const sum = resolved.map((l, i) => `${i + 1}. ${l.side} ${l.qty} ${l.ts} (${l.pt}${l.pt === "L" ? " @ ₹" + l.pr : ""})`).join("\n");
+      if (!confirm(`Confirm LIVE ${_dtActiveBroker.toUpperCase()} Execution?\n\n${sum}\n\nBUY wings execute FIRST.`)) {
+        log("⚪ Cancelled by user.");
+        return;
+      }
+
+      const postViaWorker = async (targetUrl, bodyStr, qpObj) => {
+        const baseW = workerBase.includes("?url=") ? workerBase : workerBase.replace(/\/$/, "") + "/?url=";
+        const qp = Object.entries(qpObj || {}).filter(([, v]) => v).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
+        const resp = await fetch(`${baseW}${encodeURIComponent(targetUrl)}${qp ? "&" + qp : ""}`, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=UTF-8", "Accept": "application/json" },
+          body: bodyStr
+        });
+        const raw = await resp.text();
+        let json = null; try { json = JSON.parse(raw); } catch (_) {}
+        return { ok: resp.ok, status: resp.status, json, raw };
+      };
+
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ Executing..."; }
+      try {
+        if (_dtActiveBroker === "kotak") {
+          let k = {}; try { k = JSON.parse(localStorage.getItem("piai_kotak_creds_v1") || "{}"); } catch (_) {}
+          if (!k.sessionAuth || !k.sessionSid) { log("🔴 Kotak session missing. Authenticate TOTP+MPIN in ⚙️ Admin."); return; }
+          const placeUrl = `${(k.baseUrl || "https://gw-napi.kotaksecurities.com").replace(/\/$/, "")}/quick/order/rule/ms/place`;
+          const kQp = { hdr_auth: k.sessionAuth, hdr_sid: k.sessionSid, hdr_neokey: "neotradeapi", hdr_ct: "application/x-www-form-urlencoded" };
+          const es = p.idx === "SENSEX" ? "bse_fo" : "nse_fo";
+
+          for (let i = 0; i < resolved.length; i++) {
+            const leg = resolved[i];
+            const jData = {
+              am: "NO", dq: "0", es, mp: "0", pc: "NRML", pf: "N",
+              pr: leg.pt === "MKT" ? "0" : String(leg.pr), pt: leg.pt,
+              qt: String(leg.qty), rt: "DAY", tp: "0", ts: leg.ts,
+              tt: leg.side === "BUY" ? "B" : "S"
+            };
+            log(`⏳ Leg ${i + 1}/${resolved.length}: Kotak ${leg.side} ${leg.qty} ${leg.ts} (${leg.pt})...`);
+            const res = await postViaWorker(placeUrl, "jData=" + encodeURIComponent(JSON.stringify(jData)), kQp);
+            const oid = res.json?.nOrdNo || res.json?.data?.nOrdNo;
+            if (!res.ok || (res.json?.stat && res.json.stat !== "Ok") || !oid) {
+              log(`🔴 Leg ${i + 1} REJECTED (HTTP ${res.status}): ${res.json?.emsg || res.json?.message || res.raw.slice(0, 160)}`);
+              if (leg.side === "BUY") { log("🛑 SAFETY ABORT: BUY hedge wing failed — SELL aborted!"); return; }
+            } else {
+              log(`✅ Leg ${i + 1} PLACED — Order #${oid}`);
+              if (leg.side === "BUY") await new Promise(r => setTimeout(r, 1200));
+            }
+          }
+        } else {
+          let d = {}; try { d = JSON.parse(localStorage.getItem("piai_dhan_creds_v3") || "{}"); } catch (_) {}
+          if (!d.accessToken || !d.clientId) { log("🔴 Dhan credentials missing. Save in ⚙️ Admin."); return; }
+          const dQp = { dhan_tok: d.accessToken, dhan_cid: d.clientId, hdr_ct: "application/json" };
+          const exSeg = p.idx === "SENSEX" ? "BSE_FNO" : "NSE_FNO";
+
+          for (let i = 0; i < resolved.length; i++) {
+            const leg = resolved[i];
+            if (!leg.secId || isNaN(Number(leg.secId))) {
+              log(`🔴 Leg ${i + 1} missing numeric Dhan Security ID for ${leg.ts}.`);
+              if (leg.side === "BUY") { log("🛑 SAFETY ABORT: BUY wing missing ID."); return; }
+              continue;
+            }
+            const payload = {
+              dhanClientId: String(d.clientId),
+              correlationId: `piai-25-${i}-${Date.now()}`.slice(0, 30),
+              transactionType: leg.side,
+              exchangeSegment: exSeg,
+              productType: "MARGIN",
+              orderType: leg.pt === "MKT" ? "MARKET" : "LIMIT",
+              validity: "DAY",
+              securityId: String(leg.secId),
+              quantity: Number(leg.qty),
+              disclosedQuantity: 0,
+              price: leg.pt === "MKT" ? 0 : Number(leg.pr),
+              triggerPrice: 0,
+              afterMarketOrder: false
+            };
+            log(`⏳ Leg ${i + 1}/${resolved.length}: Dhan ${leg.side} ${leg.qty} ${leg.ts} (ID ${leg.secId})...`);
+            const res = await postViaWorker("https://api.dhan.co/v2/orders", JSON.stringify(payload), dQp);
+            if (!res.ok || !res.json?.orderId) {
+              log(`🔴 Leg ${i + 1} REJECTED (HTTP ${res.status}): ${res.json?.errorMessage || res.raw.slice(0, 160)}`);
+              if (leg.side === "BUY") { log("🛑 SAFETY ABORT: BUY wing failed — SELL aborted!"); return; }
+            } else {
+              log(`✅ Leg ${i + 1} PLACED — Dhan Order #${res.json.orderId}`);
+              if (leg.side === "BUY") await new Promise(r => setTimeout(r, 1200));
+            }
+          }
+        }
+        log("🏁 Sequence complete. Verify fills in broker Orders tab!");
+      } catch (e) {
+        log(`🔴 Error: ${e.message || e}`);
+      } finally {
+        if (btn) { btn.disabled = false; selectDailyExecBroker(_dtActiveBroker); }
+      }
     }
 
     function copyDailyPopupText() {

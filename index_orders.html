@@ -6187,12 +6187,19 @@
       "Sid": sessionSid,
       "neo-fin-key": "neotradeapi"
     };
-    if (consumerKey) kHeaders["Authorization"] = consumerKey;
-    const qParams = { hdr_auth: sessionAuth, hdr_sid: sessionSid, hdr_neokey: "neotradeapi", hdr_authorization: consumerKey };
-
+    const qParams = { hdr_auth: sessionAuth, hdr_sid: sessionSid, hdr_neokey: "neotradeapi" };
+    const kHeadersWithKey = consumerKey ? { ...kHeaders, "Authorization": consumerKey } : kHeaders;
+    const qParamsWithKey = consumerKey ? { ...qParams, hdr_authorization: consumerKey } : qParams;
+    const kotakGetSafe = async (ep) => {
+      try {
+        const r = await brokerRelayRequest(`${baseUrl}${ep}`, "GET", kHeaders, undefined, qParams, FEED_TIMEOUT_MS);
+        if (r && !r.error && r.stCode !== 401) return r;
+      } catch (e) {}
+      return brokerRelayRequest(`${baseUrl}${ep}`, "GET", kHeadersWithKey, undefined, qParamsWithKey, FEED_TIMEOUT_MS).catch(() => null);
+    };
     const [hRes, pRes] = await Promise.all([
-      brokerRelayRequest(`${baseUrl}/portfolio/v1/holdings`, "GET", kHeaders, undefined, qParams, FEED_TIMEOUT_MS),
-      brokerRelayRequest(`${baseUrl}/quick/user/positions`, "GET", kHeaders, undefined, qParams, FEED_TIMEOUT_MS)
+      kotakGetSafe("/portfolio/v1/holdings"),
+      kotakGetSafe("/quick/user/positions")
     ]);
 
     const hList = (hRes && Array.isArray(hRes.data)) ? hRes.data : (Array.isArray(hRes) ? hRes : []);

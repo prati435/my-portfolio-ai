@@ -5551,7 +5551,7 @@
         let k = {}; try { k = JSON.parse(safeGetStorage("piai_kotak_creds_v1", "{}") || "{}"); } catch (_) {}
         if (!k.sessionAuth || !k.sessionSid) { log("🔴 Kotak session missing. Login via ⚙️ Admin → Broker APIs."); return; }
         const placeUrl = `${(k.baseUrl || "https://gw-napi.kotaksecurities.com").replace(/\/$/, "")}/quick/order/rule/ms/place`;
-        const kQp = { hdr_auth: k.sessionAuth, hdr_sid: k.sessionSid, hdr_neokey: "neotradeapi", hdr_authorization: k.consumerKey || "", hdr_ct: "application/x-www-form-urlencoded" };
+        const kQp = { hdr_auth: k.sessionAuth, hdr_sid: k.sessionSid, hdr_neokey: "neotradeapi", hdr_ct: "application/x-www-form-urlencoded" };
 
         for (let i = 0; i < resolved.length; i++) {
           const leg = resolved[i];
@@ -6154,9 +6154,7 @@
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:4px; border-top:1px dashed var(--border, #e2e8f0);">
           <button type="button" class="btn-primary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadSellerPlanIntoSimulator(${idx})">📐 Simulate Payoff</button>
-          <button type="button" class="btn-emerald" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadSellerPlanIntoDhan(${idx})">🚀 Stage Dhan (Buy Wing)</button>
-          <button type="button" class="btn-secondary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="openKotakStrategyBridgeForPlan(${idx})">🏦 Kotak Bot</button>
-          <button type="button" class="btn-purple" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="openZerodhaAlgoPopupForSelling(${idx})">🪁 Zerodha Algo</button>
+          <button type="button" class="btn-emerald" style="flex:1; padding:6px 10px; font-size:0.74rem; font-weight:700;" onclick="openKotakStrategyBridgeForPlan(${idx})">⚡ 1-Tap Execute (Kotak &amp; Dhan)</button>
         </div>
       </div>
     `).join("");
@@ -6456,9 +6454,7 @@
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:4px; border-top:1px dashed var(--border, #e2e8f0);">
           <button type="button" class="btn-primary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadOtmHedgeIntoSimulator(${idx})">📐 Simulate Payoff</button>
-          <button type="button" class="btn-emerald" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadOtmHedgeIntoDhanBuilder(${idx})">🚀 Stage Dhan</button>
-          <button type="button" class="btn-secondary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="openKotakStrategyBridgeForHedge(${idx})">🏦 Kotak Bot</button>
-          <button type="button" class="btn-purple" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="openZerodhaAlgoPopupForHedge(${idx})">🪁 Zerodha Algo</button>
+          <button type="button" class="btn-emerald" style="flex:1; padding:6px 10px; font-size:0.74rem; font-weight:700;" onclick="openKotakStrategyBridgeForHedge(${idx})">⚡ 1-Tap Execute (Kotak &amp; Dhan)</button>
         </div>
       </div>
     `).join("");
