@@ -468,21 +468,25 @@
     const isBuy = dayPct >= 0;
     const absPct = Math.abs(dayPct);
 
+    const inLockout = istMins >= 555 && istMins < 585; // 9:15–9:44 AM IST hard lockout
     const cMomentum = absPct >= 0.5 && absPct <= 2.8;
     const cRangePos = isBuy ? (posInRange >= 0.62) : (posInRange <= 0.38);
-    const cTrend = isBuy ? (ltp >= ema20 && ema20DistPct <= 5.5) : (ltp <= ema20 && ema20DistPct >= -5.5);
+    const cTrend = isBuy ? (ltp >= ema20 && ema20DistPct <= 3.0) : (ltp <= ema20 && ema20DistPct >= -3.0);
     const cLevel = isBuy ? (ltp > cur.open && ltp >= prev.close * 1.005) : (ltp < cur.open && ltp <= prev.close * 0.995);
-    const cVol = volPace >= 1.0;
+    const cVol = volPace >= 1.4;
 
     const fails = [];
+    if (inLockout) fails.push("⏳ 9:45 AM Lockout");
     if (!cMomentum) fails.push(absPct > 2.8 ? "Extended >2.8%" : "Move <0.5%");
     if (!cRangePos) fails.push(isBuy ? "Off Day High" : "Off Day Low");
-    if (!cTrend) fails.push(isBuy ? "Below 20-EMA" : "Above 20-EMA");
+    if (isBuy && ltp < ema20) fails.push("Below 20-EMA");
+    else if (!isBuy && ltp > ema20) fails.push("Above 20-EMA");
+    else if (!cTrend) fails.push(`Stretched ${ema20DistPct >= 0 ? "+" : ""}${ema20DistPct.toFixed(1)}% vs EMA`);
     if (!cLevel) fails.push(isBuy ? "Below Open" : "Above Open");
-    if (!cVol) fails.push(`Vol Pace ${volPace.toFixed(1)}× <1×`);
+    if (!cVol) fails.push(`Vol Pace ${volPace.toFixed(1)}× <1.4×`);
 
     const score = [cMomentum, cRangePos, cTrend, cLevel, cVol].filter(Boolean).length;
-    const verdict = (score === 5 && marketRegimeOk) ? "GO" : (score >= 3 && cMomentum && cLevel) ? "WATCH" : "SKIP";
+    const verdict = (score === 5 && marketRegimeOk && !inLockout) ? "GO" : (score >= 3 && cMomentum && cLevel) ? "WATCH" : "SKIP";
 
     let slPrice, target25;
     if (isBuy) {
@@ -625,7 +629,7 @@
 
     if (!list.length) {
       const msg = isMorning
-        ? 'No NIFTY Leaders match the <strong>9:15 AM 2.5% Buy/Sell</strong> filter right now (±0.5–2.8% move + Vol Pace ≥ 1× + 20-EMA alignment). Staying in cash protects capital!'
+        ? 'No NIFTY Leaders match the <strong>9:15 AM 2.5% Buy/Sell</strong> filter right now (±0.5–2.8% move + Vol Pace ≥ 1.4× + within ±3% of 20-EMA + post-9:45 AM). Staying in cash protects capital!'
         : 'No NIFTY Leaders match the <strong>2:30 PM Multi-Day Breakout</strong> filter right now (Price &gt; Prev High + 1–4.5% gain + Vol ≥ 1.2× + &gt; 20-EMA). Staying in cash protects capital!';
       container.innerHTML = `<div style="padding:16px 12px; text-align:center; color:#475569; font-size:0.78rem; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px;">${msg}</div>`;
       return;
