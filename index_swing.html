@@ -773,7 +773,7 @@
             </div>
           </div>
           <div style="margin-top:8px;">
-            <button type="button" class="btn btn-blue" style="width:100%; padding:8px 10px; font-size:0.77rem;" onclick="copySwingPlan('${r.sym}')">⚡ 1-Tap Execute / Blueprint (${r.side} · ${qty} sh)</button>
+            <button type="button" class="btn ${r.score > 4 ? 'btn-green' : 'btn-blue'}" style="width:100%; padding:8px 10px; font-size:0.77rem;" onclick="copySwingPlan('${r.sym}')">${r.score > 4 ? `⚡ 1-Tap Execute / Blueprint (${r.side} · ${qty} sh)` : `📋 View Blueprint (${r.verdict} ${r.score}/5 · View Only)`}</button>
           </div>
         </div>`;
     }).join('');
@@ -844,8 +844,17 @@
     if ($('sw-exec-log')) { $('sw-exec-log').textContent = ''; $('sw-exec-log').style.display = 'none'; }
     const hasK = !!(getSavedKotakCreds().sessionAuth);
     const hasD = !!(getSavedDhanCreds().accessToken);
+    const canExec = Number(item.score || 0) > 4;
+    const execTabBtn = $('bp-tab-exec');
+    const fireBtn = $('sw-fire-btn');
+    if (execTabBtn) {
+      execTabBtn.style.display = canExec ? '' : 'none';
+    }
+    if (fireBtn) {
+      fireBtn.disabled = !canExec;
+    }
     selectSwingBroker((!hasK && hasD) ? 'dhan' : 'kotak');
-    switchSwingModalTab('exec');
+    switchSwingModalTab(canExec ? 'exec' : 'text');
     if ($('bp-modal')) $('bp-modal').classList.add('open');
   }
   window.copySwingPlan = copySwingPlan;
@@ -946,6 +955,11 @@
 
   async function executeSwingLiveOrder() {
     if (!activeSwingItem) return;
+    if (Number(activeSwingItem.score || 0) <= 4) {
+      const le = $('sw-exec-log');
+      if (le) { le.style.display = ''; le.textContent = '🔒 Execute blocked: only >4/5 (5/5 GO) setups are eligible for live execution.'; }
+      return;
+    }
     const logEl = $('sw-exec-log');
     const btn = $('sw-fire-btn');
     const workerBase = getWorkerBase();
