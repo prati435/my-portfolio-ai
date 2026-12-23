@@ -835,8 +835,8 @@
     if ($('sw-ex-prod')) $('sw-ex-prod').value = (currentMode === 'morning' || side === 'SELL') ? 'MIS' : 'CNC';
     if ($('sw-ex-otype')) $('sw-ex-otype').value = 'LIMIT';
     if ($('sw-ex-entry')) $('sw-ex-entry').value = roundTick(item.ltp).toFixed(2);
-    if ($('sw-ex-target')) $('sw-ex-target').value = roundTick(item.t1).toFixed(2);
-    const slBase = roundTick(item.sl);
+    if ($('sw-ex-target')) $('sw-ex-target').value = roundTick(item.target25).toFixed(2);
+    const slBase = roundTick(item.slPrice);
     const slBuf = Math.max(1, roundTick(item.ltp * 0.001));
     const slLimVal = side === 'SELL' ? roundTick(slBase + slBuf) : roundTick(Math.max(0.05, slBase - slBuf));
     if ($('sw-ex-sl-trig')) $('sw-ex-sl-trig').value = slBase.toFixed(2);
@@ -956,8 +956,8 @@
     const prod = $('sw-ex-prod')?.value || 'MIS';
     const otype = $('sw-ex-otype')?.value || 'LIMIT';
     const entry = roundTick($('sw-ex-entry')?.value || activeSwingItem.ltp);
-    const target = roundTick($('sw-ex-target')?.value || activeSwingItem.t1);
-    const slTrig = roundTick($('sw-ex-sl-trig')?.value || activeSwingItem.sl);
+    const target = roundTick($('sw-ex-target')?.value || activeSwingItem.target25);
+    const slTrig = roundTick($('sw-ex-sl-trig')?.value || activeSwingItem.slPrice);
     const slLim = roundTick($('sw-ex-sl-lim')?.value || slTrig);
 
     const log = (line) => {
@@ -971,6 +971,12 @@
     if (!workerBase) {
       log('🔴 Save your Cloudflare Worker URL in ⚙️ Admin first.');
       return;
+    }
+    if ($('sw-kotak-attach-sltp')?.checked || activeSwingBroker === 'dhan') {
+      if (target <= 0 || slTrig <= 0) {
+        log('🔴 Target and SL must be greater than ₹0.00. Enter valid levels before placing.');
+        return;
+      }
     }
 
     const brkLabel = activeSwingBroker === 'kotak' ? 'KOTAK NEO' : 'DHAN SUPER ORDER';
