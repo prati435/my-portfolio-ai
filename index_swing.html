@@ -331,11 +331,17 @@
         </div>
       </div>
 
-      <!-- TAB 2: BLUEPRINT TEXT -->
-      <div id="bp-panel-text" style="display:none;">
+      <!-- TAB 2: BLUEPRINT + 1-TAP COPY CHIPS + KITE PUBLISHER -->
+      <div id="bp-panel-text" style="display:none; margin-top:8px;">
+        <div style="font-size:0.7rem; font-weight:800; color:#475569; margin-bottom:5px;">📋 1-Tap Copy for Kotak Neo (Tap chip → Paste, zero typos):</div>
+        <div id="sw-copy-chips" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:9px;"></div>
+        <div id="sw-kite-box" style="margin-bottom:9px;">
+          <button type="button" id="sw-kite-pub-btn" class="btn btn-green" style="width:100%; padding:9px 12px; font-size:0.8rem; font-weight:800;" onclick="openSwingInKitePublisher()">🪁 Open Pre-Filled Basket in Zerodha Kite</button>
+          <div id="sw-kite-pub-status" style="font-size:0.71rem; margin-top:4px;"></div>
+        </div>
         <pre class="bp-pre" id="bp-modal-text"></pre>
         <div style="display:flex; gap:8px;">
-          <button type="button" class="btn btn-blue" id="bp-copy-btn" style="flex:1; padding:9px 12px; font-size:0.8rem;" onclick="confirmCopyBlueprint()">📋 Copy Blueprint</button>
+          <button type="button" class="btn btn-blue" id="bp-copy-btn" style="flex:1; padding:9px 12px; font-size:0.8rem;" onclick="confirmCopyBlueprint()">📋 Copy Full Blueprint</button>
           <button type="button" class="btn" style="padding:9px 12px; font-size:0.78rem;" onclick="closeBlueprintModal()">Done</button>
         </div>
       </div>
@@ -773,7 +779,7 @@
             </div>
           </div>
           <div style="margin-top:8px;">
-            <button type="button" class="btn ${r.score > 4 ? 'btn-green' : 'btn-blue'}" style="width:100%; padding:8px 10px; font-size:0.77rem;" onclick="copySwingPlan('${r.sym}')">${r.score > 4 ? `⚡ 1-Tap Execute / Blueprint (${r.side} · ${qty} sh)` : `📋 View Blueprint (${r.verdict} ${r.score}/5 · View Only)`}</button>
+            <button type="button" class="btn ${r.score > 4 ? 'btn-green' : 'btn-blue'}" style="width:100%; padding:8px 10px; font-size:0.77rem;" onclick="copySwingPlan('${r.sym}')">${r.score > 4 ? `📋 Copy GO Blueprint (${r.side} · ${qty} sh)` : `📋 View Blueprint (${r.verdict} ${r.score}/5)`}</button>
           </div>
         </div>`;
     }).join('');
@@ -844,17 +850,29 @@
     if ($('sw-exec-log')) { $('sw-exec-log').textContent = ''; $('sw-exec-log').style.display = 'none'; }
     const hasK = !!(getSavedKotakCreds().sessionAuth);
     const hasD = !!(getSavedDhanCreds().accessToken);
-    const canExec = Number(item.score || 0) > 4;
     const execTabBtn = $('bp-tab-exec');
-    const fireBtn = $('sw-fire-btn');
-    if (execTabBtn) {
-      execTabBtn.style.display = canExec ? '' : 'none';
+    const textTabBtn = $('bp-tab-text');
+    if (execTabBtn) execTabBtn.style.display = 'none';
+    if (textTabBtn) textTabBtn.style.display = 'none';
+    const chipsEl = $('sw-copy-chips');
+    if (chipsEl) {
+      const chipStyle = 'padding:7px 8px; font-size:0.74rem; font-weight:800; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; cursor:pointer; text-align:left;';
+      const entryStr = roundTick(item.ltp).toFixed(2);
+      const tgtStr = roundTick(item.target25).toFixed(2);
+      const slTrigStr = slBase.toFixed(2);
+      const slLimStr = slLimVal.toFixed(2);
+      chipsEl.innerHTML = [
+        `<button type="button" style="${chipStyle}" onclick="piaiCopyChip('${qty}', this)">📋 Qty: <strong>${qty}</strong></button>`,
+        `<button type="button" style="${chipStyle}" onclick="piaiCopyChip('${entryStr}', this)">📋 Entry: <strong>₹${entryStr}</strong></button>`,
+        `<button type="button" style="${chipStyle} border-color:#86efac; color:#047857; background:#f0fdf4;" onclick="piaiCopyChip('${tgtStr}', this)">📋 Target: <strong>₹${tgtStr}</strong></button>`,
+        `<button type="button" style="${chipStyle} border-color:#fca5a5; color:#b91c1c; background:#fef2f2;" onclick="piaiCopyChip('${slTrigStr}', this)">📋 SL Trig: <strong>₹${slTrigStr}</strong></button>`,
+        `<button type="button" style="${chipStyle} border-color:#fca5a5; color:#b91c1c; background:#fef2f2; grid-column:span 2;" onclick="piaiCopyChip('${slLimStr}', this)">📋 SL Limit (Buffered): <strong>₹${slLimStr}</strong></button>`
+      ].join('');
     }
-    if (fireBtn) {
-      fireBtn.disabled = !canExec;
-    }
-    selectSwingBroker((!hasK && hasD) ? 'dhan' : 'kotak');
-    switchSwingModalTab(canExec ? 'exec' : 'text');
+    const canExecKite = Number(item.score || 0) > 4;
+    if ($('sw-kite-box')) $('sw-kite-box').style.display = canExecKite ? '' : 'none';
+    if ($('sw-kite-pub-status')) $('sw-kite-pub-status').textContent = '';
+    switchSwingModalTab('text');
     if ($('bp-modal')) $('bp-modal').classList.add('open');
   }
   window.copySwingPlan = copySwingPlan;
@@ -872,6 +890,109 @@
     showToast('📋 Blueprint copied to clipboard!');
   }
   window.confirmCopyBlueprint = confirmCopyBlueprint;
+  function piaiCopyChip(val, btnEl) {
+    const s = String(val ?? '').trim();
+    if (!s) return;
+    try { navigator.clipboard.writeText(s); } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = s; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    if (btnEl) {
+      const orig = btnEl.getAttribute('data-orig') || btnEl.innerHTML;
+      btnEl.setAttribute('data-orig', orig);
+      btnEl.innerHTML = '✅ ' + s;
+      btnEl.style.background = '#dcfce7';
+      btnEl.style.borderColor = '#16a34a';
+      btnEl.style.color = '#166534';
+      setTimeout(() => {
+        btnEl.innerHTML = orig;
+        btnEl.style.background = '';
+        btnEl.style.borderColor = '';
+        btnEl.style.color = '';
+      }, 1300);
+    }
+  }
+  window.piaiCopyChip = piaiCopyChip;
+
+  function piaiEnsureKitePublisher(cb) {
+    if (typeof window.KiteConnect === 'function') { cb(); return; }
+    let sc = document.getElementById('piai-kite-pub-sdk');
+    if (sc) {
+      sc.addEventListener('load', cb, { once: true });
+      return;
+    }
+    sc = document.createElement('script');
+    sc.id = 'piai-kite-pub-sdk';
+    sc.src = 'https://kite.trade/publisher.js?v=3';
+    sc.async = true;
+    sc.onload = cb;
+    sc.onerror = () => alert('Could not load Zerodha Kite Publisher SDK (kite.trade/publisher.js). Check internet connection.');
+    document.head.appendChild(sc);
+  }
+
+  function piaiLaunchKiteBasket(orders, statusElId) {
+    const stEl = statusElId ? document.getElementById(statusElId) : null;
+    if (!Array.isArray(orders) || !orders.length) {
+      if (stEl) stEl.innerHTML = '<span style="color:#dc2626;font-weight:700;">No orders to load into Kite basket.</span>';
+      return;
+    }
+    let z = {};
+    try { z = JSON.parse(localStorage.getItem('piai_zerodha_creds_v1') || '{}') || {}; } catch (_) {}
+    let apiKey = String(z.apiKey || '').trim();
+    if (!apiKey) {
+      const entered = prompt('Enter your FREE Zerodha Kite Publisher API Key once (saved locally in PIAI):', '');
+      if (!entered || !entered.trim()) {
+        if (stEl) stEl.innerHTML = '<span style="color:#b45309;font-weight:700;">⚠️ Paste your free Kite Publisher API Key (or save it in ⚙️ Admin → Broker APIs → Zerodha).</span>';
+        return;
+      }
+      apiKey = entered.trim();
+      z.apiKey = apiKey;
+      try { localStorage.setItem('piai_zerodha_creds_v1', JSON.stringify(z)); } catch (_) {}
+    }
+    if (stEl) stEl.innerHTML = '<span style="color:#1d4ed8;font-weight:700;">⏳ Opening pre-filled Zerodha Kite Basket...</span>';
+    piaiEnsureKitePublisher(() => {
+      try {
+        const kite = new window.KiteConnect(apiKey);
+        orders.forEach(o => kite.add(o));
+        kite.finished((status) => {
+          if (stEl) stEl.innerHTML = status === 'completed'
+            ? '<span style="color:#047857;font-weight:700;">✅ Kite Basket closed — verify fills in Zerodha Kite Orders.</span>'
+            : '<span style="color:#475569;font-weight:700;">ℹ️ Kite Basket closed (' + status + ').</span>';
+        });
+        kite.connect();
+      } catch (e) {
+        if (stEl) stEl.innerHTML = '<span style="color:#dc2626;font-weight:700;">🔴 Kite Publisher error: ' + (e.message || e) + '</span>';
+      }
+    });
+  }
+  window.piaiLaunchKiteBasket = piaiLaunchKiteBasket;
+
+  function openSwingInKitePublisher() {
+    if (!activeSwingItem) return;
+    if (Number(activeSwingItem.score || 0) <= 4) {
+      if ($('sw-kite-pub-status')) $('sw-kite-pub-status').innerHTML = '<span style="color:#b45309;font-weight:700;">🔒 Only 5/5 GO setups can open in Kite Basket.</span>';
+      return;
+    }
+    const item = activeSwingItem;
+    const qty = Math.max(1, Math.floor(Number($('sw-ex-qty')?.value || 1)));
+    const prod = (currentMode === 'morning' || item.side === 'SELL') ? 'MIS' : 'CNC';
+    const side = item.side === 'SELL' ? 'SELL' : 'BUY';
+    const opp = side === 'SELL' ? 'BUY' : 'SELL';
+    const entry = roundTick(item.ltp);
+    const target = roundTick(item.target25);
+    const slTrig = roundTick(item.slPrice);
+    const slBuf = Math.max(1, roundTick(item.ltp * 0.001));
+    const slLim = side === 'SELL' ? roundTick(slTrig + slBuf) : roundTick(Math.max(0.05, slTrig - slBuf));
+    const orders = [
+      { exchange: 'NSE', tradingsymbol: item.sym, transaction_type: side, order_type: 'LIMIT', product: prod, quantity: qty, price: entry },
+      { exchange: 'NSE', tradingsymbol: item.sym, transaction_type: opp, order_type: 'SL', product: prod, quantity: qty, trigger_price: slTrig, price: slLim },
+      { exchange: 'NSE', tradingsymbol: item.sym, transaction_type: opp, order_type: 'LIMIT', product: prod, quantity: qty, price: target }
+    ];
+    piaiLaunchKiteBasket(orders, 'sw-kite-pub-status');
+  }
+  window.openSwingInKitePublisher = openSwingInKitePublisher;
 
   const DHAN_SWING_SEC_IDS = {
     RELIANCE: "2885", HDFCBANK: "1333", ICICIBANK: "4963", INFY: "1594", TCS: "11536",

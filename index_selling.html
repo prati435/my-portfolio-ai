@@ -5447,7 +5447,7 @@
 
     bodyEl.innerHTML = `
       <div style="display:flex; gap:5px; margin-bottom:9px; flex-wrap:wrap;">
-        <button type="button" id="pop-kotak-tab-ex" class="btn-primary" style="flex:1; font-size:0.72rem; padding:7px 6px;" onclick="switchKotakPopupTab('ex')">⚡ 1-Tap Execute</button>
+        <button type="button" id="pop-kotak-tab-ex" class="btn-primary" style="display:none;" onclick="switchKotakPopupTab('ex')">⚡ 1-Tap Execute</button>
         <button type="button" id="pop-kotak-tab-bp" class="btn-secondary" style="flex:1; font-size:0.72rem; padding:7px 6px;" onclick="switchKotakPopupTab('bp')">📋 Strategy Bot</button>
         <button type="button" id="pop-kotak-tab-py" class="btn-secondary" style="flex:1; font-size:0.72rem; padding:7px 6px;" onclick="switchKotakPopupTab('py')">🐍 Python</button>
       </div>
@@ -5471,15 +5471,37 @@
       </div>
 
       <div id="pop-kotak-text-panel" style="display:none;">
-        <pre id="pop-kotak-code-view" style="white-space:pre-wrap; font-size:0.73rem; line-height:1.5; padding:10px; border-radius:8px; max-height:46vh; overflow:auto; margin-bottom:10px;"></pre>
+        <div style="font-size:0.7rem; font-weight:800; color:#475569; margin-bottom:5px;">📋 1-Tap Copy for Kotak Strategy Bot (Tap chip → Paste):</div>
+        <div id="sp-copy-chips" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:9px;"></div>
+        <div style="margin-bottom:9px;">
+          <button type="button" class="btn-emerald" style="width:100%; padding:9px 12px; font-size:0.79rem; font-weight:800;" onclick="openSpreadInKitePublisher()">🪁 Open Pre-Filled Basket in Zerodha Kite</button>
+          <div id="sp-kite-pub-status" style="font-size:0.71rem; margin-top:4px;"></div>
+        </div>
+        <pre id="pop-kotak-code-view" style="white-space:pre-wrap; font-size:0.73rem; line-height:1.5; padding:10px; border-radius:8px; max-height:40vh; overflow:auto; margin-bottom:10px;"></pre>
         <div style="display:flex; gap:8px;">
-          <button type="button" class="btn-emerald" style="flex:1;" onclick="copyKotakPopupActiveText()">📋 Copy to Clipboard</button>
+          <button type="button" class="btn-primary" style="flex:1;" onclick="copyKotakPopupActiveText()">📋 Copy Full Blueprint</button>
         </div>
       </div>
     `;
     document.getElementById("pop-kotak-code-view").textContent = blueprintText;
+    const spChips = document.getElementById("sp-copy-chips");
+    if (spChips && sortedLegs.length) {
+      const chipStyle = "padding:6px 8px; font-size:0.72rem; font-weight:800; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; cursor:pointer; text-align:left;";
+      const items = [];
+      sortedLegs.forEach((leg, i) => {
+        const isBuy = leg.side === "BUY";
+        items.push(`<button type="button" style="${chipStyle} grid-column:span 2; border-color:${isBuy ? '#86efac' : '#fca5a5'}; background:${isBuy ? '#f0fdf4' : '#fef2f2'};" onclick="piaiCopyChip('${leg.kotakSymbol}', this)">📋 ${leg.side} L${i + 1}: <strong>${leg.kotakSymbol}</strong> (${leg.qty})</button>`);
+        items.push(`<button type="button" style="${chipStyle}" onclick="piaiCopyChip('${Number(leg.limit || 0).toFixed(1)}', this)">📋 L${i + 1} Limit: <strong>₹${Number(leg.limit || 0).toFixed(1)}</strong></button>`);
+        if (!isBuy && leg.slTrig > 0) {
+          items.push(`<button type="button" style="${chipStyle} border-color:#fca5a5; color:#b91c1c;" onclick="piaiCopyChip('${Number(leg.slTrig).toFixed(1)}', this)">📋 L${i + 1} SL Trig: <strong>₹${Number(leg.slTrig).toFixed(1)}</strong></button>`);
+        } else {
+          items.push(`<button type="button" style="${chipStyle}" onclick="piaiCopyChip('${leg.qty}', this)">📋 Qty: <strong>${leg.qty}</strong></button>`);
+        }
+      });
+      spChips.innerHTML = items.join("");
+    }
     selectSpreadExecBroker(window._piaiSpreadBroker);
-    switchKotakPopupTab(sortedLegs.length ? "ex" : "bp");
+    switchKotakPopupTab("bp");
     m.classList.add("open");
   }
 
@@ -5654,6 +5676,102 @@
       if (btn) { btn.disabled = false; selectSpreadExecBroker(brk); }
     }
   }
+
+
+  function piaiCopyChip(val, btnEl) {
+    const s = String(val ?? '').trim();
+    if (!s) return;
+    try { navigator.clipboard.writeText(s); } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = s; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    if (btnEl) {
+      const orig = btnEl.getAttribute('data-orig') || btnEl.innerHTML;
+      btnEl.setAttribute('data-orig', orig);
+      btnEl.innerHTML = '✅ ' + s;
+      btnEl.style.background = '#dcfce7';
+      btnEl.style.borderColor = '#16a34a';
+      btnEl.style.color = '#166534';
+      setTimeout(() => {
+        btnEl.innerHTML = orig;
+        btnEl.style.background = '';
+        btnEl.style.borderColor = '';
+        btnEl.style.color = '';
+      }, 1300);
+    }
+  }
+  window.piaiCopyChip = piaiCopyChip;
+
+  function piaiEnsureKitePublisher(cb) {
+    if (typeof window.KiteConnect === 'function') { cb(); return; }
+    let sc = document.getElementById('piai-kite-pub-sdk');
+    if (sc) {
+      sc.addEventListener('load', cb, { once: true });
+      return;
+    }
+    sc = document.createElement('script');
+    sc.id = 'piai-kite-pub-sdk';
+    sc.src = 'https://kite.trade/publisher.js?v=3';
+    sc.async = true;
+    sc.onload = cb;
+    sc.onerror = () => alert('Could not load Zerodha Kite Publisher SDK (kite.trade/publisher.js). Check internet connection.');
+    document.head.appendChild(sc);
+  }
+
+  function piaiLaunchKiteBasket(orders, statusElId) {
+    const stEl = statusElId ? document.getElementById(statusElId) : null;
+    if (!Array.isArray(orders) || !orders.length) {
+      if (stEl) stEl.innerHTML = '<span style="color:#dc2626;font-weight:700;">No orders to load into Kite basket.</span>';
+      return;
+    }
+    let z = {};
+    try { z = JSON.parse(localStorage.getItem('piai_zerodha_creds_v1') || '{}') || {}; } catch (_) {}
+    let apiKey = String(z.apiKey || '').trim();
+    if (!apiKey) {
+      const entered = prompt('Enter your FREE Zerodha Kite Publisher API Key once (saved locally in PIAI):', '');
+      if (!entered || !entered.trim()) {
+        if (stEl) stEl.innerHTML = '<span style="color:#b45309;font-weight:700;">⚠️ Paste your free Kite Publisher API Key (or save it in ⚙️ Admin → Broker APIs → Zerodha).</span>';
+        return;
+      }
+      apiKey = entered.trim();
+      z.apiKey = apiKey;
+      try { localStorage.setItem('piai_zerodha_creds_v1', JSON.stringify(z)); } catch (_) {}
+    }
+    if (stEl) stEl.innerHTML = '<span style="color:#1d4ed8;font-weight:700;">⏳ Opening pre-filled Zerodha Kite Basket...</span>';
+    piaiEnsureKitePublisher(() => {
+      try {
+        const kite = new window.KiteConnect(apiKey);
+        orders.forEach(o => kite.add(o));
+        kite.finished((status) => {
+          if (stEl) stEl.innerHTML = status === 'completed'
+            ? '<span style="color:#047857;font-weight:700;">✅ Kite Basket closed — verify fills in Zerodha Kite Orders.</span>'
+            : '<span style="color:#475569;font-weight:700;">ℹ️ Kite Basket closed (' + status + ').</span>';
+        });
+        kite.connect();
+      } catch (e) {
+        if (stEl) stEl.innerHTML = '<span style="color:#dc2626;font-weight:700;">🔴 Kite Publisher error: ' + (e.message || e) + '</span>';
+      }
+    });
+  }
+  window.piaiLaunchKiteBasket = piaiLaunchKiteBasket;
+
+  function openSpreadInKitePublisher() {
+    const legs = window._piaiSpreadLegs || [];
+    if (!legs.length) return;
+    const orders = legs.map(leg => ({
+      exchange: String(leg.kotakSymbol || "").startsWith("SENSEX") ? "BFO" : "NFO",
+      tradingsymbol: leg.kotakSymbol,
+      transaction_type: leg.side === "SELL" ? "SELL" : "BUY",
+      order_type: Number(leg.limit || 0) > 0 ? "LIMIT" : "MARKET",
+      product: "NRML",
+      quantity: Number(leg.qty),
+      price: Number(leg.limit || 0) > 0 ? Number(leg.limit) : 0
+    }));
+    piaiLaunchKiteBasket(orders, "sp-kite-pub-status");
+  }
+  window.openSpreadInKitePublisher = openSpreadInKitePublisher;
 
   function switchKotakPopupTab(tab) {
     window._piaiPopupKotakTab = tab;
@@ -5844,7 +5962,7 @@
         });
       }
     }
-    openKotakBlueprintPopup("⚡ 1-Tap Execute: Portfolio Hedge", bp, py, legs);
+    openKotakBlueprintPopup("📋 Strategy Bot: Portfolio Hedge", bp, py, legs);
   }
 
   function refreshKotakNeoHedgeBridge(tierIdx = 0) {
@@ -5918,7 +6036,7 @@
         dhanSecId: l.securityId || ""
       };
     }) : [];
-    openKotakBlueprintPopup("⚡ 1-Tap Execute: Option Selling Spread", bp, py, legs);
+    openKotakBlueprintPopup("📋 Strategy Bot: Option Selling Spread", bp, py, legs);
   }
 
   function refreshKotakNeoStrategyBridge(planIdx = 0) {
@@ -6163,7 +6281,7 @@
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:4px; border-top:1px dashed var(--border, #e2e8f0);">
           <button type="button" class="btn-primary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadSellerPlanIntoSimulator(${idx})">📐 Simulate Payoff</button>
-          <button type="button" class="btn-emerald" style="flex:1; padding:6px 10px; font-size:0.74rem; font-weight:700;" onclick="openKotakStrategyBridgeForPlan(${idx})">⚡ 1-Tap Execute (Kotak &amp; Dhan)</button>
+          <button type="button" class="btn-emerald" style="flex:1; padding:6px 10px; font-size:0.74rem; font-weight:700;" onclick="openKotakStrategyBridgeForPlan(${idx})">📋 Strategy Bot &amp; Blueprint</button>
         </div>
       </div>
     `).join("");
@@ -6463,7 +6581,7 @@
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:4px; border-top:1px dashed var(--border, #e2e8f0);">
           <button type="button" class="btn-primary" style="flex:1; padding:4px 8px; font-size:0.71rem;" onclick="loadOtmHedgeIntoSimulator(${idx})">📐 Simulate Payoff</button>
-          <button type="button" class="btn-emerald" style="flex:1; padding:6px 10px; font-size:0.74rem; font-weight:700;" onclick="openKotakStrategyBridgeForHedge(${idx})">⚡ 1-Tap Execute (Kotak &amp; Dhan)</button>
+          <button type="button" class="btn-emerald" style="flex:1; padding:6px 10px; font-size:0.74rem; font-weight:700;" onclick="openKotakStrategyBridgeForHedge(${idx})">📋 Strategy Bot &amp; Blueprint</button>
         </div>
       </div>
     `).join("");

@@ -367,7 +367,7 @@
       <div class="card-header">
         <div class="card-title">🎛️ Daily Profit-Booking Calculator (Auto-Calculates Entry, Target &amp; SL)</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-emerald" onclick="openOrderExecutionPopup()">⚡ 1-Tap Execute / Blueprint</button>
+          <button type="button" class="btn btn-emerald" onclick="openOrderExecutionPopup()">📋 Strategy Bot &amp; Blueprint</button>
           <button type="button" class="btn btn-secondary" onclick="applyDailyPreset('safe_25')">🛡️ Safe 2.5% on ₹1L Trade</button>
           <button type="button" class="btn btn-secondary" onclick="applyDailyPreset('theta_1')">⚖️ 0.6% Daily Theta (₹5L)</button>
         </div>
@@ -521,7 +521,7 @@
         <button type="button" class="btn btn-secondary" style="padding:3px 9px; min-height:30px;" onclick="closeDailyPopup()">✕ Close</button>
       </div>
       <div style="display:flex; gap:5px; margin-bottom:10px;">
-        <button type="button" id="dt-tab-ex" class="btn btn-primary" style="flex:1; padding:6px 6px; font-size:0.73rem;" onclick="switchDailyModalTab('ex')">⚡ 1-Tap Execute</button>
+        <button type="button" id="dt-tab-ex" class="btn btn-primary" style="display:none;" onclick="switchDailyModalTab('ex')">⚡ 1-Tap Execute</button>
         <button type="button" id="dt-tab-bot" class="btn btn-secondary" style="flex:1; padding:6px 6px; font-size:0.73rem;" onclick="switchDailyModalTab('bot')">🏦 Strategy Bot</button>
         <button type="button" id="dt-tab-card" class="btn btn-secondary" style="flex:1; padding:6px 6px; font-size:0.73rem;" onclick="switchDailyModalTab('card')">📋 Order Card</button>
       </div>
@@ -541,9 +541,15 @@
       </div>
 
       <div id="dt-panel-text" style="display:none;">
-        <pre id="daily-popup-content" style="white-space:pre-wrap; font-size:0.75rem; line-height:1.55; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px; max-height:50vh; overflow:auto; margin:0 0 12px 0;"></pre>
+        <div style="font-size:0.7rem; font-weight:800; color:#475569; margin-bottom:5px;">📋 1-Tap Copy for Kotak Strategy Bot (Tap chip → Paste):</div>
+        <div id="dt-copy-chips" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:9px;"></div>
+        <div style="margin-bottom:9px;">
+          <button type="button" class="btn btn-emerald" style="width:100%; padding:9px 12px; font-size:0.8rem; font-weight:800;" onclick="openDailyInKitePublisher()">🪁 Open Pre-Filled Basket in Zerodha Kite</button>
+          <div id="dt-kite-pub-status" style="font-size:0.71rem; margin-top:4px;"></div>
+        </div>
+        <pre id="daily-popup-content" style="white-space:pre-wrap; font-size:0.75rem; line-height:1.55; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px; max-height:42vh; overflow:auto; margin:0 0 10px 0;"></pre>
         <div style="display:flex; gap:8px;">
-          <button type="button" class="btn btn-emerald" style="flex:1;" onclick="copyDailyPopupText()">📋 Copy Blueprint</button>
+          <button type="button" class="btn btn-primary" style="flex:1;" onclick="copyDailyPopupText()">📋 Copy Full Blueprint</button>
         </div>
         <div id="daily-popup-status" style="margin-top:8px; font-size:0.74rem; color:#047857;"></div>
       </div>
@@ -1382,10 +1388,10 @@
       }
     }
 
-    function openOrderExecutionPopup(defaultTab = "ex") {
+    function openOrderExecutionPopup(defaultTab = "bot") {
       if (!lastComputedPlan) return;
       const p = lastComputedPlan;
-      document.getElementById("daily-popup-title").textContent = `⚡ Daily 2.5% Execute (${p.idx} · ${p.lots} Lot${p.lots > 1 ? "s" : ""})`;
+      document.getElementById("daily-popup-title").textContent = `📋 Daily 2.5% Blueprint (${p.idx} · ${p.lots} Lot${p.lots > 1 ? "s" : ""})`;
 
       _dtCardText = [
         `=== DAILY 2.5% PROFIT-BOOKING EXECUTION CARD ===`,
@@ -1470,6 +1476,29 @@
       let k = {}, d = {};
       try { k = JSON.parse(localStorage.getItem("piai_kotak_creds_v1") || "{}"); } catch (_) {}
       try { d = JSON.parse(localStorage.getItem("piai_dhan_creds_v3") || "{}"); } catch (_) {}
+      const chipsEl = document.getElementById("dt-copy-chips");
+      if (chipsEl) {
+        const chipStyle = "padding:6px 8px; font-size:0.73rem; font-weight:800; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; cursor:pointer; text-align:left;";
+        const botJoined = (p.kotakUnderlyingLines || []).join(" ");
+        const tpMatch = botJoined.match(/Take Profit:[^0-9]*(\d{4,6})/);
+        const slMatch = botJoined.match(/Stop Loss:[^0-9]*(\d{4,6})/);
+        const chipList = [
+          `<button type="button" style="${chipStyle}" onclick="piaiCopyChip('${p.totalQty}', this)">📋 Qty: <strong>${p.totalQty}</strong> (${p.lots}L)</button>`,
+          `<button type="button" style="${chipStyle}" onclick="piaiCopyChip('${p.entryPrem.toFixed(1)}', this)">📋 Entry: <strong>₹${p.entryPrem.toFixed(1)}</strong></button>`
+        ];
+        if (tpMatch) chipList.push(`<button type="button" style="${chipStyle} border-color:#86efac; color:#047857; background:#f0fdf4;" onclick="piaiCopyChip('${tpMatch[1]}', this)">📋 Spot TP: <strong>${tpMatch[1]}</strong></button>`);
+        if (slMatch) chipList.push(`<button type="button" style="${chipStyle} border-color:#fca5a5; color:#b91c1c; background:#fef2f2;" onclick="piaiCopyChip('${slMatch[1]}', this)">📋 Spot SL: <strong>${slMatch[1]}</strong></button>`);
+        chipList.push(
+          `<button type="button" style="${chipStyle} border-color:#86efac; color:#047857; background:#f0fdf4;" onclick="piaiCopyChip('${p.netTargetRs}', this)">📋 Profit ₹: <strong>${p.netTargetRs}</strong></button>`,
+          `<button type="button" style="${chipStyle} border-color:#fca5a5; color:#b91c1c; background:#fef2f2;" onclick="piaiCopyChip('${p.netSlRs}', this)">📋 SL ₹: <strong>${p.netSlRs}</strong></button>`
+        );
+        _dtExecLegs.forEach(leg => {
+          const isBuy = leg.side === "BUY";
+          chipList.push(`<button type="button" style="${chipStyle} grid-column:span 2; border-color:${isBuy ? '#86efac' : '#fca5a5'};" onclick="piaiCopyChip('${leg.kotakSymbol}', this)">📋 ${leg.side}: <strong>${leg.kotakSymbol}</strong></button>`);
+        });
+        chipsEl.innerHTML = chipList.join("");
+      }
+      if (document.getElementById("dt-kite-pub-status")) document.getElementById("dt-kite-pub-status").textContent = "";
       selectDailyExecBroker((!k.sessionAuth && d.accessToken) ? "dhan" : "kotak");
       switchDailyModalTab(defaultTab);
       document.getElementById("daily-popup-status").textContent = "";
@@ -1596,6 +1625,102 @@
         if (btn) { btn.disabled = false; selectDailyExecBroker(_dtActiveBroker); }
       }
     }
+
+
+  function piaiCopyChip(val, btnEl) {
+    const s = String(val ?? '').trim();
+    if (!s) return;
+    try { navigator.clipboard.writeText(s); } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = s; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    if (btnEl) {
+      const orig = btnEl.getAttribute('data-orig') || btnEl.innerHTML;
+      btnEl.setAttribute('data-orig', orig);
+      btnEl.innerHTML = '✅ ' + s;
+      btnEl.style.background = '#dcfce7';
+      btnEl.style.borderColor = '#16a34a';
+      btnEl.style.color = '#166534';
+      setTimeout(() => {
+        btnEl.innerHTML = orig;
+        btnEl.style.background = '';
+        btnEl.style.borderColor = '';
+        btnEl.style.color = '';
+      }, 1300);
+    }
+  }
+  window.piaiCopyChip = piaiCopyChip;
+
+  function piaiEnsureKitePublisher(cb) {
+    if (typeof window.KiteConnect === 'function') { cb(); return; }
+    let sc = document.getElementById('piai-kite-pub-sdk');
+    if (sc) {
+      sc.addEventListener('load', cb, { once: true });
+      return;
+    }
+    sc = document.createElement('script');
+    sc.id = 'piai-kite-pub-sdk';
+    sc.src = 'https://kite.trade/publisher.js?v=3';
+    sc.async = true;
+    sc.onload = cb;
+    sc.onerror = () => alert('Could not load Zerodha Kite Publisher SDK (kite.trade/publisher.js). Check internet connection.');
+    document.head.appendChild(sc);
+  }
+
+  function piaiLaunchKiteBasket(orders, statusElId) {
+    const stEl = statusElId ? document.getElementById(statusElId) : null;
+    if (!Array.isArray(orders) || !orders.length) {
+      if (stEl) stEl.innerHTML = '<span style="color:#dc2626;font-weight:700;">No orders to load into Kite basket.</span>';
+      return;
+    }
+    let z = {};
+    try { z = JSON.parse(localStorage.getItem('piai_zerodha_creds_v1') || '{}') || {}; } catch (_) {}
+    let apiKey = String(z.apiKey || '').trim();
+    if (!apiKey) {
+      const entered = prompt('Enter your FREE Zerodha Kite Publisher API Key once (saved locally in PIAI):', '');
+      if (!entered || !entered.trim()) {
+        if (stEl) stEl.innerHTML = '<span style="color:#b45309;font-weight:700;">⚠️ Paste your free Kite Publisher API Key (or save it in ⚙️ Admin → Broker APIs → Zerodha).</span>';
+        return;
+      }
+      apiKey = entered.trim();
+      z.apiKey = apiKey;
+      try { localStorage.setItem('piai_zerodha_creds_v1', JSON.stringify(z)); } catch (_) {}
+    }
+    if (stEl) stEl.innerHTML = '<span style="color:#1d4ed8;font-weight:700;">⏳ Opening pre-filled Zerodha Kite Basket...</span>';
+    piaiEnsureKitePublisher(() => {
+      try {
+        const kite = new window.KiteConnect(apiKey);
+        orders.forEach(o => kite.add(o));
+        kite.finished((status) => {
+          if (stEl) stEl.innerHTML = status === 'completed'
+            ? '<span style="color:#047857;font-weight:700;">✅ Kite Basket closed — verify fills in Zerodha Kite Orders.</span>'
+            : '<span style="color:#475569;font-weight:700;">ℹ️ Kite Basket closed (' + status + ').</span>';
+        });
+        kite.connect();
+      } catch (e) {
+        if (stEl) stEl.innerHTML = '<span style="color:#dc2626;font-weight:700;">🔴 Kite Publisher error: ' + (e.message || e) + '</span>';
+      }
+    });
+  }
+  window.piaiLaunchKiteBasket = piaiLaunchKiteBasket;
+
+    function openDailyInKitePublisher() {
+      if (!lastComputedPlan || !_dtExecLegs.length) return;
+      const exch = lastComputedPlan.idx === "SENSEX" ? "BFO" : "NFO";
+      const orders = _dtExecLegs.map(leg => ({
+        exchange: exch,
+        tradingsymbol: leg.kotakSymbol,
+        transaction_type: leg.side,
+        order_type: leg.limitPrice > 0 ? "LIMIT" : "MARKET",
+        product: "NRML",
+        quantity: Number(leg.qty),
+        price: leg.limitPrice > 0 ? Number(leg.limitPrice) : 0
+      }));
+      piaiLaunchKiteBasket(orders, "dt-kite-pub-status");
+    }
+    window.openDailyInKitePublisher = openDailyInKitePublisher;
 
     function copyDailyPopupText() {
       const txt = document.getElementById("daily-popup-content").textContent || "";
