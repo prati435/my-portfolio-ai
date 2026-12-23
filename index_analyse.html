@@ -474,7 +474,7 @@
       </div>
 
       <div id="worker-warning" class="warn-banner" style="display:none;"></div>
-    <section id="nse-mcp-drawer" style="display:none; background:#fff; border:1px solid #bfdbfe; border-radius:12px; padding:12px; margin-bottom:12px; box-shadow:0 2px 8px rgba(37,99,235,0.06);">
+    <section id="nse-mcp-drawer" style="display:none; background:var(--card); border:1px solid #bfdbfe; border-radius:12px; padding:12px; margin-bottom:12px; box-shadow:0 2px 8px rgba(37,99,235,0.06); max-width:100%; overflow:hidden;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
         <strong style="font-size:0.86rem; color:#1e3a8a;">🏛️ Official NSE MCP Live Feed (mcp.nseindia.in)</strong>
         <button type="button" class="btn" style="padding:3px 8px; font-size:0.72rem;" onclick="toggleNseMcpDrawer(false)">✕</button>
@@ -482,14 +482,14 @@
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
         <button type="button" class="btn btn-blue" style="font-size:0.72rem; padding:6px 9px;" onclick="runNseMcpQuick('cmmkt','cm_get_live_indices',{})">📈 Live Indices</button>
         <button type="button" class="btn btn-emerald" style="font-size:0.72rem; padding:6px 9px;" onclick="runNseMcpQuick('bhavcopy','get_market_mood',{})">🌡️ Market Mood</button>
-        <button type="button" class="btn" style="font-size:0.72rem; padding:6px 9px;" onclick="runNseMcpQuick('cmmkt','nse_get_gainers',{})">🚀 Top Gainers</button>
+        <button type="button" class="btn" style="font-size:0.72rem; padding:6px 9px;" onclick="runNseMcpQuick('cmmkt','nse_get_market_movers',{indexName:'NIFTY',limit:10})">🚀 Top Movers</button>
         <button type="button" class="btn" style="font-size:0.72rem; padding:6px 9px;" onclick="runNseMcpQuick('cmmkt','',null,'list')">🧰 List Tools</button>
       </div>
-      <div style="display:flex; gap:6px; margin-bottom:8px;">
-        <input id="nse-mcp-sym" type="text" placeholder="NSE Symbol (e.g. MARUTI, RELIANCE, TMPV)" style="flex:1; padding:7px 9px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.78rem; font-weight:700; text-transform:uppercase;" />
-        <button type="button" class="btn btn-blue" style="font-size:0.74rem; padding:7px 11px;" onclick="runNseMcpStockLookup()">🔍 Quote + Corp Actions</button>
+      <div style="display:flex; gap:6px; margin-bottom:8px; min-width:0;">
+        <input id="nse-mcp-sym" type="text" placeholder="NSE Symbol (e.g. MARUTI, TMPV)" onkeydown="if(event.key==='Enter')runNseMcpStockLookup()" style="flex:1; min-width:0; padding:7px 9px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.78rem; font-weight:700; text-transform:uppercase;" />
+        <button type="button" class="btn btn-blue" style="font-size:0.74rem; padding:7px 11px; white-space:nowrap;" onclick="runNseMcpStockLookup()">🔍 Quote + Corp Actions</button>
       </div>
-      <pre id="nse-mcp-out" style="white-space:pre-wrap; font-size:0.72rem; line-height:1.45; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:9px; max-height:34vh; overflow-y:auto; color:#0f172a; margin:0;">Tap any button above or enter a stock symbol to query official NSE MCP directly via your Cloudflare Worker.</pre>
+      <div id="nse-mcp-out" style="font-size:0.76rem; line-height:1.45; background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px; max-height:46vh; overflow-y:auto; overflow-x:hidden; color:var(--ink); word-break:break-word;">Tap any button above or enter a stock symbol to query official NSE MCP directly via your Cloudflare Worker.</div>
     </section>
 
       <div class="kpi-grid">
@@ -1273,6 +1273,225 @@
   el.style.display = show ? "" : "none";
 }
 
+function nseEsc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function nseNum(v, dec = 2) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "—";
+  return n.toLocaleString("en-IN", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+
+function nsePctBadge(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return `<span style="color:var(--muted);font-weight:700;">—</span>`;
+  const pos = n >= 0;
+  const col = pos ? "#059669" : "#dc2626";
+  const bg = pos ? "rgba(5,150,105,0.12)" : "rgba(220,38,38,0.12)";
+  return `<span style="display:inline-block;padding:1px 6px;border-radius:6px;font-weight:800;font-size:0.72rem;color:${col};background:${bg};white-space:nowrap;">${pos ? "+" : ""}${n.toFixed(2)}%</span>`;
+}
+
+function nseRawToggle(rawObj) {
+  const txt = typeof rawObj === "string" ? rawObj : JSON.stringify(rawObj, null, 2);
+  return `<details style="margin-top:8px;border-top:1px solid var(--border);padding-top:6px;"><summary style="cursor:pointer;font-size:0.68rem;color:var(--muted);font-weight:700;">View Raw JSON</summary><pre style="white-space:pre-wrap;word-break:break-all;font-size:0.66rem;line-height:1.35;margin:6px 0 0;color:var(--muted);">${nseEsc(txt)}</pre></details>`;
+}
+
+function parseNsePayload(res) {
+  if (res && res.data && typeof res.data === "object") return res.data;
+  if (res && typeof res.contentText === "string") {
+    try { return JSON.parse(res.contentText); } catch (_) {}
+  }
+  return null;
+}
+
+function renderMarketMoodCard(d) {
+  const b = d.benchmarks || {};
+  const bKeys = Object.keys(b);
+  const vix = d.vix || d.india_vix || {};
+  const ib = d.index_breadth || {};
+  const sb = d.stock_breadth || {};
+  const benchHtml = bKeys.map(k => {
+    const item = b[k] || {};
+    return `<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:7px 8px;min-width:0;">
+      <div style="font-size:0.66rem;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${nseEsc(k)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-top:2px;">
+        <strong style="font-size:0.8rem;">${nseNum(item.close ?? item.last ?? item.value, 2)}</strong>
+        ${nsePctBadge(item.change_pct ?? item.perChange)}
+      </div>
+    </div>`;
+  }).join("");
+  const breadthBar = (label, obj) => {
+    if (!obj || (obj.up == null && obj.down == null)) return "";
+    const up = Number(obj.up || 0), dn = Number(obj.down || 0), unc = Number(obj.unchanged || 0);
+    const pct = Number(obj.up_pct ?? (up + dn > 0 ? (up / (up + dn)) * 100 : 50));
+    return `<div style="margin-top:7px;">
+      <div style="display:flex;justify-content:space-between;font-size:0.7rem;font-weight:700;margin-bottom:3px;">
+        <span>${nseEsc(label)}</span>
+        <span><span style="color:#059669;">▲ ${up}</span> · <span style="color:#dc2626;">▼ ${dn}</span>${unc ? ` · ${unc} flat` : ""} (${pct.toFixed(1)}%)</span>
+      </div>
+      <div style="height:6px;border-radius:99px;background:rgba(220,38,38,0.25);overflow:hidden;">
+        <div style="height:100%;width:${Math.max(0, Math.min(100, pct))}%;background:#059669;border-radius:99px;"></div>
+      </div>
+    </div>`;
+  };
+  const vixHtml = vix.level != null ? `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:7px 9px;margin-bottom:8px;">
+    <div><span style="font-size:0.68rem;color:var(--muted);font-weight:700;">INDIA VIX</span> <strong style="font-size:0.88rem;margin-left:4px;">${nseNum(vix.level, 2)}</strong></div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+      ${nsePctBadge(vix.change_1d_pct)}
+      ${vix.vs_1w_ago && vix.vs_1w_ago.change_pct != null ? `<span style="font-size:0.68rem;color:var(--muted);font-weight:700;">1W: ${Number(vix.vs_1w_ago.change_pct) >= 0 ? "+" : ""}${Number(vix.vs_1w_ago.change_pct).toFixed(1)}%</span>` : ""}
+    </div>
+  </div>` : "";
+  return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
+    <strong style="font-size:0.8rem;color:#059669;">🌡️ NSE Market Mood</strong>
+    <span style="font-size:0.68rem;color:var(--muted);font-weight:700;">${nseEsc(d.date || "Latest")}</span>
+  </div>
+  ${vixHtml}
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">${benchHtml}</div>
+  ${breadthBar("Index Breadth", ib)}
+  ${breadthBar("Stock Breadth", sb)}
+  ${nseRawToggle(d)}`;
+}
+
+function renderMarketMoversCard(d) {
+  const gainers = Array.isArray(d.gainers) ? d.gainers : [];
+  const losers = Array.isArray(d.losers) ? d.losers : [];
+  const renderRows = (arr, isGain) => {
+    if (!arr.length) return `<div style="font-size:0.72rem;color:var(--muted);">No data returned.</div>`;
+    return arr.slice(0, 8).map(r => {
+      const sym = r.symbol || r.SYMBOL || "—";
+      const ltp = r.ltp ?? r.lastPrice ?? r.lastTradedPrice;
+      const pct = r.perChange ?? r.pChange ?? r.change_pct;
+      return `<div onclick="document.getElementById('nse-mcp-sym').value='${nseEsc(sym)}';runNseMcpStockLookup();" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;background:var(--card);border:1px solid var(--border);border-radius:8px;margin-bottom:4px;">
+        <div style="min-width:0;">
+          <strong style="font-size:0.76rem;color:var(--ink);">${nseEsc(sym)}</strong>
+          ${r.series ? `<span style="font-size:0.64rem;color:var(--muted);margin-left:4px;">${nseEsc(r.series)}</span>` : ""}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:0.74rem;font-weight:700;">₹${nseNum(ltp, 2)}</span>
+          ${nsePctBadge(pct)}
+        </div>
+      </div>`;
+    }).join("");
+  };
+  return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+    <strong style="font-size:0.8rem;">🚀 Top Movers (${nseEsc(d.segment || "NIFTY")})</strong>
+    <span style="font-size:0.66rem;color:var(--muted);">Tap any stock for quote</span>
+  </div>
+  <div style="font-size:0.72rem;font-weight:800;color:#059669;margin:4px 0;">🟢 Top Gainers</div>
+  ${renderRows(gainers, true)}
+  <div style="font-size:0.72rem;font-weight:800;color:#dc2626;margin:8px 0 4px;">🔴 Top Losers</div>
+  ${renderRows(losers, false)}
+  ${nseRawToggle(d)}`;
+}
+
+function renderLiveIndicesCard(d) {
+  let rows = [];
+  if (Array.isArray(d)) rows = d;
+  else if (Array.isArray(d.indices)) rows = d.indices;
+  else if (Array.isArray(d.data)) rows = d.data;
+  else if (d && typeof d === "object") {
+    for (const [k, v] of Object.entries(d)) {
+      if (v && typeof v === "object" && (v.last != null || v.close != null || v.lastTradedPrice != null || v.indexPrice != null)) {
+        rows.push({ index: k, ...v });
+      }
+    }
+  }
+  if (!rows.length) {
+    return `<div style="font-weight:700;margin-bottom:4px;">📈 Official NSE Live Indices</div><pre style="white-space:pre-wrap;word-break:break-word;font-size:0.7rem;margin:0;">${nseEsc(JSON.stringify(d, null, 2))}</pre>`;
+  }
+  const priority = ["NIFTY 50", "NIFTY BANK", "INDIA VIX", "NIFTY NEXT 50", "NIFTY FIN SERVICE", "NIFTY MIDCAP 100", "NIFTY SMALLCAP 100", "NIFTY IT"];
+  rows.sort((a, b) => {
+    const na = String(a.index || a.indexSymbol || a.name || "").toUpperCase();
+    const nb = String(b.index || b.indexSymbol || b.name || "").toUpperCase();
+    const ia = priority.indexOf(na), ib = priority.indexOf(nb);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return na.localeCompare(nb);
+  });
+  const htmlRows = rows.slice(0, 14).map(r => {
+    const name = r.index || r.indexSymbol || r.name || "Index";
+    const val = r.last ?? r.lastTradedPrice ?? r.close ?? r.indexPrice ?? r.value;
+    const pct = r.percentChange ?? r.perChange ?? r.pChange ?? r.change_pct;
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;background:var(--card);border:1px solid var(--border);border-radius:8px;margin-bottom:4px;">
+      <strong style="font-size:0.74rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${nseEsc(name)}</strong>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <span style="font-size:0.74rem;font-weight:700;">${nseNum(val, 2)}</span>
+        ${nsePctBadge(pct)}
+      </div>
+    </div>`;
+  }).join("");
+  return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+    <strong style="font-size:0.8rem;color:#2563eb;">📈 Official NSE Live Indices</strong>
+    <span style="font-size:0.66rem;color:var(--muted);">${rows.length} indices</span>
+  </div>${htmlRows}${nseRawToggle(d)}`;
+}
+
+function renderStockLookupCard(sym, qRes, caRes) {
+  const qData = parseNsePayload(qRes);
+  const caData = parseNsePayload(caRes);
+  const s = (qData && (qData.stock || qData.data || qData)) || null;
+  let quoteHtml = "";
+  if (qRes.ok && s && typeof s === "object") {
+    const ltp = s.lastTradedPrice ?? s.ltp ?? s.lastPrice ?? s.close;
+    const open = s.openPrice ?? s.open;
+    const high = s.highPrice ?? s.high ?? s.dayHigh;
+    const low = s.lowPrice ?? s.low ?? s.dayLow;
+    const prev = s.previousClose ?? s.preClose ?? s.prevClose;
+    const chg = s.change ?? s.netChange;
+    const pct = s.perChange ?? s.pChange ?? s.change_pct;
+    const w52h = s.fiftyTwoWeekHigh ?? s.high52 ?? s.yearHigh;
+    const w52l = s.fiftyTwoWeekLow ?? s.low52 ?? s.yearLow;
+    const ts = s.latestTimestamp || qData.updatedAt || "";
+    const cell = (lbl, val) => `<div style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 7px;">
+      <div style="font-size:0.62rem;color:var(--muted);font-weight:700;">${lbl}</div>
+      <div style="font-size:0.74rem;font-weight:800;">${val}</div>
+    </div>`;
+    quoteHtml = `<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:9px;margin-bottom:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+        <div>
+          <strong style="font-size:0.9rem;">🏛️ ${nseEsc(s.symbol || sym)}</strong>
+          ${s.series ? `<span style="font-size:0.66rem;color:var(--muted);margin-left:4px;">${nseEsc(s.series)}</span>` : ""}
+        </div>
+        <div style="text-align:right;">
+          <strong style="font-size:0.92rem;margin-right:4px;">₹${nseNum(ltp, 2)}</strong>
+          ${nsePctBadge(pct)}
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;">
+        ${cell("OPEN", "₹" + nseNum(open, 2))}
+        ${cell("HIGH", "₹" + nseNum(high, 2))}
+        ${cell("LOW", "₹" + nseNum(low, 2))}
+        ${cell("PREV CLOSE", "₹" + nseNum(prev, 2))}
+        ${cell("52W HIGH", w52h != null ? "₹" + nseNum(w52h, 2) : "—")}
+        ${cell("52W LOW", w52l != null ? "₹" + nseNum(w52l, 2) : "—")}
+      </div>
+      ${ts ? `<div style="font-size:0.64rem;color:var(--muted);margin-top:5px;">Updated: ${nseEsc(ts)}</div>` : ""}
+    </div>`;
+  } else {
+    quoteHtml = `<div style="color:#dc2626;font-size:0.74rem;margin-bottom:8px;">Quote Error: ${nseEsc(qRes.contentText || JSON.stringify(qRes.error || qRes))}</div>`;
+  }
+
+  let caHtml = "";
+  const actions = caData && Array.isArray(caData.actions) ? [...caData.actions].reverse() : [];
+  if (caRes.ok && actions.length) {
+    caHtml = `<div style="font-size:0.74rem;font-weight:800;margin-bottom:5px;">📅 Corporate Actions (${actions.length})</div>` +
+      actions.slice(0, 8).map(a => `<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px 8px;margin-bottom:4px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <span style="font-size:0.68rem;font-weight:800;color:#2563eb;">${nseEsc(a.actionType || "ACTION")}</span>
+          <span style="font-size:0.68rem;color:var(--muted);font-weight:700;">Ex: ${nseEsc(a.exDate || "—")}</span>
+        </div>
+        <div style="font-size:0.72rem;margin-top:2px;">${nseEsc(a.purpose || "")}</div>
+      </div>`).join("");
+  } else if (caRes.ok) {
+    caHtml = `<div style="font-size:0.72rem;color:var(--muted);">📅 No corporate actions in last 5 years.</div>`;
+  } else {
+    caHtml = `<div style="color:#dc2626;font-size:0.72rem;">Corp Actions Error: ${nseEsc(caRes.contentText || JSON.stringify(caRes.error || caRes))}</div>`;
+  }
+  return quoteHtml + caHtml + nseRawToggle({ quote: qData || qRes.contentText, corporateActions: caData || caRes.contentText });
+}
+
 async function callWorkerNseMcp(server, tool, argsObj, action = "call") {
   const baseW = (getWorkerBaseUrl() || "").replace(/\?url=.*$/i, "").replace(/\/$/, "");
   if (!baseW) throw new Error("Save your Cloudflare Worker URL in ⚙️ Admin first.");
@@ -1285,44 +1504,54 @@ async function callWorkerNseMcp(server, tool, argsObj, action = "call") {
 
 async function runNseMcpQuick(server, tool, argsObj, action = "call") {
   const out = document.getElementById("nse-mcp-out");
-  if (out) out.textContent = `⏳ Querying Official NSE MCP (${server}${tool ? " → " + tool : " → tools/list"})...`;
+  if (out) out.innerHTML = `<div style="color:var(--muted);font-weight:700;">⏳ Querying Official NSE MCP (${nseEsc(server)}${tool ? " → " + nseEsc(tool) : " → tools/list"})...</div>`;
   try {
     const res = await callWorkerNseMcp(server, tool, argsObj || {}, action);
     if (!res.ok) {
-      if (out) out.textContent = `🔴 NSE MCP Error: ${JSON.stringify(res.error || res, null, 2)}\n\n💡 Make sure you pasted the latest piai_cloudflare_worker.js into Cloudflare Workers.`;
+      if (out) out.innerHTML = `<div style="color:#dc2626;font-weight:700;">🔴 NSE MCP Error: ${nseEsc(JSON.stringify(res.error || res))}</div><div style="font-size:0.7rem;color:var(--muted);margin-top:4px;">💡 Make sure you pasted the latest piai_cloudflare_worker.js into Cloudflare Workers.</div>`;
       return;
     }
     if (action === "list" && Array.isArray(res.tools)) {
-      if (out) out.textContent = `✅ Connected to ${res.endpoint} (${res.tools.length} tools):\n` + res.tools.map((t, i) => `${i + 1}. ${t.name} — ${t.description}`).join("\n");
+      if (out) out.innerHTML = `<div style="font-weight:800;color:#059669;margin-bottom:6px;">✅ Connected to ${nseEsc(res.endpoint)} (${res.tools.length} tools)</div>` +
+        res.tools.map((t, i) => `<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px 8px;margin-bottom:4px;">
+          <div style="font-weight:800;font-size:0.73rem;color:#2563eb;">${i + 1}. ${nseEsc(t.name)}</div>
+          <div style="font-size:0.69rem;color:var(--muted);margin-top:2px;">${nseEsc(t.description || "")}</div>
+        </div>`).join("");
+      return;
+    }
+    const parsed = parseNsePayload(res);
+    if (parsed && tool === "get_market_mood") {
+      if (out) out.innerHTML = renderMarketMoodCard(parsed);
+      return;
+    }
+    if (parsed && tool === "nse_get_market_movers") {
+      if (out) out.innerHTML = renderMarketMoversCard(parsed);
+      return;
+    }
+    if (parsed && tool === "cm_get_live_indices") {
+      if (out) out.innerHTML = renderLiveIndicesCard(parsed);
       return;
     }
     const text = res.contentText || JSON.stringify(res.data || res, null, 2);
-    if (out) out.textContent = `✅ Official NSE MCP (${server} · ${tool}):\n\n${text}`;
+    if (out) out.innerHTML = `<div style="font-weight:800;color:#059669;margin-bottom:5px;">✅ Official NSE MCP (${nseEsc(server)} · ${nseEsc(tool)})</div><pre style="white-space:pre-wrap;word-break:break-word;font-size:0.7rem;margin:0;">${nseEsc(text)}</pre>`;
   } catch (e) {
-    if (out) out.textContent = `🔴 ${e.message || e}`;
+    if (out) out.innerHTML = `<div style="color:#dc2626;font-weight:700;">🔴 ${nseEsc(e.message || e)}</div>`;
   }
 }
 
 async function runNseMcpStockLookup() {
   const sym = (document.getElementById("nse-mcp-sym")?.value || "").trim().toUpperCase();
   const out = document.getElementById("nse-mcp-out");
-  if (!sym) { if (out) out.textContent = "⚠️ Enter an NSE symbol (e.g. MARUTI, RELIANCE, ITC)."; return; }
-  if (out) out.textContent = `⏳ Fetching Official NSE Quote + 52W Range + Corporate Actions for ${sym}...`;
+  if (!sym) { if (out) out.innerHTML = `<div style="color:#b45309;font-weight:700;">⚠️ Enter an NSE symbol (e.g. MARUTI, RELIANCE, TMPV).</div>`; return; }
+  if (out) out.innerHTML = `<div style="color:var(--muted);font-weight:700;">⏳ Fetching Official NSE Quote + 52W Range + Corporate Actions for ${nseEsc(sym)}...</div>`;
   try {
     const [qRes, caRes] = await Promise.all([
       callWorkerNseMcp("cmmkt", "cm_get_stock_quote", { symbol: sym }),
       callWorkerNseMcp("bhavcopy", "get_corporate_actions", { symbol: sym })
     ]);
-    const parts = [
-      `=== 🏛️ OFFICIAL NSE LIVE QUOTE (${sym}) ===`,
-      qRes.ok ? (qRes.contentText || JSON.stringify(qRes.data, null, 2)) : `Error: ${JSON.stringify(qRes.error || qRes)}`,
-      ``,
-      `=== 📅 CORPORATE ACTIONS (Dividends / Splits / Bonus) ===`,
-      caRes.ok ? (caRes.contentText || JSON.stringify(caRes.data, null, 2)) : `Error: ${JSON.stringify(caRes.error || caRes)}`
-    ];
-    if (out) out.textContent = parts.join("\n");
+    if (out) out.innerHTML = renderStockLookupCard(sym, qRes, caRes);
   } catch (e) {
-    if (out) out.textContent = `🔴 ${e.message || e}`;
+    if (out) out.innerHTML = `<div style="color:#dc2626;font-weight:700;">🔴 ${nseEsc(e.message || e)}</div>`;
   }
 }
 
