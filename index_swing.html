@@ -225,6 +225,7 @@
       <div class="banner" id="swing-regime-banner">
         Loading live NIFTY &amp; VIX regime...
       </div>
+      <div class="banner" id="swing-time-coach" style="display:none; margin-top:-2px;"></div>
 
       <div id="swing-scan-status" style="font-size:0.74rem; color:#475569; margin-bottom:8px;">
         Auto-syncing 20 NIFTY Leaders via your Cloudflare Worker...
@@ -715,6 +716,119 @@
     if ($('f-sell')) $('f-sell').textContent = `SELL (${sellN})`;
   }
 
+  let lastMcpAdRatio = NaN;
+
+  function renderSessionTimeBanner(istMins, isMorning, adRatio) {
+    const el = $('swing-time-coach');
+    if (!el) return;
+    const adTxt = Number.isFinite(adRatio) ? ` · NSE Breadth A/D ${adRatio.toFixed(2)}` : '';
+    let bg = '#eff6ff', bd = '#bfdbfe', col = '#1e3a8a', msg = '';
+    if (istMins < 555 || istMins > 930) {
+      bg = '#f8fafc'; bd = '#cbd5e1'; col = '#334155';
+      msg = `🌙 <strong>AFTER-HOURS / PRE-MARKET REVIEW:</strong> Plan levels now; execute only after <strong>9:45 AM</strong> (Morning 2.5%) or <strong>2:30 PM</strong> (Multi-Day Breakout).`;
+    } else if (istMins < 585) {
+      bg = '#fffbeb'; bd = '#fde68a'; col = '#92400e';
+      msg = `⏳ <strong>9:15–9:45 AM OPENING LOCKOUT:</strong> Preview only — do NOT enter until 9:45 AM range settles${adTxt}.`;
+    } else if (isMorning) {
+      if (istMins <= 690) {
+        bg = '#ecfdf5'; bd = '#a7f3d0'; col = '#065f46';
+        msg = `🟢 <strong>PRIME MORNING WINDOW (9:45–11:30 AM):</strong> Full size allowed on <strong>5/5 GO</strong> setups · Target ±2.5% · Hard SL ±1.25%${adTxt}.`;
+      } else if (istMins <= 825) {
+        bg = '#fffbeb'; bd = '#fcd34d'; col = '#92400e';
+        msg = `🟠 <strong>MIDDAY LATE-ENTRY GUARD (11:31 AM–1:45 PM):</strong> Past morning prime window — avoid chasing day lows/highs. Use <strong>50% half-size</strong>, wait for <strong>20-EMA retest or day-range break</strong>, book realistic <strong>±1.5%</strong>, and exit MIS by 3:10 PM${adTxt}.`;
+      } else {
+        bg = '#fef2f2'; bd = '#fca5a5'; col = '#991b1b';
+        msg = `🔴 <strong>MORNING MIS WINDOW CLOSED (After 1:45 PM):</strong> Skip new Morning MIS entries and square off open MIS by 3:10 PM. <button type="button" class="btn btn-blue" style="padding:3px 8px; font-size:0.68rem; margin-left:4px;" onclick="setMode('afternoon')">Switch to 2:30 PM Mode</button>`;
+      }
+    } else {
+      if (istMins < 870) {
+        bg = '#fffbeb'; bd = '#fde68a'; col = '#92400e';
+        msg = `⏳ <strong>PRE-2:30 PM PREVIEW:</strong> Track candidates now — enter <strong>2:30 PM Multi-Day CNC</strong> only between <strong>2:30–3:10 PM</strong> once closing strength holds${adTxt}.`;
+      } else if (istMins <= 915) {
+        bg = '#ecfdf5'; bd = '#a7f3d0'; col = '#065f46';
+        msg = `🟢 <strong>PRIME 2:30 PM BREAKOUT WINDOW (2:30–3:15 PM):</strong> Full size allowed on <strong>5/5 GO</strong> CNC breakouts · Trail SL to Prev Day Low${adTxt}.`;
+      } else {
+        bg = '#f8fafc'; bd = '#cbd5e1'; col = '#334155';
+        msg = `⏳ <strong>CLOSING MINUTES (After 3:15 PM):</strong> Avoid last-minute slippage; review setups for tomorrow.`;
+      }
+    }
+    el.style.display = 'block';
+    el.style.background = bg;
+    el.style.borderColor = bd;
+    el.style.color = col;
+    el.innerHTML = msg;
+  }
+
+  function getCardTimeGuidance(r, istMins, adRatio, fullQty) {
+    const isSell = r.side === 'SELL';
+    const isMorning = r.mode === 'morning';
+    const isGo = r.score > 4;
+    const range = Math.max(0.01, (r.dayHigh || r.ltp) - (r.dayLow || r.ltp));
+    const nearLow = isSell && ((r.ltp - r.dayLow) / range <= 0.25);
+    const nearHigh = !isSell && ((r.dayHigh - r.ltp) / range <= 0.25);
+    const breadthDiverges = Number.isFinite(adRatio) && ((isSell && adRatio >= 1.05) || (!isSell && adRatio <= 0.85));
+    const realisticTgt = +(isSell ? r.ltp * 0.985 : r.ltp * 1.015).toFixed(2);
+    const halfQty = Math.max(1, Math.floor(fullQty / 2));
+
+    let tag = '🟢 FULL SIZE', bg = '#ecfdf5', bd = '#a7f3d0', col = '#065f46', recQty = fullQty, recTgt = r.target25, isMidday = false;
+    const tips = [];
+
+    if (!isGo) {
+      tag = '⛔ VIEW ONLY (≤ 4/5)'; bg = '#f8fafc'; bd = '#cbd5e1'; col = '#475569';
+      tips.push(`Strict >4/5 rule: wait for full 5/5 confirmation before sizing in.`);
+    } else if (istMins < 555 || istMins > 930) {
+      tag = '🌙 AFTER-HOURS PLAN'; bg = '#f8fafc'; bd = '#cbd5e1'; col = '#334155';
+      tips.push(`Market closed — validate fresh opening price & volume after 9:45 AM tomorrow.`);
+    } else if (istMins < 585) {
+      tag = '⏳ WAIT FOR 9:45 AM'; bg = '#fffbeb'; bd = '#fde68a'; col = '#92400e';
+      tips.push(`Opening lockout active — let initial 30-min volatility settle before entry.`);
+    } else if (isMorning) {
+      if (istMins <= 690) {
+        tag = '🟢 PRIME WINDOW · FULL SIZE';
+        tips.push(`Enter ${r.side} ${fullQty} sh near ₹${r.ltp} · SL ₹${r.slPrice} · Target ₹${r.target25} (±2.5%).`);
+      } else if (istMins <= 825) {
+        isMidday = true;
+        recQty = halfQty;
+        recTgt = realisticTgt;
+        tag = '🟠 MIDDAY · HALF-SIZE ONLY (DON’T CHASE)';
+        bg = '#fffbeb'; bd = '#fcd34d'; col = '#92400e';
+        if (nearLow) {
+          tips.push(`Already ${r.dayPct}% near day low (₹${r.dayLow}) — wait for weak 20-EMA retest (₹${r.ema20}) or break below ₹${(r.dayLow - 0.1).toFixed(2)}.`);
+        } else if (nearHigh) {
+          tips.push(`Already +${r.dayPct}% near day high (₹${r.dayHigh}) — wait for 20-EMA pullback (₹${r.ema20}) or breakout above ₹${(r.dayHigh + 0.1).toFixed(2)}.`);
+        } else {
+          tips.push(`Late morning entry — scale down to ${halfQty} sh (~50% size) with hard SL ₹${r.slPrice}.`);
+        }
+        tips.push(`Realistic midday target: ₹${realisticTgt} (±1.5%) instead of stretch ₹${r.target25}; exit MIS by 3:10 PM.`);
+      } else {
+        recQty = 0;
+        tag = '🔴 SKIP NEW MIS · LATE SESSION';
+        bg = '#fef2f2'; bd = '#fca5a5'; col = '#991b1b';
+        tips.push(`Past 1:45 PM — too late for Morning MIS 2.5%. Switch to 2:30 PM Multi-Day Mode for CNC breakouts.`);
+      }
+    } else {
+      if (istMins < 870) {
+        tag = '⏳ PRE-2:30 PM PREVIEW'; bg = '#fffbeb'; bd = '#fde68a'; col = '#92400e';
+        tips.push(`Wait until 2:30 PM IST to confirm closing strength above Prev High (₹${r.prevHigh}).`);
+      } else {
+        tag = '🟢 2:30 PM PRIME · FULL CNC SIZE';
+        tips.push(`Enter BUY ${fullQty} sh CNC before 3:10 PM · Trail SL to Prev Low ₹${r.slPrice} · T1 ₹${r.target25} / T2 ₹${r.target45}.`);
+      }
+    }
+
+    if (isGo && breadthDiverges) {
+      if (isSell) tips.push(`⚠️ Broad NSE breadth is green (A/D ${adRatio.toFixed(2)}) — higher short-squeeze risk.`);
+      else tips.push(`⚠️ Broad NSE breadth is weak (A/D ${adRatio.toFixed(2)}) — higher fakeout risk.`);
+      if (!isMidday && recQty === fullQty && istMins >= 585 && istMins <= 915) {
+        recQty = halfQty;
+        tag = '🟠 BREADTH DIVERGENCE · HALF-SIZE';
+        bg = '#fffbeb'; bd = '#fcd34d'; col = '#92400e';
+      }
+    }
+
+    return { tag, bg, bd, col, recQty, recTgt, isMidday, tips };
+  }
+
   function renderCards() {
     const container = $('swing-cards-container');
     if (!container) return;
@@ -738,8 +852,14 @@
     }
 
     container.innerHTML = list.slice(0, 15).map(r => {
-      const qty = Math.max(1, Math.floor(cap / r.ltp));
+      const fullQty = Math.max(1, Math.floor(cap / r.ltp));
+      const coach = getCardTimeGuidance(r, getIstNow().mins, lastMcpAdRatio, fullQty);
+      const qty = coach.recQty > 0 ? coach.recQty : fullQty;
       const posVal = Math.round(qty * r.ltp).toLocaleString('en-IN');
+      const coachBox = `<div style="font-size:0.69rem; color:${coach.col}; background:${coach.bg}; border:1px solid ${coach.bd}; border-radius:8px; padding:6px 8px; margin-top:6px; line-height:1.4;">
+        <div style="font-weight:800; margin-bottom:2px;">🧭 ${coach.tag}</div>
+        ${coach.tips.map(t => `<div>• ${t}</div>`).join('')}
+      </div>`;
       const isSell = r.side === 'SELL';
       const isGo = r.verdict === 'GO';
       const goKey = `${today}__${r.mode}__${r.side}__${r.sym}`;
@@ -781,6 +901,7 @@
           </div>
           ${failRow}
           ${r.mcpBadge ? `<div style="font-size:0.68rem; color:#1e3a8a; background:#eff6ff; border:1px solid #bfdbfe; border-radius:7px; padding:4px 8px; margin-top:6px; font-weight:700;">🏛️ NSE MCP Verified: ${r.mcpBadge}</div>` : ''}
+          ${coachBox}
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;">
             <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:6px 8px;">
               <div style="font-size:0.61rem; font-weight:800; color:#64748b;">${refTitle}</div>
@@ -800,7 +921,7 @@
             </div>
           </div>
           <div style="margin-top:8px;">
-            <button type="button" class="btn ${r.score > 4 ? 'btn-green' : 'btn-blue'}" style="width:100%; padding:8px 10px; font-size:0.77rem;" onclick="copySwingPlan('${r.sym}')">${r.score > 4 ? `📋 Copy GO Blueprint (${r.side} · ${qty} sh)` : `📋 View Blueprint (${r.verdict} ${r.score}/5)`}</button>
+            <button type="button" class="btn ${r.score > 4 ? 'btn-green' : 'btn-blue'}" style="width:100%; padding:8px 10px; font-size:0.77rem;" onclick="copySwingPlan('${r.sym}')">${r.score > 4 ? (coach.recQty === 0 ? `⏳ View Blueprint (MIS Window Closed)` : `📋 Copy GO Blueprint (${r.side} · ${qty} sh${coach.isMidday ? ' · 50% Size' : ''})`) : `📋 View Blueprint (${r.verdict} ${r.score}/5)`}</button>
           </div>
         </div>`;
     }).join('');
@@ -812,10 +933,13 @@
     const item = lastResultMap[sym];
     if (!item) return;
     const cap = Math.max(10000, Number($('swing-cap-input')?.value) || 50000);
-    const qty = Math.max(1, Math.floor(cap / item.ltp));
+    const fullQty = Math.max(1, Math.floor(cap / item.ltp));
+    const coach = getCardTimeGuidance(item, getIstNow().mins, lastMcpAdRatio, fullQty);
+    const qty = coach.recQty > 0 ? coach.recQty : fullQty;
+    const effTarget = coach.isMidday ? coach.recTgt : item.target25;
     const side = item.side || 'BUY';
     const posVal = Math.round(qty * item.ltp).toLocaleString('en-IN');
-    const estProfit25 = Math.round(qty * Math.abs(item.target25 - item.ltp)).toLocaleString('en-IN');
+    const estProfit25 = Math.round(qty * Math.abs(effTarget - item.ltp)).toLocaleString('en-IN');
     const estRisk = Math.round(qty * Math.abs(item.ltp - item.slPrice)).toLocaleString('en-IN');
 
     const planTxt = item.mode === 'morning'
@@ -825,8 +949,9 @@
           `   ${side} ${qty} sh @ ₹${item.ltp} (~₹${posVal})`,
           `2. Hard Stop-Loss (${side === 'BUY' ? '-' : '+'}${item.riskPct}%):`,
           `   ₹${item.slPrice} (Max Risk ~₹${estRisk})`,
-          `3. Target (${side === 'BUY' ? '+2.5%' : '-2.5%'}):`,
-          `   ₹${item.target25} (Est. Profit ~₹${estProfit25})`,
+          `3. Target (${coach.isMidday ? (side === 'BUY' ? '+1.5% Midday Realistic' : '-1.5% Midday Realistic') : (side === 'BUY' ? '+2.5%' : '-2.5%')}):`,
+          `   ₹${effTarget} (Est. Profit ~₹${estProfit25}${coach.isMidday ? ` · Stretch ₹${item.target25}` : ''})`,
+          `   🧭 Direction: ${coach.tag} — ${coach.tips.join(' ')}`,
           `4. Rules:`,
           `   • Wait for 9:45 AM confirmation before entry.`,
           `   • ${side === 'SELL' ? 'Square off MIS Short strictly before 3:10 PM.' : 'Book at +2.5% or trail SL to breakeven at +1.5%.'}`
@@ -1279,6 +1404,8 @@
         callSwingNseMcp(workerBase, 'bhavcopy', 'get_market_breadth', { date: 'today' })
       ]);
       const mcpAdRatio = Number(mcpBreadth?.ad_ratio ?? (mcpBreadth?.declines > 0 ? mcpBreadth.advances / mcpBreadth.declines : NaN));
+      lastMcpAdRatio = mcpAdRatio;
+      renderSessionTimeBanner(ist.mins, isMorning, mcpAdRatio);
       const mcpBreadthWeak = Number.isFinite(mcpAdRatio) && mcpAdRatio < 0.65;
       const mcpBreadthTag = Number.isFinite(mcpAdRatio)
         ? ` · 🏛️ NSE Breadth A/D <strong>${mcpAdRatio.toFixed(2)}</strong> (${mcpBreadth.advances}▲/${mcpBreadth.declines}▼)`
