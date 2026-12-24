@@ -150,13 +150,24 @@
       font-size: 0.76rem; line-height: 1.52; color: #0f172a;
       white-space: pre-wrap; word-break: break-word; margin: 10px 0 12px;
     }
+  
+    .hdr-date-pill { font-size:0.71rem; font-weight:700; color:#334155; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:999px; padding:3px 9px; white-space:nowrap; }
+    .market-strip { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px solid #e2e8f0; }
+    .idx-pill { font-size:0.7rem; font-weight:800; padding:4px 9px; border-radius:999px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-variant-numeric:tabular-nums; }
+    .idx-pill.up { background:#ecfdf5; border-color:#a7f3d0; color:#065f46; }
+    .idx-pill.dn { background:#fef2f2; border-color:#fecaca; color:#991b1b; }
+    .idx-pill.vix { background:#eff6ff; border-color:#bfdbfe; color:#1e40af; }
+
   </style>
 </head>
 <body>
   <div class="top-bar">
     <div class="brand-row">
       <div class="brand-title">🚀 PIAI Stock Swing Scanner</div>
-      <div class="live-pill" id="swing-clock-pill">Ready</div>
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <span class="hdr-date-pill" id="swing-hdr-date">📅 Loading IST Date...</span>
+        <div class="live-pill" id="swing-clock-pill">Ready</div>
+      </div>
     </div>
     <div class="app-nav-bar">
       <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button>
@@ -173,6 +184,12 @@
       <button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button>
       <button type="button" class="app-nav-tab" onclick="navigateToModule('index_learn.html')">🎓 Learn</button>
       <button type="button" class="app-nav-tab" id="nav-tab-admin" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
+    </div>
+    <div class="market-strip" id="swing-market-strip">
+      <span class="idx-pill" id="idx-nifty">NIFTY 50: --</span>
+      <span class="idx-pill" id="idx-sensex">SENSEX: --</span>
+      <span class="idx-pill" id="idx-banknifty">BANK NIFTY: --</span>
+      <span class="idx-pill vix" id="idx-vix">INDIA VIX: --</span>
     </div>
   </div>
 
@@ -1772,9 +1789,16 @@
 
       updateFilterCounts();
       renderCards();
-      if (manual) showToast(`✅ Synced ${results.length} leaders (${goList.length} GO · ${watchCount} WATCH)`);
+      renderBtstSection(ist, vixVal, niftyPct, mcpAdRatio);
+      // Update top live indices strip (NIFTY, SENSEX, BANK NIFTY, INDIA VIX)
+      updateSwingIndicesStrip(workerBase, niftyVal, niftyPct, vixVal, vixPct);
+      if (manual) showToast(`✅ Synced ${results.length} leaders (${goList.length} GO · ${watchCount} WATCH · ${lastBtstList.length} BTST)`);
     } catch (err) {
       if (st) st.innerHTML = `<span style="color:#dc2626; font-weight:700;">🔴 Scan error: ${err.message || err}</span>`;
+      const bCont = $('btst-cards-container');
+      const bPill = $('btst-window-pill');
+      if (bPill) bPill.textContent = '⚠️ Scan Error';
+      if (bCont) bCont.innerHTML = `<div style="padding:12px; text-align:center; color:#b91c1c; font-size:0.75rem;">⚠️ Could not evaluate BTST right now (${err.message || err}). Tap Scan Now to retry.</div>`;
     } finally {
       isScanning = false;
       if (btn) { btn.disabled = false; btn.textContent = '🔄 Scan Now'; }
@@ -1872,6 +1896,47 @@
   runSwingScan(false);
   restartAutoTimer();
 })();
+
+  function updateSwingHdrClock() {
+    const el = $('swing-hdr-date');
+    if (!el) return;
+    const now = new Date();
+    const dStr = now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+    const tStr = now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+    el.textContent = `📅 ${dStr} · ${tStr} IST`;
+  }
+  updateSwingHdrClock();
+  setInterval(updateSwingHdrClock, 1000);
+
+  async function updateSwingIndicesStrip(workerBase, niftyVal, niftyPct, vixVal, vixPct) {
+    const setPill = (id, label, val, pct, isVix) => {
+      const el = $(id);
+      if (!el || !val) return;
+      const sign = pct >= 0 ? '+' : '';
+      el.textContent = `${label}: ${isVix ? val.toFixed(2) : val.toLocaleString('en-IN', { maximumFractionDigits: 1 })} (${sign}${pct.toFixed(2)}%)`;
+      el.className = 'idx-pill ' + (isVix ? 'vix' : (pct >= 0 ? 'up' : 'dn'));
+    };
+    setPill('idx-nifty', 'NIFTY 50', niftyVal, niftyPct, false);
+    setPill('idx-vix', 'INDIA VIX', vixVal, vixPct, true);
+    if (!workerBase) return;
+    try {
+      const [sx, bn] = await Promise.all([
+        fetchYahooDailyViaWorker(workerBase, '^BSESN'),
+        fetchYahooDailyViaWorker(workerBase, '^NSEBANK')
+      ]);
+      if (sx && sx.bars && sx.bars.length >= 2) {
+        const ltp = Number(sx.meta?.regularMarketPrice || sx.bars[sx.bars.length - 1].close || 0);
+        const prev = Number(sx.bars[sx.bars.length - 2].close || ltp);
+        setPill('idx-sensex', 'SENSEX', ltp, prev > 0 ? ((ltp - prev) / prev) * 100 : 0, false);
+      }
+      if (bn && bn.bars && bn.bars.length >= 2) {
+        const ltp = Number(bn.meta?.regularMarketPrice || bn.bars[bn.bars.length - 1].close || 0);
+        const prev = Number(bn.bars[bn.bars.length - 2].close || ltp);
+        setPill('idx-banknifty', 'BANK NIFTY', ltp, prev > 0 ? ((ltp - prev) / prev) * 100 : 0, false);
+      }
+    } catch (_) {}
+  }
+
 </script>
 </body>
 </html>
