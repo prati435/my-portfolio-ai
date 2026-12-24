@@ -1696,6 +1696,7 @@
           : `🔴 <strong>SAFEGUARD ACTIVE — SKIP NEW ENTRIES:</strong> VIX ${vixVal.toFixed(2)} (${vixPct >= 0 ? '+' : ''}${vixPct.toFixed(1)}%) · NIFTY ${niftyVal.toLocaleString('en-IN')}${mcpBreadthTag}.`;
       }
 
+      updateSwingIndicesStrip(workerBase, niftyVal, niftyPct, vixVal, vixPct);
       const results = [];
       const btstResults = [];
       for (let i = 0; i < SWING_NIFTY_LEADERS.length; i += 5) {
@@ -1882,21 +1883,6 @@
   window.addEventListener('pageshow', () => { if (autoRefreshOn) runSwingScan(false); });
   window.addEventListener('focus', () => { if (autoRefreshOn) runSwingScan(false); });
 
-  // Init
-  try {
-    const savedCap = localStorage.getItem(CAP_KEY);
-    if (savedCap && $('swing-cap-input')) $('swing-cap-input').value = savedCap;
-  } catch (_) {}
-  if ($('btn-notif-toggle')) {
-    $('btn-notif-toggle').textContent = goAlertsOn ? '🔔 GO Alerts: ON' : '🔕 GO Alerts: OFF';
-    $('btn-notif-toggle').className = 'btn' + (goAlertsOn ? ' btn-on' : '');
-  }
-  setSwingMode(currentMode, false);
-  fetchWorkerBackgroundGoEntries();
-  runSwingScan(false);
-  restartAutoTimer();
-})();
-
   function updateSwingHdrClock() {
     const el = $('swing-hdr-date');
     if (!el) return;
@@ -1936,6 +1922,21 @@
       }
     } catch (_) {}
   }
+
+  // Init
+  try {
+    const savedCap = localStorage.getItem(CAP_KEY);
+    if (savedCap && $('swing-cap-input')) $('swing-cap-input').value = savedCap;
+  } catch (_) {}
+  if ($('btn-notif-toggle')) {
+    $('btn-notif-toggle').textContent = goAlertsOn ? '🔔 GO Alerts: ON' : '🔕 GO Alerts: OFF';
+    $('btn-notif-toggle').className = 'btn' + (goAlertsOn ? ' btn-on' : '');
+  }
+  setSwingMode(currentMode, false);
+  fetchWorkerBackgroundGoEntries();
+  runSwingScan(false);
+  restartAutoTimer();
+})();
 
 </script>
 </body>
