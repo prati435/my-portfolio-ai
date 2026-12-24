@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>PIAI — P&amp;L &amp; Trade Journal (Dec 2026 Onwards)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --blue: #2563eb;
+      --green: #059669;
+      --green-bg: #ecfdf5;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; max-width: 100%; overflow-x: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* Standard PIAI Top Header */
+    .top-bar {
+      background: #ffffff; border-bottom: 1px solid var(--border);
+      padding: 10px 12px; position: sticky; top: 0; z-index: 40;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .brand-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 8px;
+    }
+    .brand-title { font-size: 1rem; font-weight: 800; color: var(--text); letter-spacing: -0.01em; }
+    .hdr-date-pill {
+      font-size: 0.7rem; font-weight: 700; color: #334155;
+      background: #f1f5f9; border: 1px solid #cbd5e1;
+      border-radius: 999px; padding: 3px 9px; white-space: nowrap;
+    }
+    .app-nav-bar { display: flex; gap: 5px; flex-wrap: wrap; }
+    .app-nav-tab {
+      font-family: inherit; font-size: 0.72rem; font-weight: 700;
+      padding: 5px 9px; border-radius: 999px;
+      border: 1px solid #cbd5e1; background: #ffffff; color: #334155;
+      cursor: pointer; white-space: nowrap;
+    }
+    .app-nav-tab.active { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+    .market-strip {
+      display: flex; gap: 6px; flex-wrap: wrap;
+      margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
+    }
+    .idx-pill {
+      font-size: 0.69rem; font-weight: 800; padding: 3px 8px;
+      border-radius: 999px; border: 1px solid #cbd5e1;
+      background: #f8fafc; color: var(--text); font-variant-numeric: tabular-nums;
+    }
+    .idx-pill.up { background: var(--green-bg); border-color: #a7f3d0; color: #065f46; }
+    .idx-pill.dn { background: var(--red-bg); border-color: #fecaca; color: #991b1b; }
+    .idx-pill.vix { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+
+    /* Layout */
+    .wrap { max-width: 960px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 13px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .card-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .card-title { font-size: 0.9rem; font-weight: 800; color: var(--text); }
+    .sub-txt { font-size: 0.72rem; color: var(--muted); }
+
+    /* KPI Grid */
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    @media (min-width: 640px) { .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .kpi-box {
+      background: #f8fafc; border: 1px solid var(--border);
+      border-radius: 11px; padding: 10px 11px;
+    }
+    .kpi-lbl { font-size: 0.67rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi-val { font-size: 1.15rem; font-weight: 800; margin-top: 3px; }
+    .kpi-sub { font-size: 0.69rem; color: var(--muted); margin-top: 2px; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+
+    /* Buttons & Filters */
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      font-family: inherit; font-size: 0.75rem; font-weight: 700;
+      padding: 7px 11px; border-radius: 9px; border: 1px solid #cbd5e1;
+      background: #ffffff; color: var(--text); cursor: pointer;
+    }
+    .btn-primary { background: var(--blue); color: #ffffff; border-color: var(--blue); }
+    .btn-green { background: var(--green); color: #ffffff; border-color: var(--green); }
+    .btn-danger { background: var(--red-bg); color: var(--red); border-color: #fecaca; }
+    .btn-sm { font-size: 0.69rem; padding: 4px 8px; border-radius: 7px; }
+
+    .pill-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .fpill {
+      font-family: inherit; font-size: 0.71rem; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px;
+      border: 1px solid #cbd5e1; background: #ffffff; color: #334155; cursor: pointer;
+    }
+    .fpill.active { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+
+    /* Form */
+    .form-grid { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 9px; }
+    @media (min-width: 600px) { .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 0.71rem; font-weight: 700; color: #334155; }
+    .field input, .field select, .field textarea {
+      font-family: inherit; font-size: 0.8rem; padding: 8px 10px;
+      border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; color: var(--text);
+      width: 100%;
+    }
+    .field textarea { min-height: 68px; resize: vertical; line-height: 1.4; }
+
+    /* Date-wise Ledger Table (scroll-safe on mobile) */
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+    th {
+      text-align: left; font-size: 0.67rem; text-transform: uppercase; letter-spacing: 0.03em;
+      color: var(--muted); padding: 7px 8px; border-bottom: 1.5px solid var(--border); white-space: nowrap;
+    }
+    td { padding: 8px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+
+    /* Trade Cards */
+    .trade-list { display: flex; flex-direction: column; gap: 10px; }
+    .trade-card {
+      border: 1px solid var(--border); border-left: 4px solid var(--blue);
+      border-radius: 12px; padding: 11px 12px; background: #ffffff;
+    }
+    .trade-card.win { border-left-color: var(--green); }
+    .trade-card.loss { border-left-color: var(--red); }
+    .trade-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+    .trade-sym { font-size: 0.88rem; font-weight: 800; color: var(--text); }
+    .trade-pnl { font-size: 0.96rem; font-weight: 800; }
+    .badge {
+      display: inline-block; font-size: 0.66rem; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px; background: #f1f5f9; color: #334155;
+      border: 1px solid #e2e8f0; margin-right: 4px; margin-top: 4px;
+    }
+    .badge-blue { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .badge-green { background: var(--green-bg); color: #065f46; border-color: #a7f3d0; }
+    .badge-red { background: var(--red-bg); color: #991b1b; border-color: #fecaca; }
+    .note-box {
+      margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+      background: #f8fafc; border: 1px solid #e2e8f0;
+      font-size: 0.76rem; line-height: 1.5; color: #1e293b;
+    }
+    .learn-box {
+      margin-top: 6px; padding: 8px 10px; border-radius: 8px;
+      background: #fffbeb; border: 1px solid #fde68a;
+      font-size: 0.75rem; line-height: 1.5; color: #78350f;
+    }
+    .privacy-bar {
+      font-size: 0.71rem; color: #475569; background: #eff6ff;
+      border: 1px solid #bfdbfe; border-radius: 9px; padding: 7px 10px;
+    }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: #0f172a; color: #ffffff; padding: 9px 15px; border-radius: 999px;
+      font-size: 0.76rem; font-weight: 700; z-index: 999; display: none;
+      box-shadow: 0 6px 18px rgba(15,23,42,0.22);
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="brand-row">
+      <div class="brand-title">📒 PIAI P&amp;L &amp; Trade Journal</div>
+      <span class="hdr-date-pill" id="jrn-hdr-date">📅 Loading IST Date...</span>
+    </div>
+    <div class="app-nav-bar">
+      <button type="button" class="app-nav-tab" onclick="navigateToModule('index.html')">📊 Portfolio</button>
+      <button type="button" class="app-nav-tab" onclick="navigateToModule('index_analyse.html')">🧠 Analyse</button>
+      <button type="button" class="app-nav-tab" onclick="navigateToModule('index_orders.html')">📋 Orders &amp; GTT</button>
+      <button type="button" class="app-nav-tab" onclick="navigateToModule('index_premarket.html')">🌅 Pulse</button>
+      <button type="button" class="app-nav-tab" onclick="navigateToModule('index_algo.html')">🤖 Algo</button>
+      <button type="button" class="app-nav-tab" onclick="navigateToModule('index_swing.html')">🚀 Swing</button>
+      <button type="button" class="app-nav-tab" onclick="navigateToModule('index_options.html')">🎯 Options</button>
+      <button type="button" class="app-nav-tab" onclick="navigateToModule('index_selling.html')">💰 Selling</button>
+      <button type="button" class="app-nav-tab" onclick="navigateToModule('index_daily_target.html')">⚡ 2.5% Daily</button>
+      <button type="button" class="app-nav-tab" onclick="navigateToModule('index_hedge.html')">🛡️ Hedge</button>
+      <button type="button" class="app-nav-tab" onclick="navigateToModule('index_mcp.html')">🏛️ NSE MCP</button>
+      <button type="button" class="app-nav-tab active" onclick="navigateToModule('index_journal.html')">📒 Journal</button>
+      <button type="button" class="app-nav-tab" onclick="navigateToModule('index_mock.html')">🧪 Mock</button>
+      <button type="button" class="app-nav-tab" onclick="navigateToModule('index_learn.html')">🎓 Learn</button>
+      <button type="button" class="app-nav-tab" id="nav-tab-admin" onclick="navigateToModule('index_admin.html')">⚙️ Admin</button>
+    </div>
+    <div class="market-strip" id="jrn-market-strip">
+      <span class="idx-pill" id="jrn-idx-nifty">NIFTY 50: --</span>
+      <span class="idx-pill" id="jrn-idx-sensex">SENSEX: --</span>
+      <span class="idx-pill" id="jrn-idx-banknifty">BANK NIFTY: --</span>
+      <span class="idx-pill vix" id="jrn-idx-vix">INDIA VIX: --</span>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <!-- Privacy Notice & Quick Actions -->
+    <div class="privacy-bar">
+      🔒 <strong>100% Private Local Storage:</strong> Your date-wise P&amp;L and trade notes stay strictly on this device (<code>piai_pnl_journal_v1</code>) — never uploaded to public GitHub. Use <strong>Export CSV</strong> anytime to open in Google Sheets or Excel.
+    </div>
+
+    <!-- KPI Summary -->
+    <div class="card">
+      <div class="card-hdr">
+        <div>
+          <div class="card-title">📈 Realized Net P&amp;L Overview (Dec 2026 Onwards)</div>
+          <div class="sub-txt" id="jrn-filter-caption">Showing all logged trades</div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" onclick="toggleFormPanel(true)">➕ Log Trade</button>
+          <button type="button" class="btn" onclick="toggleImportPanel()">📥 Import JSON</button>
+          <button type="button" class="btn btn-green" onclick="exportCsv()">📤 Export CSV</button>
+          <button type="button" class="btn" onclick="exportJsonBackup()">💾 Backup</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-lbl">Net Realized P&amp;L</div>
+          <div class="kpi-val num" id="kpi-net-pnl">₹0</div>
+          <div class="kpi-sub num" id="kpi-pnl-sub">0 trades logged</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-lbl">Win Rate</div>
+          <div class="kpi-val num" id="kpi-win-rate">0%</div>
+          <div class="kpi-sub num" id="kpi-wl-sub">0W · 0L</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-lbl">Avg ROI on Margin</div>
+          <div class="kpi-val num" id="kpi-avg-roi">0.0%</div>
+          <div class="kpi-sub num" id="kpi-cap-sub">Avg Cap ₹0</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-lbl">Best / Worst Day</div>
+          <div class="kpi-val num" id="kpi-best-day" style="font-size:0.95rem;">₹0</div>
+          <div class="kpi-sub num" id="kpi-worst-day">Worst: ₹0</div>
+        </div>
+      </div>
+
+      <div style="margin-top:11px; display:flex; flex-direction:column; gap:7px;">
+        <div class="pill-row" id="month-filter-row"></div>
+        <div class="pill-row" id="strat-filter-row"></div>
+      </div>
+    </div>
+
+    <!-- Quick Log / Edit Form (Collapsible) -->
+    <div class="card" id="trade-form-card" style="display:none; border:1.5px solid var(--blue);">
+      <div class="card-hdr">
+        <div class="card-title" id="form-heading">➕ Log Realized Trade</div>
+        <button type="button" class="btn btn-sm" onclick="toggleFormPanel(false)">✕ Close</button>
+      </div>
+      <form id="trade-form" onsubmit="saveTradeForm(event)">
+        <input type="hidden" id="f-id" value="">
+        <div class="form-grid">
+          <div class="field">
+            <label for="f-date">Trade Date (YYYY-MM-DD)</label>
+            <input type="date" id="f-date" required>
+          </div>
+          <div class="field">
+            <label for="f-strategy">Strategy Type</label>
+            <select id="f-strategy">
+              <option value="Options Spread">Options Spread (Defined Risk)</option>
+              <option value="Options Buy">Options Buying</option>
+              <option value="Options Sell">Options Selling</option>
+              <option value="Equity Swing">Equity Swing</option>
+              <option value="BTST">BTST (CNC)</option>
+              <option value="Intraday Equity">Intraday Equity (MIS)</option>
+              <option value="Delivery Exit">Delivery / Portfolio Exit</option>
+            </select>
+          </div>
+          <div class="field full">
+            <label for="f-instrument">Instrument / Setup Name</label>
+            <input type="text" id="f-instrument" placeholder="e.g., NIFTY 29 DEC 25450/25800 CE Bear Call Spread (1 Lot)" required>
+          </div>
+          <div class="field">
+            <label for="f-net-pnl">Net Realized P&amp;L (₹, use - for loss)</label>
+            <input type="number" step="0.01" id="f-net-pnl" placeholder="e.g., 1534" required>
+          </div>
+          <div class="field">
+            <label for="f-margin">Margin / Capital Used (₹)</label>
+            <input type="number" step="1" id="f-margin" placeholder="e.g., 54154">
+          </div>
+          <div class="field">
+            <label for="f-broker">Broker &amp; Product</label>
+            <input type="text" id="f-broker" placeholder="e.g., Kotak Neo · NRML">
+          </div>
+          <div class="field">
+            <label for="f-window">Entry → Exit Time (IST)</label>
+            <input type="text" id="f-window" placeholder="e.g., 12:57 PM → 03:10 PM">
+          </div>
+          <div class="field full">
+            <label for="f-legs">Legs &amp; Fill Breakdown</label>
+            <input type="text" id="f-legs" placeholder="e.g., BUY 25800 CE @ 15.50 (-₹481) | SELL 25450 CE @ 86.05 (+₹2,015)">
+          </div>
+          <div class="field full">
+            <label for="f-summary">Trade Summary</label>
+            <textarea id="f-summary" placeholder="Why you took the trade, setup logic, and how it played out..."></textarea>
+          </div>
+          <div class="field full">
+            <label for="f-learnings">Key Learnings (1 per line)</label>
+            <textarea id="f-learnings" placeholder="What worked well and what rule to repeat or improve next time..."></textarea>
+          </div>
+        </div>
+        <div class="btn-row" style="margin-top:11px;">
+          <button type="submit" class="btn btn-primary">💾 Save to Private Journal</button>
+          <button type="button" class="btn" onclick="toggleFormPanel(false)">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 1-Tap JSON Import Panel -->
+    <div class="card" id="import-json-card" style="display:none; border:1.5px solid #0f172a;">
+      <div class="card-hdr">
+        <div class="card-title">📥 Quick Import Trade(s) via JSON</div>
+        <button type="button" class="btn btn-sm" onclick="toggleImportPanel()">✕ Close</button>
+      </div>
+      <div class="sub-txt" style="margin-bottom:7px;">Paste a single trade JSON object or an array of trades (merges cleanly by ID/date without duplicates):</div>
+      <textarea id="import-json-text" style="width:100%; min-height:95px; font-family:ui-monospace,monospace; font-size:0.73rem; padding:8px; border:1px solid #cbd5e1; border-radius:8px;"></textarea>
+      <div class="btn-row" style="margin-top:8px;">
+        <button type="button" class="btn btn-primary" onclick="runJsonImport()">✅ Import into Device</button>
+      </div>
+    </div>
+
+    <!-- Date-Wise Net P&L Ledger -->
+    <div class="card">
+      <div class="card-hdr">
+        <div>
+          <div class="card-title">📅 Date-Wise Net P&amp;L Ledger</div>
+          <div class="sub-txt">Daily net totals with running cumulative P&amp;L</div>
+        </div>
+      </div>
+      <div class="table-wrap" id="datewise-table-wrap"></div>
+    </div>
+
+    <!-- Detailed Trade Cards + Learnings -->
+    <div class="card">
+      <div class="card-hdr">
+        <div>
+          <div class="card-title">📝 Trade Summaries &amp; Learnings</div>
+          <div class="sub-txt" id="trade-count-sub">0 entries</div>
+        </div>
+      </div>
+      <div class="trade-list" id="trade-cards-list"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="jrn-toast"></div>
+
+<script>
+(function() {
+  const STORAGE_KEY = "piai_pnl_journal_v1";
+  const WORKER_KEY = "piai_cf_worker_v4";
+  let activeMonth = "ALL";
+  let activeStrat = "ALL";
+
+  const $ = id => document.getElementById(id);
+
+  function showToast(msg) {
+    const t = $("jrn-toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(window.__jrnToastT);
+    window.__jrnToastT = setTimeout(() => { t.style.display = "none"; }, 2600);
+  }
+
+  window.navigateToModule = function(file) {
+    window.location.href = file;
+  };
+
+  function fmtINR(v) {
+    const n = Number(v) || 0;
+    const sign = n < 0 ? "-" : (n > 0 ? "+" : "");
+    return sign + "₹" + Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  }
+
+  function fmtPlainINR(v) {
+    const n = Number(v) || 0;
+    return "₹" + Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  }
+
+  function getMonthKey(dateStr) {
+    return String(dateStr || "").slice(0, 7); // YYYY-MM
+  }
+
+  function fmtMonthLabel(ym) {
+    if (!ym || ym.length < 7) return ym;
+    const [y, m] = ym.split("-").map(Number);
+    const dt = new Date(y, (m || 1) - 1, 1);
+    return dt.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+  }
+
+  function escHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function loadTrades() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+
+  function saveTrades(arr) {
+    arr.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.id || "").localeCompare(String(a.id || "")));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); } catch (_) {}
+  }
+
+  function getFilteredTrades(all) {
+    return all.filter(t => {
+      if (activeMonth !== "ALL" && getMonthKey(t.date) !== activeMonth) return false;
+      if (activeStrat !== "ALL" && (t.strategy || "") !== activeStrat) return false;
+      return true;
+    });
+  }
+
+  function renderAll() {
+    const all = loadTrades();
+    // Month filter pills
+    const months = Array.from(new Set(all.map(t => getMonthKey(t.date)).filter(Boolean))).sort().reverse();
+    if (activeMonth !== "ALL" && !months.includes(activeMonth)) activeMonth = "ALL";
+    $("month-filter-row").innerHTML = [`<button type="button" class="fpill ${activeMonth === "ALL" ? "active" : ""}" onclick="window.__setMonth('ALL')">All Months (${all.length})</button>`]
+      .concat(months.map(m => {
+        const cnt = all.filter(t => getMonthKey(t.date) === m).length;
+        return `<button type="button" class="fpill ${activeMonth === m ? "active" : ""}" onclick="window.__setMonth('${m}')">${fmtMonthLabel(m)} (${cnt})</button>`;
+      })).join("");
+
+    // Strategy filter pills
+    const strats = Array.from(new Set(all.map(t => t.strategy).filter(Boolean))).sort();
+    if (activeStrat !== "ALL" && !strats.includes(activeStrat)) activeStrat = "ALL";
+    $("strat-filter-row").innerHTML = strats.length
+      ? [`<button type="button" class="fpill ${activeStrat === "ALL" ? "active" : ""}" onclick="window.__setStrat('ALL')">All Strategies</button>`]
+          .concat(strats.map(s => `<button type="button" class="fpill ${activeStrat === s ? "active" : ""}" onclick="window.__setStrat('${escHtml(s)}')">${escHtml(s)}</button>`)).join("")
+      : "";
+
+    const list = getFilteredTrades(all);
+    $("jrn-filter-caption").textContent = `${activeMonth === "ALL" ? "All Months" : fmtMonthLabel(activeMonth)}${activeStrat !== "ALL" ? " · " + activeStrat : ""} (${list.length} trade${list.length === 1 ? "" : "s"})`;
+
+    // KPIs
+    const netTotal = list.reduce((a, t) => a + (Number(t.netPnl) || 0), 0);
+    const wins = list.filter(t => (Number(t.netPnl) || 0) > 0).length;
+    const losses = list.filter(t => (Number(t.netPnl) || 0) < 0).length;
+    const winRate = list.length ? (wins / list.length) * 100 : 0;
+    const rois = list.filter(t => Number(t.margin) > 0).map(t => ((Number(t.netPnl) || 0) / Number(t.margin)) * 100);
+    const avgRoi = rois.length ? rois.reduce((a, b) => a + b, 0) / rois.length : 0;
+    const avgCap = list.filter(t => Number(t.margin) > 0).reduce((a, t) => a + Number(t.margin), 0) / Math.max(1, rois.length);
+
+    // Date-wise aggregation (ascending for cumulative, then displayed descending)
+    const byDate = {};
+    list.forEach(t => {
+      const d = t.date || "Unknown";
+      if (!byDate[d]) byDate[d] = { date: d, count: 0, net: 0, margin: 0, instruments: [] };
+      byDate[d].count++;
+      byDate[d].net += Number(t.netPnl) || 0;
+      byDate[d].margin += Number(t.margin) || 0;
+      if (t.instrument) byDate[d].instruments.push(t.instrument);
+    });
+    const daysAsc = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
+    let running = 0;
+    daysAsc.forEach(d => { running += d.net; d.cum = running; });
+    const daysDesc = [...daysAsc].reverse();
+
+    const bestDay = daysAsc.length ? daysAsc.reduce((m, d) => d.net > m.net ? d : m, daysAsc[0]) : null;
+    const worstDay = daysAsc.length ? daysAsc.reduce((m, d) => d.net < m.net ? d : m, daysAsc[0]) : null;
+
+    const kNet = $("kpi-net-pnl");
+    kNet.textContent = fmtINR(netTotal);
+    kNet.className = "kpi-val num " + (netTotal > 0 ? "pos" : (netTotal < 0 ? "neg" : ""));
+    $("kpi-pnl-sub").textContent = `${list.length} trade${list.length === 1 ? "" : "s"} · ${daysAsc.length} trading day${daysAsc.length === 1 ? "" : "s"}`;
+
+    $("kpi-win-rate").textContent = `${winRate.toFixed(0)}%`;
+    $("kpi-wl-sub").textContent = `${wins}W · ${losses}L`;
+
+    const kRoi = $("kpi-avg-roi");
+    kRoi.textContent = `${avgRoi >= 0 ? "+" : ""}${avgRoi.toFixed(2)}%`;
+    kRoi.className = "kpi-val num " + (avgRoi > 0 ? "pos" : (avgRoi < 0 ? "neg" : ""));
+    $("kpi-cap-sub").textContent = rois.length ? `Avg Margin ${fmtPlainINR(avgCap)}` : "Add margin to track ROI";
+
+    $("kpi-best-day").textContent = bestDay ? `${fmtINR(bestDay.net)} (${bestDay.date.slice(5)})` : "₹0";
+    $("kpi-best-day").className = "kpi-val num " + (bestDay && bestDay.net >= 0 ? "pos" : "neg");
+    $("kpi-worst-day").textContent = worstDay ? `Worst: ${fmtINR(worstDay.net)} (${worstDay.date.slice(5)})` : "Worst: ₹0";
+
+    // Render Date-Wise Table
+    const tblWrap = $("datewise-table-wrap");
+    if (!daysDesc.length) {
+      tblWrap.innerHTML = `<div style="padding:16px 10px; text-align:center; color:#64748b; font-size:0.78rem;">No trades logged yet. Tap <strong>➕ Log Trade</strong> or <strong>📥 Import JSON</strong> above to add your first Dec 2026 entry.</div>`;
+    } else {
+      tblWrap.innerHTML = `<table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Trades</th>
+            <th>Margin Used</th>
+            <th>Day Net P&amp;L</th>
+            <th>Day ROI</th>
+            <th>Cumulative P&amp;L</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${daysDesc.map(d => {
+            const roi = d.margin > 0 ? (d.net / d.margin) * 100 : null;
+            return `<tr>
+              <td class="num"><strong>${escHtml(d.date)}</strong></td>
+              <td class="num">${d.count}</td>
+              <td class="num">${d.margin > 0 ? fmtPlainINR(d.margin) : "—"}</td>
+              <td class="num ${d.net >= 0 ? "pos" : "neg"}"><strong>${fmtINR(d.net)}</strong></td>
+              <td class="num ${roi != null && roi >= 0 ? "pos" : "neg"}">${roi != null ? `${roi >= 0 ? "+" : ""}${roi.toFixed(2)}%` : "—"}</td>
+              <td class="num ${d.cum >= 0 ? "pos" : "neg"}"><strong>${fmtINR(d.cum)}</strong></td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>`;
+    }
+
+    // Render Detailed Trade Cards
+    $("trade-count-sub").textContent = `${list.length} logged trade${list.length === 1 ? "" : "s"}`;
+    const cardsEl = $("trade-cards-list");
+    if (!list.length) {
+      cardsEl.innerHTML = `<div style="padding:14px 10px; text-align:center; color:#64748b; font-size:0.77rem;">Your trade summaries &amp; learnings will appear here date-wise.</div>`;
+    } else {
+      cardsEl.innerHTML = list.map(t => {
+        const pnl = Number(t.netPnl) || 0;
+        const margin = Number(t.margin) || 0;
+        const roi = margin > 0 ? (pnl / margin) * 100 : null;
+        const cls = pnl >= 0 ? "win" : "loss";
+        const learningsLines = String(t.learnings || "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+        return `<article class="trade-card ${cls}">
+          <div class="trade-top">
+            <div>
+              <div class="trade-sym">${escHtml(t.instrument)}</div>
+              <div>
+                <span class="badge badge-blue">📅 ${escHtml(t.date)}</span>
+                ${t.strategy ? `<span class="badge">${escHtml(t.strategy)}</span>` : ""}
+                ${t.broker ? `<span class="badge">${escHtml(t.broker)}</span>` : ""}
+                ${t.window ? `<span class="badge">🕒 ${escHtml(t.window)}</span>` : ""}
+                ${margin > 0 ? `<span class="badge num">Margin ${fmtPlainINR(margin)}</span>` : ""}
+                ${roi != null ? `<span class="badge ${roi >= 0 ? "badge-green" : "badge-red"} num">${roi >= 0 ? "+" : ""}${roi.toFixed(2)}% ROI</span>` : ""}
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div class="trade-pnl num ${pnl >= 0 ? "pos" : "neg"}">${fmtINR(pnl)}</div>
+              <div class="btn-row" style="justify-content:flex-end; margin-top:5px;">
+                <button type="button" class="btn btn-sm" onclick="window.__editTrade('${escHtml(t.id)}')">✏️ Edit</button>
+                <button type="button" class="btn btn-sm btn-danger" onclick="window.__deleteTrade('${escHtml(t.id)}')">🗑️</button>
+              </div>
+            </div>
+          </div>
+          ${t.legs ? `<div style="margin-top:7px; font-size:0.73rem; color:#334155;"><strong>Legs:</strong> ${escHtml(t.legs)}</div>` : ""}
+          ${t.summary ? `<div class="note-box"><strong>📋 Summary:</strong> ${escHtml(t.summary)}</div>` : ""}
+          ${learningsLines.length ? `<div class="learn-box"><strong>💡 Key Learnings:</strong><ul style="margin:4px 0 0 16px; padding:0;">${learningsLines.map(l => `<li>${escHtml(l.replace(/^[-•*]\s*/, ""))}</li>`).join("")}</ul></div>` : ""}
+        </article>`;
+      }).join("");
+    }
+  }
+
+  window.__setMonth = function(m) { activeMonth = m; renderAll(); };
+  window.__setStrat = function(s) { activeStrat = s; renderAll(); };
+
+  window.toggleFormPanel = function(show, editObj) {
+    const card = $("trade-form-card");
+    if (!card) return;
+    card.style.display = show ? "block" : "none";
+    if (show && !editObj) {
+      $("form-heading").textContent = "➕ Log Realized Trade";
+      $("f-id").value = "";
+      $("f-date").value = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+      $("f-strategy").value = "Options Spread";
+      $("f-instrument").value = "";
+      $("f-net-pnl").value = "";
+      $("f-margin").value = "";
+      $("f-broker").value = "Kotak Neo · NRML";
+      $("f-window").value = "";
+      $("f-legs").value = "";
+      $("f-summary").value = "";
+      $("f-learnings").value = "";
+    }
+    if (show) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  window.toggleImportPanel = function() {
+    const c = $("import-json-card");
+    if (!c) return;
+    c.style.display = c.style.display === "none" ? "block" : "none";
+    if (c.style.display === "block") c.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  window.saveTradeForm = function(ev) {
+    ev.preventDefault();
+    const all = loadTrades();
+    const id = $("f-id").value || ("tr_" + Date.now());
+    const entry = {
+      id,
+      date: $("f-date").value,
+      strategy: $("f-strategy").value,
+      instrument: $("f-instrument").value.trim(),
+      netPnl: Number($("f-net-pnl").value) || 0,
+      margin: Number($("f-margin").value) || 0,
+      broker: $("f-broker").value.trim(),
+      window: $("f-window").value.trim(),
+      legs: $("f-legs").value.trim(),
+      summary: $("f-summary").value.trim(),
+      learnings: $("f-learnings").value.trim()
+    };
+    const idx = all.findIndex(x => x.id === id);
+    if (idx >= 0) all[idx] = entry; else all.push(entry);
+    saveTrades(all);
+    toggleFormPanel(false);
+    renderAll();
+    showToast("✅ Trade saved privately on this device");
+  };
+
+  window.__editTrade = function(id) {
+    const t = loadTrades().find(x => x.id === id);
+    if (!t) return;
+    toggleFormPanel(true, t);
+    $("form-heading").textContent = "✏️ Edit Trade Entry";
+    $("f-id").value = t.id;
+    $("f-date").value = t.date || "";
+    $("f-strategy").value = t.strategy || "Options Spread";
+    $("f-instrument").value = t.instrument || "";
+    $("f-net-pnl").value = t.netPnl ?? "";
+    $("f-margin").value = t.margin ?? "";
+    $("f-broker").value = t.broker || "";
+    $("f-window").value = t.window || "";
+    $("f-legs").value = t.legs || "";
+    $("f-summary").value = t.summary || "";
+    $("f-learnings").value = t.learnings || "";
+  };
+
+  window.__deleteTrade = function(id) {
+    if (!confirm("Delete this trade from your local journal?")) return;
+    const next = loadTrades().filter(x => x.id !== id);
+    saveTrades(next);
+    renderAll();
+    showToast("🗑️ Trade removed");
+  };
+
+  window.runJsonImport = function() {
+    const raw = ($("import-json-text")?.value || "").trim();
+    if (!raw) { showToast("Paste valid JSON first"); return; }
+    try {
+      const parsed = JSON.parse(raw);
+      const items = Array.isArray(parsed) ? parsed : [parsed];
+      const all = loadTrades();
+      let added = 0;
+      items.forEach((it, i) => {
+        if (!it || !it.date || !it.instrument) return;
+        const id = it.id || (`imp_${it.date}_${i}_${Date.now()}`);
+        const clean = {
+          id,
+          date: String(it.date),
+          strategy: String(it.strategy || "Options Spread"),
+          instrument: String(it.instrument),
+          netPnl: Number(it.netPnl) || 0,
+          margin: Number(it.margin) || 0,
+          broker: String(it.broker || ""),
+          window: String(it.window || ""),
+          legs: String(it.legs || ""),
+          summary: String(it.summary || ""),
+          learnings: Array.isArray(it.learnings) ? it.learnings.join("\n") : String(it.learnings || "")
+        };
+        const idx = all.findIndex(x => x.id === id);
+        if (idx >= 0) all[idx] = clean; else { all.push(clean); added++; }
+      });
+      saveTrades(all);
+      $("import-json-text").value = "";
+      toggleImportPanel();
+      renderAll();
+      showToast(`✅ Imported ${added || items.length} trade(s) privately!`);
+    } catch (e) {
+      showToast("🔴 Invalid JSON: " + e.message);
+    }
+  };
+
+  window.exportCsv = function() {
+    const list = getFilteredTrades(loadTrades()).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    if (!list.length) { showToast("No trades to export yet"); return; }
+    const escCsv = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const header = ["Date", "Instrument", "Strategy", "Broker", "Window", "Margin_INR", "Net_PnL_INR", "ROI_Pct", "Legs", "Summary", "Learnings"];
+    const rows = [header.join(",")].concat(list.map(t => {
+      const roi = Number(t.margin) > 0 ? (((Number(t.netPnl) || 0) / Number(t.margin)) * 100).toFixed(2) : "";
+      return [t.date, t.instrument, t.strategy, t.broker, t.window, t.margin || "", t.netPnl || 0, roi, t.legs, t.summary, String(t.learnings || "").replace(/\r?\n/g, " | ")].map(escCsv).join(",");
+    }));
+    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `PIAI_PnL_Journal_${activeMonth}.csv`;
+    a.click(); URL.revokeObjectURL(url);
+    showToast("📤 Exported CSV (ready for Google Sheets / Excel)");
+  };
+
+  window.exportJsonBackup = function() {
+    const all = loadTrades();
+    const blob = new Blob([JSON.stringify(all, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `PIAI_PnL_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click(); URL.revokeObjectURL(url);
+    showToast("💾 JSON Backup downloaded");
+  };
+
+  // Live IST Date Clock
+  function updateClock() {
+    const el = $("jrn-hdr-date");
+    if (!el) return;
+    const now = new Date();
+    const dStr = now.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+    const tStr = now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
+    el.textContent = `📅 ${dStr} · ${tStr} IST`;
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // Live Indices Strip via Cloudflare Worker
+  async function loadIndices() {
+    let w = "";
+    try { w = (localStorage.getItem(WORKER_KEY) || "").trim().replace(/\?url=.*$/i, "").replace(/\/$/, ""); } catch (_) {}
+    if (!w) return;
+    const fetchIdx = async (sym) => {
+      try {
+        const r = await fetch(`${w}/?url=${encodeURIComponent(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=5d`)}`, { cache: "no-store" });
+        if (!r.ok) return null;
+        const j = await r.json();
+        const res = j?.chart?.result?.[0];
+        const closes = (res?.indicators?.quote?.[0]?.close || []).filter(x => typeof x === "number" && x > 0);
+        const ltp = Number(res?.meta?.regularMarketPrice || closes[closes.length - 1] || 0);
+        const prev = Number(closes.length >= 2 ? closes[closes.length - 2] : ltp);
+        return ltp > 0 ? { ltp, pct: prev > 0 ? ((ltp - prev) / prev) * 100 : 0 } : null;
+      } catch (_) { return null; }
+    };
+    const setPill = (id, lbl, d, isVix) => {
+      const el = $(id);
+      if (!el || !d) return;
+      el.textContent = `${lbl}: ${isVix ? d.ltp.toFixed(2) : d.ltp.toLocaleString("en-IN", { maximumFractionDigits: 1 })} (${d.pct >= 0 ? "+" : ""}${d.pct.toFixed(2)}%)`;
+      el.className = "idx-pill " + (isVix ? "vix" : (d.pct >= 0 ? "up" : "dn"));
+    };
+    const [nf, sx, bn, vx] = await Promise.all([fetchIdx("^NSEI"), fetchIdx("^BSESN"), fetchIdx("^NSEBANK"), fetchIdx("^INDIAVIX")]);
+    setPill("jrn-idx-nifty", "NIFTY 50", nf, false);
+    setPill("jrn-idx-sensex", "SENSEX", sx, false);
+    setPill("jrn-idx-banknifty", "BANK NIFTY", bn, false);
+    setPill("jrn-idx-vix", "INDIA VIX", vx, true);
+  }
+
+  renderAll();
+  loadIndices();
+})();
+</script>
+</body>
+</html>
