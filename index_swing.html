@@ -237,11 +237,31 @@
         <button type="button" class="fpill" id="f-watch" onclick="setFilter('WATCH')">🟡 WATCH (0)</button>
         <button type="button" class="fpill" id="f-buy" onclick="setFilter('BUY')">BUY (0)</button>
         <button type="button" class="fpill" id="f-sell" onclick="setFilter('SELL')">SELL (0)</button>
+        <button type="button" class="fpill" id="f-btst" style="border-color:#c7d2fe; color:#3730a3; background:#eef2ff;" onclick="document.getElementById('btst-section-card')?.scrollIntoView({behavior:'smooth'})">🌙 BTST (0)</button>
       </div>
 
       <div id="swing-cards-container" style="display:flex; flex-direction:column; gap:10px;">
         <div style="padding:16px 12px; text-align:center; color:#64748b; font-size:0.78rem; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px;">
           ⏳ Scanning 20 NIFTY Leaders live...
+        </div>
+      </div>
+    </div>
+
+    <!-- 🌙 BTST RECOMMENDATIONS & WIN-CHANCE PROBABILITY -->
+    <div class="card" id="btst-section-card" style="border:1.5px solid #c7d2fe;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+        <div>
+          <strong style="font-size:0.9rem; color:#1e1b4b;">🌙 BTST Recommendations &amp; Chances</strong>
+          <div style="font-size:0.69rem; color:#64748b; margin-top:2px;">Buy Today (3:00–3:20 PM CNC) → Sell Tomorrow (9:15–9:45 AM) · Scored on close strength, breakout, volume &amp; NSE breadth</div>
+        </div>
+        <span id="btst-window-pill" style="font-size:0.67rem; font-weight:800; padding:3px 9px; border-radius:999px; background:#eef2ff; color:#3730a3; border:1px solid #c7d2fe;">Scanning...</span>
+      </div>
+      <div id="btst-time-banner" style="font-size:0.72rem; font-weight:700; padding:7px 9px; border-radius:8px; margin-bottom:9px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; line-height:1.4;">
+        ⏳ Evaluating 20 NIFTY Leaders for BTST overnight momentum...
+      </div>
+      <div id="btst-cards-container" style="display:flex; flex-direction:column; gap:8px;">
+        <div style="padding:14px 10px; text-align:center; color:#64748b; font-size:0.76rem; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px;">
+          ⏳ Waiting for live scan...
         </div>
       </div>
     </div>
@@ -1379,6 +1399,215 @@
   }
   window.executeSwingLiveOrder = executeSwingLiveOrder;
 
+  let lastBtstList = [];
+  let lastBtstMap = {};
+
+  function evaluateBtstCandidate(sym, bars, vixVal, niftyPct, adRatio, ist) {
+    if (!bars || bars.length < 22) return null;
+    const cur = bars[bars.length - 1];
+    const prev = bars[bars.length - 2];
+    const closes = bars.map(b => b.close);
+    const ema20 = calcEmaSeries(closes, 20);
+    const priorVols = bars.slice(-11, -1).map(b => b.volume).filter(v => v > 0);
+    const avgVol10 = priorVols.length ? (priorVols.reduce((a, b) => a + b, 0) / priorVols.length) : 0;
+
+    const ltp = cur.close;
+    const dayPct = prev.close > 0 ? ((ltp - prev.close) / prev.close) * 100 : 0;
+    const dayRange = Math.max(0.01, cur.high - cur.low);
+    const closeStrengthPct = ((ltp - cur.low) / dayRange) * 100;
+    const volRatio = avgVol10 > 0 ? (cur.volume / avgVol10) : 1.0;
+    const ema20DistPct = ema20 > 0 ? ((ltp - ema20) / ema20) * 100 : 0;
+
+    // Must be green & closing in upper half to even be a BTST candidate
+    if (dayPct < 0.3 || closeStrengthPct < 55) return null;
+
+    let prob = 36;
+    const pros = [];
+    const risks = [];
+
+    // 1. Closing near day high
+    if (closeStrengthPct >= 82) { prob += 16; pros.push(`Strong close (${closeStrengthPct.toFixed(0)}% of range)`); }
+    else if (closeStrengthPct >= 70) { prob += 10; pros.push(`Firm close (${closeStrengthPct.toFixed(0)}% of range)`); }
+    else { prob += 3; risks.push(`Off day high (${closeStrengthPct.toFixed(0)}% of range)`); }
+
+    // 2. Breakout above prev day high
+    if (ltp > prev.high) { prob += 11; pros.push(`Above Prev High ₹${prev.high.toFixed(1)}`); }
+    else { risks.push(`Still below Prev High ₹${prev.high.toFixed(1)}`); }
+
+    // 3. Sweet-spot momentum (+1% to +4.2%)
+    if (dayPct >= 1.0 && dayPct <= 4.2) { prob += 9; pros.push(`Sweet-spot gain (+${dayPct.toFixed(1)}%)`); }
+    else if (dayPct > 4.5) { prob -= 10; risks.push(`Extended +${dayPct.toFixed(1)}% (next-day profit booking risk)`); }
+    else { prob += 3; }
+
+    // 4. Volume confirmation
+    if (volRatio >= 1.6) { prob += 11; pros.push(`Strong Vol ${volRatio.toFixed(2)}×`); }
+    else if (volRatio >= 1.2) { prob += 7; pros.push(`Healthy Vol ${volRatio.toFixed(2)}×`); }
+    else { prob -= 4; risks.push(`Soft Vol ${volRatio.toFixed(2)}×`); }
+
+    // 5. Trend vs 20-EMA
+    if (ltp > ema20 && ema20DistPct <= 5.5) { prob += 8; pros.push(`Above 20-EMA (+${ema20DistPct.toFixed(1)}%)`); }
+    else if (ltp <= ema20) { prob -= 8; risks.push(`Below 20-EMA (₹${ema20.toFixed(1)})`); }
+    else { prob -= 5; risks.push(`Stretched +${ema20DistPct.toFixed(1)}% above 20-EMA`); }
+
+    // 6. Regime & NSE MCP Breadth
+    if (vixVal < 15.5 && niftyPct > -0.5 && (!Number.isFinite(adRatio) || adRatio >= 1.0)) {
+      prob += 6; pros.push(`Supportive regime`);
+    } else if (vixVal >= 17 || niftyPct <= -0.8 || (Number.isFinite(adRatio) && adRatio < 0.75)) {
+      prob -= 11; risks.push(`Weak macro/breadth (VIX ${vixVal.toFixed(1)}, NIFTY ${niftyPct.toFixed(2)}%)`);
+    }
+
+    // 7. Friday / Holiday long-weekend overnight gap risk
+    const istDateObj = new Date(Date.now() + (new Date().getTimezoneOffset() * 60000) + (330 * 60000));
+    const isFriday = istDateObj.getDay() === 5;
+    const isPreChristmas = (istDateObj.getMonth() === 11 && istDateObj.getDate() === 24);
+    if (isFriday || isPreChristmas) {
+      prob -= 8;
+      risks.push(isPreChristmas ? `Pre-Holiday 3-day gap risk (Dec 25 NSE closed)` : `Weekend gap risk (Friday BTST)`);
+    }
+
+    const chancePct = Math.max(30, Math.min(86, Math.round(prob)));
+    if (chancePct < 55) return null;
+
+    const tier = chancePct >= 72 ? 'HIGH' : (chancePct >= 62 ? 'MODERATE' : 'LOW');
+    const slMid = Math.max(cur.low, +(cur.low + dayRange * 0.35).toFixed(2));
+    const slPrice = +Math.min(ltp * 0.985, slMid).toFixed(2);
+    const riskPct = ltp > 0 ? +(((ltp - slPrice) / ltp) * 100).toFixed(2) : 1.5;
+    const t1 = +(ltp * 1.018).toFixed(2);
+    const t2 = +(ltp * 1.028).toFixed(2);
+
+    return {
+      sym, ltp: +ltp.toFixed(2), dayPct: +dayPct.toFixed(2),
+      dayHigh: +cur.high.toFixed(2), dayLow: +cur.low.toFixed(2),
+      prevHigh: +prev.high.toFixed(2), ema20: +ema20.toFixed(2),
+      closeStrengthPct: +closeStrengthPct.toFixed(0),
+      volRatio: +volRatio.toFixed(2),
+      chancePct, tier, slPrice, riskPct, t1, t2,
+      pros, risks, longWeekend: isFriday || isPreChristmas
+    };
+  }
+
+  function renderBtstSection(ist, vixVal, niftyPct, adRatio) {
+    const container = $('btst-cards-container');
+    const banner = $('btst-time-banner');
+    const pill = $('btst-window-pill');
+    const fBtn = $('f-btst');
+    if (!container) return;
+
+    const m = ist.mins;
+    const cap = Math.max(10000, Number($('swing-cap-input')?.value) || 50000);
+    const highCnt = lastBtstList.filter(x => x.tier === 'HIGH').length;
+    if (fBtn) fBtn.textContent = `🌙 BTST (${lastBtstList.length})`;
+
+    let isPrime = (m >= 885 && m <= 920); // 2:45–3:20 PM IST
+    if (pill && banner) {
+      if (m < 555 || m > 930) {
+        pill.textContent = '🌙 EOD Review';
+        pill.style.background = '#f1f5f9'; pill.style.color = '#334155'; pill.style.borderColor = '#cbd5e1';
+        banner.style.background = '#f8fafc'; banner.style.borderColor = '#cbd5e1'; banner.style.color = '#334155';
+        banner.innerHTML = `🌙 <strong>AFTER-HOURS BTST REVIEW:</strong> Market closed. Use this list to track gap-up follow-through at tomorrow’s 9:15–9:45 AM open.`;
+      } else if (isPrime) {
+        pill.textContent = '🟢 BTST WINDOW OPEN';
+        pill.style.background = '#ecfdf5'; pill.style.color = '#065f46'; pill.style.borderColor = '#a7f3d0';
+        banner.style.background = '#ecfdf5'; banner.style.borderColor = '#a7f3d0'; banner.style.color = '#065f46';
+        banner.innerHTML = `🟢 <strong>PRIME BTST WINDOW (2:45–3:20 PM IST):</strong> Enter <strong>CNC Delivery BUY</strong> only on <strong>≥72% HIGH CHANCE</strong> setups. Exit tomorrow between 9:15–9:45 AM (+1.8% to +2.8% target or 9:25 AM SL).`;
+      } else if (m > 920) {
+        pill.textContent = '⏳ Closing';
+        banner.style.background = '#fef2f2'; banner.style.borderColor = '#fca5a5'; banner.style.color = '#991b1b';
+        banner.innerHTML = `🔴 <strong>PAST 3:20 PM:</strong> Avoid last-10-minute slippage on BTST entries.`;
+      } else {
+        pill.textContent = '⏳ Preview (Wait 3:00 PM)';
+        pill.style.background = '#fffbeb'; pill.style.color = '#92400e'; pill.style.borderColor = '#fde68a';
+        banner.style.background = '#fffbeb'; banner.style.borderColor = '#fde68a'; banner.style.color = '#92400e';
+        banner.innerHTML = `⏳ <strong>BTST PREVIEW ONLY (${ist.timeStr} IST):</strong> Do <strong>NOT</strong> buy BTST early — confirm closing strength holds near day high at <strong>3:00–3:20 PM</strong> before taking overnight CNC risk.`;
+      }
+    }
+
+    if (!lastBtstList.length) {
+      container.innerHTML = `<div style="padding:14px 10px; text-align:center; color:#475569; font-size:0.76rem; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px;">No NIFTY Leaders qualify for BTST (≥55% chance) right now (NIFTY ${niftyPct >= 0 ? '+' : ''}${niftyPct.toFixed(2)}% · VIX ${vixVal.toFixed(1)}). Staying in cash avoids overnight gap-down risk!</div>`;
+      return;
+    }
+
+    container.innerHTML = lastBtstList.slice(0, 6).map(b => {
+      const isHigh = b.tier === 'HIGH';
+      const sizeMult = (b.longWeekend || niftyPct <= -0.6) ? 0.5 : 1.0;
+      const qty = Math.max(1, Math.floor((cap * sizeMult) / b.ltp));
+      const posVal = Math.round(qty * b.ltp).toLocaleString('en-IN');
+      const barCol = isHigh ? '#059669' : (b.tier === 'MODERATE' ? '#d97706' : '#64748b');
+      const cardBd = isHigh ? '#10b981' : '#e2e8f0';
+      const cardBg = isHigh ? '#f0fdf4' : '#ffffff';
+      const badgeHtml = isHigh
+        ? `<span class="badge badge-emerald">🟢 ${b.chancePct}% HIGH CHANCE</span>`
+        : `<span class="badge badge-amber">🟡 ${b.chancePct}% ${b.tier}</span>`;
+      const sizeNote = sizeMult < 1 ? ' · 50% Size (Gap Guard)' : '';
+      return `
+        <div style="border:1.5px solid ${cardBd}; background:${cardBg}; border-radius:12px; padding:10px 11px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+              <strong style="font-size:0.92rem; color:#0f172a;">${b.sym}</strong>
+              <span class="badge" style="background:#eef2ff; color:#3730a3; border:1px solid #c7d2fe;">CNC BTST</span>
+              ${badgeHtml}
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:0.9rem; font-weight:800; color:#0f172a;">₹${b.ltp}</div>
+              <div style="font-size:0.72rem; font-weight:800; color:#059669;">+${b.dayPct}%</div>
+            </div>
+          </div>
+          <div style="margin-top:6px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.65rem; font-weight:800; color:#475569; margin-bottom:2px;">
+              <span>BTST Follow-Through Probability</span>
+              <span style="color:${barCol};">${b.chancePct}%</span>
+            </div>
+            <div style="height:7px; border-radius:99px; background:#e2e8f0; overflow:hidden;">
+              <div style="height:100%; width:${b.chancePct}%; background:${barCol}; border-radius:99px;"></div>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:7px;">
+            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:6px 8px;">
+              <div style="font-size:0.6rem; font-weight:800; color:#64748b;">CLOSE STRENGTH &amp; VOL</div>
+              <div style="font-size:0.74rem; font-weight:700; color:#0f172a; margin-top:2px;">${b.closeStrengthPct}% of Day Range<br><span style="font-size:0.67rem; color:#475569;">Vol ${b.volRatio}× · ${qty} sh (~₹${posVal})</span></div>
+            </div>
+            <div style="background:#fff; border:1px solid #bbf7d0; border-radius:8px; padding:6px 8px;">
+              <div style="font-size:0.6rem; font-weight:800; color:#065f46;">NEXT-MORNING TARGET / SL</div>
+              <div style="font-size:0.74rem; font-weight:800; color:#059669; margin-top:2px;">T1 ₹${b.t1} <span style="font-size:0.65rem; color:#64748b;">(+1.8%)</span> · T2 ₹${b.t2}<br><span style="color:#dc2626; font-size:0.68rem;">9:25 AM SL: ₹${b.slPrice} (-${b.riskPct}%)</span></div>
+            </div>
+          </div>
+          ${b.pros.length ? `<div style="font-size:0.67rem; color:#065f46; margin-top:6px; font-weight:700;">✅ ${b.pros.join(' · ')}</div>` : ''}
+          ${b.risks.length ? `<div style="font-size:0.67rem; color:#b45309; margin-top:3px; font-weight:700;">⚠️ ${b.risks.join(' · ')}</div>` : ''}
+          <div style="margin-top:8px;">
+            <button type="button" class="btn ${isHigh ? 'btn-green' : 'btn-blue'}" style="width:100%; padding:7px 10px; font-size:0.75rem;" onclick="copyBtstBlueprint('${b.sym}')">${isHigh ? `📋 Copy BTST CNC Blueprint (${qty} sh${sizeNote})` : `📋 View BTST Watch (${b.chancePct}% · Wait ≥72%)`}</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function copyBtstBlueprint(sym) {
+    const b = lastBtstMap[sym];
+    if (!b) return;
+    const cap = Math.max(10000, Number($('swing-cap-input')?.value) || 50000);
+    const sizeMult = b.longWeekend ? 0.5 : 1.0;
+    const qty = Math.max(1, Math.floor((cap * sizeMult) / b.ltp));
+    const posVal = Math.round(qty * b.ltp).toLocaleString('en-IN');
+    const txt = [
+      `=== 🌙 BTST CNC BLUEPRINT: ${b.sym} (${b.chancePct}% ${b.tier} CHANCE) ===`,
+      `1. Entry (3:00–3:20 PM IST · CNC Delivery BUY only):`,
+      `   BUY ${qty} sh @ ₹${b.ltp} (~₹${posVal})`,
+      `2. Next-Morning Targets (9:15–9:45 AM IST):`,
+      `   • T1 Quick Book (+1.8%): ₹${b.t1}`,
+      `   • T2 Gap Follow-Through (+2.8%): ₹${b.t2}`,
+      `3. Next-Morning Hard SL (9:25 AM 5m close):`,
+      `   ₹${b.slPrice} (-${b.riskPct}%)`,
+      `4. Checks:`,
+      `   • Positives: ${b.pros.join('; ')}`,
+      b.risks.length ? `   • Risks: ${b.risks.join('; ')}` : `   • No major overnight warnings.`
+    ].join('\n');
+    navigator.clipboard?.writeText(txt).then(() => {
+      showToast(`📋 Copied BTST Blueprint for ${b.sym} (${b.chancePct}% chance)`);
+    }).catch(() => {
+      alert(txt);
+    });
+  }
+  window.copyBtstBlueprint = copyBtstBlueprint;
+
   async function runSwingScan(manual = false) {
     if (isScanning) return;
     const workerBase = getWorkerBase();
@@ -1451,12 +1680,15 @@
       }
 
       const results = [];
+      const btstResults = [];
       for (let i = 0; i < SWING_NIFTY_LEADERS.length; i += 5) {
         const batch = SWING_NIFTY_LEADERS.slice(i, i + 5);
         const batchRes = await Promise.all(batch.map(async sym => {
           try {
             const d = await fetchYahooDailyViaWorker(workerBase, sym + '.NS');
             if (!d || !d.bars) return null;
+            const btstItem = evaluateBtstCandidate(sym, d.bars, vixVal, niftyPct, mcpAdRatio, ist);
+            if (btstItem) btstResults.push(btstItem);
             return isMorning
               ? evaluateMorning915(sym, d.bars, marketRegimeOk, ist.mins)
               : evaluateAfternoon230(sym, d.bars, marketRegimeOk);
@@ -1464,6 +1696,10 @@
         }));
         batchRes.forEach(x => { if (x) results.push(x); });
       }
+      btstResults.sort((a, b) => (b.chancePct - a.chancePct) || (b.volRatio - a.volRatio));
+      lastBtstList = btstResults;
+      lastBtstMap = {};
+      btstResults.forEach(b => { lastBtstMap[b.sym] = b; });
 
       results.sort((a, b) => (b.score - a.score) || (b.volRatio - a.volRatio));
 
