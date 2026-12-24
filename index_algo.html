@@ -1323,6 +1323,18 @@
 </div>
 
 <div class="container">
+  <!-- Official NSE MCP Live Pulse & Quick Stock 360° Strip -->
+  <div id="piai-algo-mcp-strip" style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #2563eb; border-radius:10px; padding:9px 12px; margin-bottom:12px; font-size:0.75rem; color:#0f172a;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+      <div><strong style="color:#1e3a8a;">🏛️ Official NSE MCP:</strong> <span id="piai-algo-mcp-mood" style="color:#475569;">Loading NSE Mood &amp; Breadth...</span></div>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <input id="piai-algo-mcp-sym" type="text" placeholder="NSE Symbol (e.g. BEL)" style="width:130px; padding:3px 7px; font-size:0.72rem; border:1px solid #cbd5e1; border-radius:6px; text-transform:uppercase;">
+        <button type="button" onclick="window.__lookupAlgoNseMcp && window.__lookupAlgoNseMcp()" style="font-size:0.7rem; padding:4px 8px; border-radius:6px; border:none; background:#2563eb; color:#fff; font-weight:700; cursor:pointer;">🔍 NSE 360°</button>
+        <a href="index_mcp.html" style="font-size:0.72rem; font-weight:700; color:#2563eb; text-decoration:none;">Hub →</a>
+      </div>
+    </div>
+    <div id="piai-algo-mcp-stock-out" style="display:none; margin-top:6px; padding-top:6px; border-top:1px dashed #e2e8f0; color:#1e293b; line-height:1.45;"></div>
+  </div>
 
   <!-- 🚀 STOCK SWING SCANNER MOVED TO DEDICATED PAGE -->
   <div class="card" style="border:1.5px solid #059669; background:#f0fdf4; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 12px;">
@@ -8632,5 +8644,88 @@ dhan.place_order(security_id="${secId}", exchange_segment=dhan.NSE, transaction_
     </div>
   </div>
 
+
+<script>
+(function(){
+  async function mcpCall(w, server, tool, args) {
+    try {
+      const r = await fetch(`${w}/?piai_nse_mcp=1`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ server, action: "call", tool, args: args || {} })
+      });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return (j && j.ok) ? (j.parsed || j.text || null) : null;
+    } catch (_) { return null; }
+  }
+  function getW() {
+    try { return (localStorage.getItem("piai_cf_worker_v4") || "").trim().replace(/\?url=.*$/i, "").replace(/\/$/, ""); } catch (_) { return ""; }
+  }
+  async function loadAlgoMood() {
+    const el = document.getElementById("piai-algo-mcp-mood");
+    const w = getW();
+    if (!el) return;
+    if (!w) { el.textContent = "Save Worker URL in Admin for Official NSE MCP."; return; }
+    try {
+      const [mood, breadth] = await Promise.all([
+        mcpCall(w, "bhavcopy", "get_market_mood", {}),
+        mcpCall(w, "bhavcopy", "get_market_breadth", {})
+      ]);
+      const parts = [];
+      if (mood && typeof mood === "object") {
+        const vix = mood.india_vix || mood.vix || mood.INDIA_VIX;
+        const vVal = typeof vix === "object" ? (vix.close ?? vix.last ?? vix.ltp) : vix;
+        if (vVal != null) parts.push(`VIX <strong>${Number(vVal).toFixed(2)}</strong>`);
+        if (mood.mood || mood.regime) parts.push(`Mood: <strong>${mood.mood || mood.regime}</strong>`);
+      }
+      if (breadth && typeof breadth === "object") {
+        const adv = Number(breadth.advances ?? breadth.adv ?? 0);
+        const dec = Number(breadth.declines ?? breadth.dec ?? 0);
+        const ad = breadth.ad_ratio ?? breadth.advance_decline_ratio ?? (dec > 0 ? adv / dec : null);
+        if (adv || dec) parts.push(`Breadth: <strong>${adv} Adv / ${dec} Dec</strong>${ad ? ` (A/D ${Number(ad).toFixed(2)})` : ""}`);
+      }
+      el.innerHTML = parts.length ? parts.join(" · ") : "Connected";
+    } catch (_) { el.textContent = "Standby"; }
+  }
+  window.__lookupAlgoNseMcp = async function() {
+    const inp = document.getElementById("piai-algo-mcp-sym");
+    const out = document.getElementById("piai-algo-mcp-stock-out");
+    const w = getW();
+    const sym = (inp?.value || "").trim().toUpperCase().replace(/\.(NS|BO)$/i, "");
+    if (!out) return;
+    out.style.display = "block";
+    if (!w) { out.textContent = "Save Worker URL in Admin first."; return; }
+    if (!sym) { out.textContent = "Enter an NSE symbol (e.g., RELIANCE, BEL, SBIN)."; return; }
+    out.textContent = `⏳ Fetching Official NSE MCP 360° for ${sym}...`;
+    try {
+      const toD = new Date().toISOString().slice(0, 10);
+      const fromD = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
+      const [q, hl, ca] = await Promise.all([
+        mcpCall(w, "cmmkt", "cm_get_stock_quote", { symbol: sym }),
+        mcpCall(w, "bhavcopy", "get_52_week_high_low", { symbol: sym }),
+        mcpCall(w, "bhavcopy", "get_corporate_actions", { symbol: sym, fromDate: fromD, toDate: toD })
+      ]);
+      const qObj = q?.data?.[0] || q?.quote || q || {};
+      const ltp = qObj.lastPrice ?? qObj.ltp ?? qObj.close ?? null;
+      const pChg = qObj.pChange ?? qObj.changePct ?? null;
+      const h52 = hl?.high_52w ?? hl?.week_52_high ?? qObj.yearHigh ?? null;
+      const l52 = hl?.low_52w ?? hl?.week_52_low ?? qObj.yearLow ?? null;
+      const caArr = Array.isArray(ca) ? ca : (Array.isArray(ca?.actions) ? ca.actions : (Array.isArray(ca?.data) ? ca.data : []));
+      const lines = [];
+      if (ltp != null) lines.push(`<strong>${sym}</strong> LTP ₹${Number(ltp).toFixed(2)}${pChg != null ? ` (${Number(pChg) >= 0 ? "+" : ""}${Number(pChg).toFixed(2)}%)` : ""}`);
+      if (h52 != null || l52 != null) lines.push(`52W Range: ₹${l52 ?? "—"} – ₹${h52 ?? "—"}`);
+      if (caArr.length) {
+        const latest = caArr[0];
+        lines.push(`Latest Corp Action: ${latest.exDate || latest.ex_date || ""} ${latest.subject || latest.purpose || ""}`);
+      }
+      out.innerHTML = lines.length ? lines.join(" &nbsp;·&nbsp; ") : `No Official NSE MCP quote returned for ${sym}.`;
+    } catch (_) {
+      out.textContent = `Could not fetch Official NSE MCP data for ${sym}.`;
+    }
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(loadAlgoMood, 500));
+  else setTimeout(loadAlgoMood, 500);
+})();
+</script>
 </body>
 </html>

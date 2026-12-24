@@ -1356,6 +1356,7 @@
         
         <button type="button" class="btn-primary" onclick="verifyFeedAndDhanDiagnostics('dhan-status-msg')">🔍 Verify Worker &amp; Active Brokers</button>
             <button type="button" class="btn-secondary" onclick="testNseMcpDiagnostics('dhan-status-msg')">🏛️ Test NSE MCP</button>
+            <button type="button" class="btn-secondary" style="border-color:#d97706; color:#b45309; background:#fffbeb;" onclick="test247CronDiagnostics('dhan-status-msg')">🧪 Test 24/7 Cron Now</button>
       </div>
 
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
@@ -5734,6 +5735,39 @@
     }
     if (box) {
       box.innerHTML = `Active Feed: <strong>${lastSyncTelemetry.activeSource}</strong> · Last Sync: <strong>${lastSyncTelemetry.lastRun}</strong> · Indices: ${lastSyncTelemetry.indicesOk}/7 · Stocks: ${lastSyncTelemetry.stocksOk}/${holdings.length}`;
+    }
+  }
+
+  async function test247CronDiagnostics(targetElId) {
+    const out = document.getElementById(targetElId);
+    const workerUrl = ((document.getElementById("dhan-proxy-url")?.value || "") || (document.getElementById("cf-worker-url-input")?.value || "") || safeGetStorage(STORAGE_KEY_WORKER, "")).trim().replace(/\?url=.*$/i, "").replace(/\/$/, "");
+    if (!workerUrl) {
+      if (out) out.innerHTML = '<span style="color:var(--red);">🔴 Save your Cloudflare Worker URL first.</span>';
+      return;
+    }
+    if (out) out.innerHTML = '⏳ Running live 24/7 Background Cron diagnostic &amp; sending test ntfy push...';
+    try {
+      const r = await fetch(`${workerUrl}/?piai_cron_action=run_now&send_test=1&_t=${Date.now()}`, { cache: "no-store" });
+      const text = await r.text();
+      let d = null;
+      try { d = JSON.parse(text); } catch (_) {}
+      if (!d || typeof d.subrequests === "undefined") {
+        if (out) out.innerHTML = '<div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; padding:8px 10px; border-radius:8px; font-size:0.78rem;">🔴 <strong>Worker JS is outdated!</strong> Your Cloudflare Worker does not have the new <code>run_now</code> &amp; 50-subrequest fix yet. Re-paste the updated <code>piai_cloudflare_worker.js</code> into Cloudflare Workers and Deploy.</div>';
+        return;
+      }
+      const lines = [
+        d.hasKv ? '🟢 <strong>PIAI_KV Binding:</strong> Connected' : '🔴 <strong>PIAI_KV Binding:</strong> MISSING — bind KV namespace <code>PIAI_KV</code> in Cloudflare Worker Settings → Bindings',
+        d.enabled ? '🟢 <strong>24/7 Cron Enabled:</strong> ON in synced snapshot' : '🟡 <strong>24/7 Cron Enabled:</strong> OFF (ran manual override — toggle ON in Admin → 24/7 Alerts &amp; Sync)',
+        `📊 <strong>Subrequest Budget:</strong> ${d.subrequests}/${d.maxSubrequests} <span style="color:#059669;">(Safe under CF Free 50 limit)</span>`,
+        `🎯 <strong>Scanned:</strong> Swing ${d.swingScanned} (${d.swingGoCount} GO) · Multi-GTT ${d.gttChecked} · Holdings ${d.holdingsChecked} · New Alerts ${d.newAlertsCount}`,
+        d.ntfyTopicSet
+          ? (d.ntfySent ? `🟢 <strong>ntfy.sh Push:</strong> Delivered (HTTP ${d.ntfyStatus}) — check your phone!` : `🟡 <strong>ntfy.sh Push:</strong> Not sent (${d.note || 'check topic/toggle'})`)
+          : '🔴 <strong>ntfy Topic:</strong> Not set — enter your ntfy topic in 24/7 Alerts &amp; Sync',
+        `<span style="color:#475569;">⏰ Ensure Cloudflare Worker → Settings → Triggers → Cron Triggers has <code>*/5 3-10 * * 1-5</code></span>`
+      ];
+      if (out) out.innerHTML = `<div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:9px 11px; font-size:0.76rem; line-height:1.55;">${lines.join("<br>")}</div>`;
+    } catch (e) {
+      if (out) out.innerHTML = `<span style="color:var(--red);">🔴 Cron test failed: ${e.message}</span>`;
     }
   }
 

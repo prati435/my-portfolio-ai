@@ -502,6 +502,15 @@
         <div class="progress-bar-fill" id="scan-progress-fill"></div>
       </div>
     </section>
+    <!-- Official NSE MCP Live Regime Bar (Non-Blocking) -->
+    <section id="piai-analyse-mcp-bar" style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #2563eb; border-radius:10px; padding:9px 12px; margin-bottom:12px; font-size:0.76rem; color:#0f172a;">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span style="font-weight:800; color:#1e3a8a;">🏛️ Official NSE MCP</span>
+        <span id="piai-analyse-mcp-text" style="color:#475569;">Loading live NSE Market Mood &amp; Breadth...</span>
+      </div>
+      <a href="index_mcp.html" style="font-size:0.72rem; font-weight:700; color:#2563eb; text-decoration:none; white-space:nowrap;">Open NSE MCP Hub →</a>
+    </section>
+
 
     <div id="focus-banner-box" style="display:none;"></div>
 
@@ -586,6 +595,54 @@
       return raw.replace(/\?url=.*$/i, "").replace(/\/$/, "");
     }
 
+    async function callNseMcpAnalyse(server, tool, args, baseW) {
+      const w = baseW || getWorkerBaseUrl();
+      if (!w) return null;
+      try {
+        const res = await fetch(`${w}/?piai_nse_mcp=1`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ server, action: "call", tool, args: args || {} })
+        });
+        if (!res.ok) return null;
+        const j = await res.json();
+        if (!j || !j.ok) return null;
+        return j.parsed || j.text || j.raw || null;
+      } catch (_) { return null; }
+    }
+
+    async function loadAnalyseNseMcpRegime() {
+      const el = document.getElementById("piai-analyse-mcp-text");
+      const w = getWorkerBaseUrl();
+      if (!el) return;
+      if (!w) { el.textContent = "Save Worker URL in Admin to enable Official NSE MCP."; return; }
+      try {
+        const [mood, breadth] = await Promise.all([
+          callNseMcpAnalyse("bhavcopy", "get_market_mood", {}, w),
+          callNseMcpAnalyse("bhavcopy", "get_market_breadth", {}, w)
+        ]);
+        const parts = [];
+        if (mood && typeof mood === "object") {
+          const vix = mood.india_vix || mood.vix || mood.INDIA_VIX;
+          const nifty = mood.nifty_50 || mood.nifty || mood.NIFTY_50;
+          const vixVal = typeof vix === "object" ? (vix.close ?? vix.last ?? vix.ltp) : vix;
+          const nChg = typeof nifty === "object" ? (nifty.change_1d_pct ?? nifty.pct_change_1d ?? nifty.pChange) : null;
+          if (vixVal != null) parts.push(`<strong>VIX:</strong> ${Number(vixVal).toFixed(2)}`);
+          if (nChg != null) parts.push(`<strong>NIFTY 1D:</strong> ${Number(nChg) >= 0 ? "+" : ""}${Number(nChg).toFixed(2)}%`);
+          if (mood.mood || mood.regime || mood.sentiment) parts.push(`<strong>Mood:</strong> ${mood.mood || mood.regime || mood.sentiment}`);
+        }
+        if (breadth && typeof breadth === "object") {
+          const adv = Number(breadth.advances ?? breadth.adv ?? 0);
+          const dec = Number(breadth.declines ?? breadth.dec ?? 0);
+          const ratio = breadth.ad_ratio ?? breadth.advance_decline_ratio ?? (dec > 0 ? (adv / dec) : null);
+          if (adv || dec) parts.push(`<strong>NSE Breadth:</strong> ${adv} Adv / ${dec} Dec${ratio ? ` (A/D ${Number(ratio).toFixed(2)})` : ""}`);
+        }
+        el.innerHTML = parts.length ? parts.join(" &nbsp;·&nbsp; ") : "Connected to Official NSE MCP (Quote fallback + Corporate Actions active).";
+      } catch (_) {
+        el.textContent = "Official NSE MCP standby (Yahoo primary active).";
+      }
+    }
+
     function calcEma(values, period) {
       if (!values || !values.length) return 0;
       const k = 2 / (period + 1);
@@ -611,7 +668,7 @@
       const out = {
         live: false, ltp: Number(h.ltp || h.avg || 0), prevClose: Number(h.ltp || h.avg || 0),
         dayPct: 0, high52: 0, low52: 0, ema20: 0, ema50: 0, ema200: 0, rsi14: 50,
-        headlines: []
+        headlines: [], corpActions: [], mcpQuote: false
       };
       if (!baseW || !ySym) return out;
 
@@ -680,6 +737,41 @@
           }
         }
       } catch (_) {}
+
+      // Official NSE MCP: Quote fallback (if Yahoo failed) + 12M Corporate Actions (splits/bonus/dividends)
+      const nseSym = ySym.replace(/\.(NS|BO)$/i, "").toUpperCase();
+      if (nseSym && !/^(NIFTY|BANKNIFTY|FINNIFTY|SENSEX|\^)/.test(nseSym)) {
+        try {
+          const tasks = [];
+          if (!out.live) {
+            tasks.push(callNseMcpAnalyse("cmmkt", "cm_get_stock_quote", { symbol: nseSym }, baseW).then(q => {
+              if (!q || typeof q !== "object") return;
+              const obj = q.data?.[0] || q.quote || q;
+              const p = Number(obj.lastPrice ?? obj.ltp ?? obj.close ?? obj.price ?? 0);
+              const pc = Number(obj.previousClose ?? obj.prevClose ?? p);
+              if (p > 0) {
+                out.live = true;
+                out.mcpQuote = true;
+                out.ltp = +p.toFixed(2);
+                out.prevClose = +(pc > 0 ? pc : p).toFixed(2);
+                out.dayPct = pc > 0 ? +(((p - pc) / pc) * 100).toFixed(2) : Number(obj.pChange ?? 0);
+                if (obj.yearHigh) out.high52 = +Number(obj.yearHigh).toFixed(2);
+                if (obj.yearLow) out.low52 = +Number(obj.yearLow).toFixed(2);
+              }
+            }));
+          }
+          const toD = new Date().toISOString().slice(0, 10);
+          const fromD = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
+          tasks.push(callNseMcpAnalyse("bhavcopy", "get_corporate_actions", { symbol: nseSym, fromDate: fromD, toDate: toD }, baseW).then(ca => {
+            const arr = Array.isArray(ca) ? ca : (Array.isArray(ca?.actions) ? ca.actions : (Array.isArray(ca?.data) ? ca.data : (Array.isArray(ca?.corporate_actions) ? ca.corporate_actions : [])));
+            out.corpActions = arr.slice(0, 3).map(a => ({
+              date: String(a.exDate || a.ex_date || a.date || "").slice(0, 10),
+              purpose: String(a.subject || a.purpose || a.action || a.description || "").trim()
+            })).filter(x => x.purpose);
+          }));
+          if (tasks.length) await Promise.all(tasks);
+        } catch (_) {}
+      }
 
       return out;
     }
@@ -1038,12 +1130,20 @@
       }
 
       container.innerHTML = list.map(({ p, idx }) => {
+        const caHtml = (p.tech.corpActions && p.tech.corpActions.length)
+          ? `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed #cbd5e1;">
+               <div style="font-size:0.7rem; font-weight:800; color:#1e40af; margin-bottom:3px;">🏛️ Official NSE Corporate Actions (12M — Split/Bonus/Dividend Guard)</div>
+               ${p.tech.corpActions.map(c => `<div style="font-size:0.72rem; color:#1e293b;">• <strong>${c.date || 'Recent'}:</strong> ${c.purpose}</div>`).join("")}
+             </div>`
+          : "";
+        const mcpBadge = p.tech.mcpQuote ? ' <span style="font-size:0.65rem; background:#dbeafe; color:#1e40af; padding:1px 6px; border-radius:999px; font-weight:700;">🏛️ NSE MCP Quote</span>' : "";
         const newsHtml = (p.tech.headlines && p.tech.headlines.length)
           ? `<div class="news-box">
-               <div class="news-title">📰 Latest News Catalysts</div>
+               <div class="news-title">📰 Latest News &amp; NSE Catalysts${mcpBadge}</div>
                ${p.tech.headlines.map(n => `<div class="news-item">• <a href="${n.link}" target="_blank" rel="noopener noreferrer">${n.title}</a> <span style="color:#64748b;">(${n.publisher})</span></div>`).join("")}
+               ${caHtml}
              </div>`
-          : `<div class="news-box" style="color:#64748b; font-size:0.72rem;">📰 No recent headlines returned for ${p.sym} right now.</div>`;
+          : `<div class="news-box" style="color:#64748b; font-size:0.72rem;">📰 No recent headlines returned for ${p.sym} right now.${mcpBadge}${caHtml}</div>`;
 
         const isCollapsed = collapsedSyms.has(p.sym);
         const safeSym = p.sym.replace(/'/g, "\'");
@@ -1109,6 +1209,7 @@
     }
 
     async function runFullAnalysis(manual = false) {
+      loadAnalyseNseMcpRegime();
       if (isScanning) return;
       loadSavedHoldings();
 

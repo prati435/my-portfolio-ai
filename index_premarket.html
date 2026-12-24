@@ -223,6 +223,17 @@
   </header>
 
 <div class="wrap">
+  <!-- Official NSE MCP Live Pulse & Movers Card -->
+  <div id="piai-premarket-mcp-card" style="background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #2563eb; border-radius:12px; padding:11px 13px; margin-bottom:12px; font-size:0.76rem; color:#0f172a;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+      <span style="font-weight:800; color:#1e3a8a;">🏛️ Official NSE MCP · Live Mood, Breadth &amp; NIFTY 50 Movers</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button type="button" onclick="window.__loadPremarketNseMcp && window.__loadPremarketNseMcp()" style="font-size:0.7rem; padding:3px 8px; border-radius:6px; border:1px solid #cbd5e1; background:#f8fafc; cursor:pointer; font-weight:700;">🔄 Refresh</button>
+        <a href="index_mcp.html" style="font-size:0.72rem; font-weight:700; color:#2563eb; text-decoration:none;">NSE MCP Hub →</a>
+      </div>
+    </div>
+    <div id="piai-premarket-mcp-body" style="color:#475569; line-height:1.5;">Loading live Official NSE MCP Market Mood, Breadth &amp; Movers...</div>
+  </div>
   <!-- TOP COMMAND HEADER -->
   <div class="card">
     <div class="top-bar">
@@ -1505,6 +1516,73 @@ function navigateToModule(targetFile) {
   recalc();
   setInterval(updateISTClock, 1000);
   setTimeout(() => { try { syncLiveFeedsViaWorker(); } catch (_) {} }, 250);
+})();
+</script>
+
+<script>
+(function(){
+  async function mcpCall(w, server, tool, args) {
+    try {
+      const r = await fetch(`${w}/?piai_nse_mcp=1`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ server, action: "call", tool, args: args || {} })
+      });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return (j && j.ok) ? (j.parsed || j.text || null) : null;
+    } catch (_) { return null; }
+  }
+  window.__loadPremarketNseMcp = async function() {
+    const el = document.getElementById("piai-premarket-mcp-body");
+    if (!el) return;
+    let w = "";
+    try { w = (localStorage.getItem("piai_cf_worker_v4") || "").trim().replace(/\?url=.*$/i, "").replace(/\/$/, ""); } catch (_) {}
+    if (!w) { el.textContent = "Save your Cloudflare Worker URL in ⚙️ Admin to enable Official NSE MCP."; return; }
+    el.textContent = "⏳ Fetching Official NSE MCP Mood, Breadth & NIFTY 50 Movers...";
+    try {
+      const [mood, breadth, movers] = await Promise.all([
+        mcpCall(w, "bhavcopy", "get_market_mood", {}),
+        mcpCall(w, "bhavcopy", "get_market_breadth", {}),
+        mcpCall(w, "cmmkt", "nse_get_market_movers", { indexName: "NIFTY 50", limit: 4 })
+      ]);
+      const parts = [];
+      if (mood && typeof mood === "object") {
+        const vix = mood.india_vix || mood.vix || mood.INDIA_VIX;
+        const vVal = typeof vix === "object" ? (vix.close ?? vix.last ?? vix.ltp) : vix;
+        if (vVal != null) parts.push(`<strong>India VIX:</strong> ${Number(vVal).toFixed(2)}`);
+        if (mood.mood || mood.regime) parts.push(`<strong>Mood:</strong> ${mood.mood || mood.regime}`);
+      }
+      if (breadth && typeof breadth === "object") {
+        const adv = Number(breadth.advances ?? breadth.adv ?? 0);
+        const dec = Number(breadth.declines ?? breadth.dec ?? 0);
+        const ad = breadth.ad_ratio ?? breadth.advance_decline_ratio ?? (dec > 0 ? adv / dec : null);
+        if (adv || dec) parts.push(`<strong>NSE Breadth:</strong> ${adv} Adv / ${dec} Dec${ad ? ` (A/D ${Number(ad).toFixed(2)})` : ""}`);
+      }
+      let movHtml = "";
+      if (movers && typeof movers === "object") {
+        const gainers = movers.gainers || movers.topGainers || movers.top_gainers || [];
+        const losers = movers.losers || movers.topLosers || movers.top_losers || [];
+        const fmtList = (arr, col) => (Array.isArray(arr) ? arr.slice(0, 4).map(x => {
+          const s = x.symbol || x.sym || x.name || "";
+          const p = Number(x.pChange ?? x.changePct ?? x.pct_change ?? 0);
+          return s ? `<span style="display:inline-block; margin-right:6px; color:${col}; font-weight:700;">${s} ${p >= 0 ? "+" : ""}${p.toFixed(1)}%</span>` : "";
+        }).join("") : "");
+        const gStr = fmtList(gainers, "#059669");
+        const lStr = fmtList(losers, "#dc2626");
+        if (gStr || lStr) {
+          movHtml = `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed #e2e8f0; display:flex; flex-direction:column; gap:3px;">` +
+            (gStr ? `<div>🟢 <strong>Top Gainers:</strong> ${gStr}</div>` : "") +
+            (lStr ? `<div>🔴 <strong>Top Losers:</strong> ${lStr}</div>` : "") +
+            `</div>`;
+        }
+      }
+      el.innerHTML = (parts.length ? `<div>${parts.join(" &nbsp;·&nbsp; ")}</div>` : "<div>Official NSE MCP connected.</div>") + movHtml;
+    } catch (_) {
+      el.textContent = "Official NSE MCP temporarily unavailable.";
+    }
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(window.__loadPremarketNseMcp, 400));
+  else setTimeout(window.__loadPremarketNseMcp, 400);
 })();
 </script>
 </body>

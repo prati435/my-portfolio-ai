@@ -321,6 +321,14 @@
   </header>
 
   <main class="container">
+  <!-- Official NSE MCP Live Pulse Bar (Non-Blocking) -->
+  <div id="piai-nse-mcp-pulse-bar" style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #2563eb; border-radius:10px; padding:8px 12px; margin-bottom:12px; font-size:0.75rem; color:#0f172a;">
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <span style="font-weight:800; color:#1e3a8a;">🏛️ Official NSE MCP Pulse</span>
+      <span id="piai-nse-mcp-pulse-text" style="color:#475569;">Loading live NSE Mood, VIX &amp; Breadth...</span>
+    </div>
+    <a href="index_mcp.html" style="font-size:0.72rem; font-weight:700; color:#2563eb; text-decoration:none; white-space:nowrap;">NSE MCP Hub →</a>
+  </div>
     <!-- Dynamic Risk Reality Banner -->
     <!-- FOOLPROOF LIVE ACTION VERDICT (ZERO STALE DATA) -->
     <section id="foolproof-verdict-card" class="card" style="border:2px solid #dc2626; background:#fef2f2; margin-bottom:12px;">
@@ -1748,5 +1756,55 @@
       setInterval(() => syncDailyLiveSpot(false), 30000);
     });
   </script>
+
+<script>
+(function(){
+  async function mcpCall(w, server, tool, args) {
+    try {
+      const r = await fetch(`${w}/?piai_nse_mcp=1`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ server, action: "call", tool, args: args || {} })
+      });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return (j && j.ok) ? (j.parsed || j.text || null) : null;
+    } catch (_) { return null; }
+  }
+  async function loadPulse() {
+    const el = document.getElementById("piai-nse-mcp-pulse-text");
+    if (!el) return;
+    let w = "";
+    try { w = (localStorage.getItem("piai_cf_worker_v4") || "").trim().replace(/\?url=.*$/i, "").replace(/\/$/, ""); } catch (_) {}
+    if (!w) { el.textContent = "Save Worker URL in Admin to enable Official NSE MCP."; return; }
+    try {
+      const [mood, breadth] = await Promise.all([
+        mcpCall(w, "bhavcopy", "get_market_mood", {}),
+        mcpCall(w, "bhavcopy", "get_market_breadth", {})
+      ]);
+      const parts = [];
+      if (mood && typeof mood === "object") {
+        const vix = mood.india_vix || mood.vix || mood.INDIA_VIX;
+        const nifty = mood.nifty_50 || mood.nifty || mood.NIFTY_50;
+        const vVal = typeof vix === "object" ? (vix.close ?? vix.last ?? vix.ltp) : vix;
+        const nChg = typeof nifty === "object" ? (nifty.change_1d_pct ?? nifty.pct_change_1d ?? nifty.pChange) : null;
+        if (vVal != null) parts.push(`<strong>VIX:</strong> ${Number(vVal).toFixed(2)}`);
+        if (nChg != null) parts.push(`<strong>NIFTY 1D:</strong> ${Number(nChg) >= 0 ? "+" : ""}${Number(nChg).toFixed(2)}%`);
+        if (mood.mood || mood.regime) parts.push(`<strong>Mood:</strong> ${mood.mood || mood.regime}`);
+      }
+      if (breadth && typeof breadth === "object") {
+        const adv = Number(breadth.advances ?? breadth.adv ?? 0);
+        const dec = Number(breadth.declines ?? breadth.dec ?? 0);
+        const ad = breadth.ad_ratio ?? breadth.advance_decline_ratio ?? (dec > 0 ? adv / dec : null);
+        if (adv || dec) parts.push(`<strong>NSE Breadth:</strong> ${adv} Adv / ${dec} Dec${ad ? ` (A/D ${Number(ad).toFixed(2)})` : ""}`);
+      }
+      el.innerHTML = parts.length ? parts.join(" &nbsp;·&nbsp; ") : "Official NSE MCP connected.";
+    } catch (_) {
+      el.textContent = "Official NSE MCP standby.";
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(loadPulse, 450));
+  else setTimeout(loadPulse, 450);
+})();
+</script>
 </body>
 </html>
