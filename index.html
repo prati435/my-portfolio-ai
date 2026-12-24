@@ -1311,6 +1311,28 @@
 
   <!-- ════ TAB 1: OVERVIEW DASHBOARD ════ -->
   <div id="view-dashboard" class="tab-view">
+    <!-- ⚡ TIME-AWARE ACTIONABLE INSIGHTS COMMAND CENTER -->
+    <section id="piai-actionable-now" class="card" style="margin-bottom:12px; border:1.5px solid #bfdbfe; background:var(--bg-card); border-radius:12px; padding:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+        <div style="min-width:0;">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <strong style="font-size:0.9rem; color:var(--text-main);">⚡ Actionable Right Now</strong>
+            <span id="piai-act-phase-pill" style="font-size:0.67rem; font-weight:800; padding:2px 8px; border-radius:999px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">Checking IST...</span>
+          </div>
+          <div id="piai-act-sub" style="font-size:0.7rem; color:var(--text-muted); margin-top:3px;">Live time-based playbooks &amp; open signals ready to act on</div>
+        </div>
+        <div style="display:flex; gap:5px; align-items:center;">
+          <button type="button" onclick="refreshPiaiActionableNow(true)" style="border:1px solid var(--border); background:var(--bg-card); color:var(--text-main); border-radius:8px; padding:4px 8px; font-size:0.7rem; font-weight:700; cursor:pointer;">🔄 Refresh</button>
+          <button type="button" id="btn-act-toggle" onclick="togglePiaiActionableBody()" style="border:1px solid var(--border); background:var(--bg-card); color:var(--text-main); border-radius:8px; padding:4px 8px; font-size:0.7rem; font-weight:700; cursor:pointer;">➖</button>
+        </div>
+      </div>
+      <div id="piai-act-body">
+        <div id="piai-act-mcp-strip" style="display:none; font-size:0.71rem; font-weight:700; padding:6px 9px; border-radius:8px; margin-bottom:8px; border:1px solid #bfdbfe; background:#eff6ff; color:#1e3a8a;"></div>
+        <div id="piai-act-cards" style="display:flex; flex-direction:column; gap:7px;">
+          <div style="font-size:0.74rem; color:var(--text-muted);">Loading live session insights...</div>
+        </div>
+      </div>
+    </section>
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-label">Total Invested</div><div class="kpi-val" id="dash-invested">₹0</div></div>
       <div class="kpi-card"><div class="kpi-label">Current Value</div><div class="kpi-val" id="dash-current">₹0</div></div>
@@ -9530,5 +9552,331 @@
 })();
 </script>
 
+
+<script id="piai-actionable-now-script">
+(function() {
+  let actCollapsed = false;
+  let liveMcpContext = { adRatio: NaN, advances: 0, declines: 0, vix: NaN, nifty: NaN, niftyPct: NaN };
+
+  function getIstClock() {
+    const now = new Date();
+    const istMs = now.getTime() + (now.getTimezoneOffset() * 60000) + (330 * 60000);
+    const d = new Date(istMs);
+    const day = d.getDay(); // 0 Sun .. 6 Sat
+    const mins = d.getHours() * 60 + d.getMinutes();
+    const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const h12 = d.getHours() % 12 || 12;
+    const ampm = d.getHours() >= 12 ? "PM" : "AM";
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return { day, isWeekday: day >= 1 && day <= 5, mins, label: `${days[day]} · ${h12}:${mm} ${ampm} IST`, dateStr };
+  }
+
+  function getPortfolioActionCounts() {
+    let total = 0, deepRed = 0, bigGreen = 0, freshSwingGos = [];
+    try {
+      const raw = localStorage.getItem("piai_dynamic_state_v4");
+      if (raw) {
+        const st = JSON.parse(raw);
+        const arr = Array.isArray(st.holdings) ? st.holdings : (Array.isArray(st) ? st : []);
+        total = arr.length;
+        arr.forEach(h => {
+          const pct = Number(h.pct ?? ((Number(h.avg) > 0 && Number(h.ltp) > 0) ? ((Number(h.ltp) - Number(h.avg)) / Number(h.avg)) * 100 : 0));
+          if (pct <= -15) deepRed++;
+          if (pct >= 40) bigGreen++;
+        });
+      }
+    } catch (_) {}
+    try {
+      const today = getIstClock().dateStr;
+      const seenRaw = localStorage.getItem("piai_swing_seen_go_v1");
+      if (seenRaw) {
+        const seen = JSON.parse(seenRaw);
+        Object.keys(seen).forEach(k => {
+          if (k.startsWith(today + "__")) {
+            const parts = k.split("__");
+            if (parts.length >= 4) freshSwingGos.push(`${parts[3]} (${parts[2]})`);
+          }
+        });
+      }
+    } catch (_) {}
+    return { total, deepRed, bigGreen, freshSwingGos };
+  }
+
+  async function fetchLiveMcpPulse() {
+    const baseW = (localStorage.getItem("piai_cf_worker_v4") || "").trim().replace(/\?url=.*$/i, "").replace(/\/$/, "");
+    if (!baseW) return;
+    try {
+      const [mRes, bRes] = await Promise.all([
+        fetch(`${baseW}/?piai_nse_mcp=1&server=bhavcopy&action=call&tool=get_market_mood`).then(r => r.json()).catch(() => null),
+        fetch(`${baseW}/?piai_nse_mcp=1&server=bhavcopy&action=call&tool=get_market_breadth&args=${encodeURIComponent(JSON.stringify({ date: "today" }))}`).then(r => r.json()).catch(() => null)
+      ]);
+      const parseD = (res) => res?.data || (typeof res?.contentText === "string" ? (() => { try { return JSON.parse(res.contentText); } catch(_) { return null; } })() : null);
+      const md = parseD(mRes);
+      const bd = parseD(bRes);
+      if (md?.vix?.level != null) liveMcpContext.vix = Number(md.vix.level);
+      if (md?.benchmarks?.["Nifty 50"]?.close != null) {
+        liveMcpContext.nifty = Number(md.benchmarks["Nifty 50"].close);
+        liveMcpContext.niftyPct = Number(md.benchmarks["Nifty 50"].change_pct || 0);
+      }
+      if (bd && (bd.ad_ratio != null || bd.advances != null)) {
+        liveMcpContext.advances = Number(bd.advances || 0);
+        liveMcpContext.declines = Number(bd.declines || 0);
+        liveMcpContext.adRatio = Number(bd.ad_ratio ?? (bd.declines > 0 ? bd.advances / bd.declines : NaN));
+      }
+    } catch (_) {}
+  }
+
+  function buildTimeInsights() {
+    const clk = getIstClock();
+    const port = getPortfolioActionCounts();
+    const { adRatio, vix } = liveMcpContext;
+    const isMarketDay = clk.isWeekday;
+    const m = clk.mins;
+    const items = [];
+    let phase = { text: "🌙 Market Closed", bg: "#f1f5f9", col: "#334155", bd: "#cbd5e1" };
+
+    if (!isMarketDay || m < 510 || m > 930) {
+      phase = { text: isMarketDay ? "🌙 After-Hours / EOD Prep" : "🗓️ Weekend Review", bg: "#f1f5f9", col: "#334155", bd: "#cbd5e1" };
+      items.push({
+        badge: "🌙 EOD PREP", bCol: "#334155", bBg: "#f1f5f9",
+        title: "Review Portfolio Action Plan & Next-Day GTTs",
+        desc: port.total
+          ? `${port.total} saved holdings (${port.deepRed} deep red ≤-15% · ${port.bigGreen} strong gainers ≥+40%). Check Trim, Exit & Add-Dip triggers before tomorrow's open.`
+          : "Review open holdings, stop-losses, and GTT buy/sell triggers ahead of the next trading session.",
+        page: "index_analyse.html", pageLabel: "🧠 Analyse (index_analyse.html)"
+      });
+      items.push({
+        badge: "🏛️ RESEARCH", bCol: "#1d4ed8", bBg: "#eff6ff",
+        title: "Check Official NSE MCP Market Mood, Breadth & Stock 360°",
+        desc: "Inspect EOD VIX, Advance/Decline breadth, 52W range, 20/50/200 SMA alignment, and 5-year corporate actions.",
+        page: "index_mcp.html", pageLabel: "🏛️ NSE MCP (index_mcp.html)"
+      });
+      items.push({
+        badge: "📋 GTT CHECK", bCol: "#047857", bBg: "#ecfdf5",
+        title: "Audit Open Orders, Watchlist & GTT Ladders",
+        desc: "Prepare clean limit prices and verify no stale broker orders remain open.",
+        page: "index_orders.html", pageLabel: "📋 Orders & GTT (index_orders.html)"
+      });
+    } else if (m >= 510 && m < 555) {
+      // 8:30 – 9:14 AM Pre-Market
+      phase = { text: "🌅 Pre-Market (8:30–9:15 AM)", bg: "#fffbeb", col: "#92400e", bd: "#fde68a" };
+      items.push({
+        badge: "🟢 READY NOW", bCol: "#047857", bBg: "#ecfdf5",
+        title: "Check Pre-Market Pulse, GIFT Nifty & Global Cues",
+        desc: "Gauge opening gap bias and volatility before the 9:15 AM bell so you never react blindly.",
+        page: "index_premarket.html", pageLabel: "🌅 Pulse (index_premarket.html)"
+      });
+      items.push({
+        badge: "🏛️ LIVE PREP", bCol: "#1d4ed8", bBg: "#eff6ff",
+        title: "Verify EOD Breadth, VIX & Key Watchlist SMAs",
+        desc: "Check Market Mood & Stock 360° levels on stocks you plan to trade after 9:45 AM.",
+        page: "index_mcp.html", pageLabel: "🏛️ NSE MCP (index_mcp.html)"
+      });
+      items.push({
+        badge: "⏳ LOCKED TILL 9:45", bCol: "#b45309", bBg: "#fffbeb",
+        title: "Swing Scanner & Option Selling Open After 9:45 AM",
+        desc: "Strict 9:15–9:45 AM opening lockout prevents getting whipsawed by opening spikes.",
+        page: "index_swing.html", pageLabel: "🚀 Swing (index_swing.html)"
+      });
+    } else if (m >= 555 && m < 585) {
+      // 9:15 – 9:44 AM Opening Lockout
+      phase = { text: "⏳ Opening Lockout (9:15–9:45 AM)", bg: "#fffbeb", col: "#92400e", bd: "#fcd34d" };
+      items.push({
+        badge: "⏳ HOLD NEW ENTRIES", bCol: "#b45309", bBg: "#fffbeb",
+        title: "Wait for 9:45 AM Opening Range Before Swing / Options",
+        desc: "Let initial 30-min volatility settle. Preview candidates now; execute 5/5 GO setups only after 9:45 AM.",
+        page: "index_swing.html", pageLabel: "🚀 Swing Preview (index_swing.html)"
+      });
+      items.push({
+        badge: "🟢 CHECK NOW", bCol: "#047857", bBg: "#ecfdf5",
+        title: "Monitor Live Opening Indices & Top Movers",
+        desc: "Track NIFTY 50, BANKNIFTY, India VIX, and early gainers/losers via Official NSE MCP.",
+        page: "index_mcp.html", pageLabel: "🏛️ NSE MCP (index_mcp.html)"
+      });
+      items.push({
+        badge: "📋 ORDERS", bCol: "#1d4ed8", bBg: "#eff6ff",
+        title: "Verify Overnight GTT Triggers & Open Positions",
+        desc: "Check if any pre-placed GTTs or stop-losses triggered at the open.",
+        page: "index_orders.html", pageLabel: "📋 Orders & GTT (index_orders.html)"
+      });
+    } else if (m >= 585 && m <= 690) {
+      // 9:45 – 11:30 AM Prime Morning Window
+      phase = { text: "🟢 Prime Morning Window (9:45–11:30 AM)", bg: "#ecfdf5", col: "#065f46", bd: "#a7f3d0" };
+      items.push({
+        badge: "🟢 ACTIONABLE · FULL SIZE", bCol: "#047857", bBg: "#ecfdf5",
+        title: port.freshSwingGos.length
+          ? `Swing 5/5 GO Active: ${port.freshSwingGos.slice(0, 3).join(", ")}`
+          : "Scan 9:15 AM 2.5% Buy/Sell 5/5 GO Setups",
+        desc: "Prime morning execution window — full size allowed strictly on 5/5 GO setups (±2.5% target, ±1.25% SL).",
+        page: "index_swing.html", pageLabel: "🚀 Swing (index_swing.html)"
+      });
+      items.push({
+        badge: "🟢 OPEN NOW", bCol: "#047857", bBg: "#ecfdf5",
+        title: "Option Selling Desk — Prime Credit Spread Entry",
+        desc: "Best theta-decay window for defined-risk 2-leg Nifty spreads (always place BUY hedge wing first).",
+        page: "index_selling.html", pageLabel: "💰 Selling (index_selling.html)"
+      });
+      items.push({
+        badge: "🟢 OPEN NOW", bCol: "#1d4ed8", bBg: "#eff6ff",
+        title: "2.5% Daily Target & Options Intraday Signals",
+        desc: "Check GainzAlgo V2 intraday alignment and option chain levels once opening range breaks.",
+        page: "index_daily_target.html", pageLabel: "⚡ 2.5% Daily (index_daily_target.html)"
+      });
+      items.push({
+        badge: "🤖 ALGO", bCol: "#1d4ed8", bBg: "#eff6ff",
+        title: "Equity Algo 5m EMA / VWAP / Supertrend Stack",
+        desc: "Verify 5m intraday confluence before placing manual equity blueprints.",
+        page: "index_algo.html", pageLabel: "🤖 Algo (index_algo.html)"
+      });
+    } else if (m > 690 && m <= 825) {
+      // 11:31 AM – 1:45 PM Midday Caution Window
+      phase = { text: "🟠 Midday Caution (11:31 AM–1:45 PM)", bg: "#fffbeb", col: "#92400e", bd: "#fcd34d" };
+      items.push({
+        badge: "🟠 HALF-SIZE ONLY", bCol: "#b45309", bBg: "#fffbeb",
+        title: port.freshSwingGos.length
+          ? `Midday Swing Guard (${port.freshSwingGos.slice(0, 2).join(", ")})`
+          : "Swing Scanner — Midday Late-Entry Guard",
+        desc: "Past morning prime window: don't chase day lows/highs. Use 50% size on 20-EMA retest or range break, target ±1.5%, exit MIS by 3:10 PM.",
+        page: "index_swing.html", pageLabel: "🚀 Swing (index_swing.html)"
+      });
+      items.push({
+        badge: "🟢 MANAGE / TRAIL", bCol: "#047857", bBg: "#ecfdf5",
+        title: "Option Selling — Trail Stops & Book 40–50% Decay",
+        desc: "Check active credit spreads; lock green theta profits during midday lull instead of forcing fresh risky entries.",
+        page: "index_selling.html", pageLabel: "💰 Selling (index_selling.html)"
+      });
+      items.push({
+        badge: "🏛️ BREADTH CHECK", bCol: "#1d4ed8", bBg: "#eff6ff",
+        title: "Check Live NSE Breadth, Movers & Stock 360°",
+        desc: Number.isFinite(adRatio)
+          ? `Live NSE A/D is ${adRatio.toFixed(2)} (${liveMcpContext.advances}▲ / ${liveMcpContext.declines}▼). Avoid fighting broad market breadth.`
+          : "Verify live NSE indices, breadth, and top movers before taking any midday trade.",
+        page: "index_mcp.html", pageLabel: "🏛️ NSE MCP (index_mcp.html)"
+      });
+      items.push({
+        badge: "🧠 PORTFOLIO", bCol: "#1d4ed8", bBg: "#eff6ff",
+        title: `Portfolio Action Plan${port.deepRed || port.bigGreen ? ` (${port.deepRed} Action · ${port.bigGreen} Trim)` : ""}`,
+        desc: "Good calm midday window to review CNC holdings hitting Action, Trim, or Add-Dip zones.",
+        page: "index_analyse.html", pageLabel: "🧠 Analyse (index_analyse.html)"
+      });
+    } else if (m > 825 && m < 870) {
+      // 1:46 – 2:29 PM Pre-2:30 PM Transition
+      phase = { text: "⏳ Pre-2:30 PM Transition (1:46–2:29 PM)", bg: "#fffbeb", col: "#92400e", bd: "#fde68a" };
+      items.push({
+        badge: "⏳ PREPARE 2:30 PM", bCol: "#b45309", bBg: "#fffbeb",
+        title: "Switch Swing Scanner to 2:30 PM Multi-Day CNC Mode",
+        desc: "Too late for Morning MIS entries. Shortlist 2:30 PM closing-strength breakout leaders now.",
+        page: "index_swing.html", pageLabel: "🚀 Swing (index_swing.html)"
+      });
+      items.push({
+        badge: "🟢 TRAIL OPEN MIS", bCol: "#047857", bBg: "#ecfdf5",
+        title: "Review Open Intraday Positions & Option Spreads",
+        desc: "Tighten trailing stops on active intraday trades ahead of the 3:10 PM manual exit cutoff.",
+        page: "index_selling.html", pageLabel: "💰 Selling (index_selling.html)"
+      });
+      items.push({
+        badge: "🛡️ HEDGE CHECK", bCol: "#1d4ed8", bBg: "#eff6ff",
+        title: "Evaluate Portfolio OTM Put Hedge Sizing",
+        desc: Number.isFinite(vix) ? `India VIX is at ${vix.toFixed(2)} — check if cheap tail protection makes sense before close.` : "Review portfolio tail-risk protection levels before closing hour.",
+        page: "index_hedge.html", pageLabel: "🛡️ Hedge (index_hedge.html)"
+      });
+    } else {
+      // 2:30 – 3:30 PM Prime 2:30 PM Breakout & 3:10 PM Exit Window
+      const past310 = m >= 910;
+      phase = past310
+        ? { text: "🔴 Closing Bell (3:10–3:30 PM)", bg: "#fef2f2", col: "#991b1b", bd: "#fca5a5" }
+        : { text: "🟢 2:30 PM Breakout & MIS Exit Window", bg: "#ecfdf5", col: "#065f46", bd: "#a7f3d0" };
+      items.push({
+        badge: past310 ? "🔴 EXIT NOW" : "🔴 BY 3:10 PM", bCol: "#dc2626", bBg: "#fef2f2",
+        title: "Square Off All Open Intraday MIS Positions Manually",
+        desc: "Close MIS shorts/longs before 3:10 PM IST to avoid broker auto-square-off charges & slippage.",
+        page: "index_orders.html", pageLabel: "📋 Orders & GTT (index_orders.html)"
+      });
+      if (!past310) {
+        items.push({
+          badge: "🟢 ACTIONABLE · FULL CNC", bCol: "#047857", bBg: "#ecfdf5",
+          title: "2:30 PM Multi-Day CNC Breakout Scan (5/5 GO)",
+          desc: "Prime closing-strength window for multi-day CNC breakouts (enter before 3:10 PM, trail SL to Prev Day Low).",
+          page: "index_swing.html", pageLabel: "🚀 Swing 2:30 PM (index_swing.html)"
+        });
+      }
+      items.push({
+        badge: "🛡️ CLOSE CHECK", bCol: "#1d4ed8", bBg: "#eff6ff",
+        title: "Verify Overnight Option Spreads & OTM Put Hedge",
+        desc: "Confirm defined-risk wings and portfolio hedge protection before the 3:30 PM close.",
+        page: "index_hedge.html", pageLabel: "🛡️ Hedge (index_hedge.html)"
+      });
+    }
+
+    return { clk, phase, items };
+  }
+
+  function renderActionableNow() {
+    const { clk, phase, items } = buildTimeInsights();
+    const pill = document.getElementById("piai-act-phase-pill");
+    const sub = document.getElementById("piai-act-sub");
+    const strip = document.getElementById("piai-act-mcp-strip");
+    const box = document.getElementById("piai-act-cards");
+    if (!box) return;
+
+    if (pill) {
+      pill.textContent = phase.text;
+      pill.style.background = phase.bg;
+      pill.style.color = phase.col;
+      pill.style.borderColor = phase.bd;
+    }
+    if (sub) sub.textContent = `${clk.label} · Ranked actions open & ready right now`;
+
+    if (strip && (Number.isFinite(liveMcpContext.vix) || Number.isFinite(liveMcpContext.adRatio))) {
+      const parts = [];
+      if (Number.isFinite(liveMcpContext.nifty)) {
+        const sgn = liveMcpContext.niftyPct >= 0 ? "+" : "";
+        parts.push(`NIFTY ${liveMcpContext.nifty.toLocaleString("en-IN")} (${sgn}${liveMcpContext.niftyPct.toFixed(2)}%)`);
+      }
+      if (Number.isFinite(liveMcpContext.vix)) parts.push(`VIX ${liveMcpContext.vix.toFixed(2)}`);
+      if (Number.isFinite(liveMcpContext.adRatio)) {
+        parts.push(`NSE Breadth A/D ${liveMcpContext.adRatio.toFixed(2)} (${liveMcpContext.advances}▲/${liveMcpContext.declines}▼)`);
+      }
+      strip.style.display = "block";
+      strip.innerHTML = `🏛️ <strong>Live NSE MCP Pulse:</strong> ${parts.join(" · ")}`;
+    }
+
+    box.innerHTML = items.map(it => `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:var(--bg-body, #f8fafc); border:1px solid var(--border); border-radius:10px; padding:9px 10px;">
+        <div style="flex:1; min-width:200px;">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:3px;">
+            <span style="font-size:0.64rem; font-weight:800; padding:2px 7px; border-radius:999px; color:${it.bCol}; background:${it.bBg}; border:1px solid ${it.bCol}33;">${it.badge}</span>
+            <strong style="font-size:0.8rem; color:var(--text-main);">${it.title}</strong>
+          </div>
+          <div style="font-size:0.72rem; color:var(--text-muted); line-height:1.4;">${it.desc}</div>
+        </div>
+        <a href="${it.page}" style="display:inline-flex; align-items:center; gap:4px; text-decoration:none; background:#2563eb; color:#ffffff; font-size:0.72rem; font-weight:800; padding:7px 11px; border-radius:8px; white-space:nowrap;">${it.pageLabel} →</a>
+      </div>
+    `).join("");
+  }
+
+  window.togglePiaiActionableBody = function() {
+    actCollapsed = !actCollapsed;
+    const body = document.getElementById("piai-act-body");
+    const btn = document.getElementById("btn-act-toggle");
+    if (body) body.style.display = actCollapsed ? "none" : "block";
+    if (btn) btn.textContent = actCollapsed ? "➕" : "➖";
+  };
+
+  window.refreshPiaiActionableNow = async function(fetchLive) {
+    renderActionableNow();
+    if (fetchLive) {
+      await fetchLiveMcpPulse();
+      renderActionableNow();
+    }
+  };
+
+  window.addEventListener("DOMContentLoaded", () => {
+    refreshPiaiActionableNow(true);
+    setInterval(() => renderActionableNow(), 60000);
+  });
+})();
+</script>
 </body>
 </html>
