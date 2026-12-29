@@ -620,7 +620,7 @@
       try {
         const [mood, breadth] = await Promise.all([
           callNseMcpAnalyse("bhavcopy", "get_market_mood", {}, w),
-          callNseMcpAnalyse("bhavcopy", "get_market_breadth", {}, w)
+          callNseMcpAnalyse("bhavcopy", "get_market_breadth", { date: "today" }, w)
         ]);
         const parts = [];
         if (mood && typeof mood === "object") {

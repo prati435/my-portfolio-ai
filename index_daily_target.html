@@ -338,6 +338,7 @@
           <span id="verdict-badge" style="font-size:0.86rem; font-weight:800; padding:4px 10px; border-radius:999px; background:#dc2626; color:#fff;">🔴 SYNCING LIVE PRICE...</span>
           <span id="verdict-freshness" style="font-size:0.74rem; font-weight:700; color:#991b1b;">Waiting for live Cloudflare Worker feed</span>
           <span id="verdict-vix-pill" style="font-size:0.72rem; font-weight:800; padding:3px 9px; border-radius:999px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;">VIX: Syncing...</span>
+          <span id="verdict-breadth-pill" style="font-size:0.72rem; font-weight:800; padding:3px 9px; border-radius:999px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;">🏛️ A/D: Syncing...</span>
         </div>
         <button type="button" class="btn btn-primary" style="padding:5px 11px; font-size:0.74rem;" onclick="syncDailyLiveSpot(true)">🔄 Sync Live Now</button>
       </div>
@@ -973,11 +974,22 @@
         state = "WAIT";
         headlineTxt = `ADJUST SL BEFORE ENTERING — Current SL is too tight (${p.slPctOfCredit.toFixed(0)}% of credit).`;
         reasonTxt = `A <28% SL gets tagged by normal intraday bounces. Widen SL to ~32% (-₹${p.noiseSafeSlRs.toLocaleString("en-IN")}) or switch to 1 Lot, or use Kotak's Spike-Proof Underlying Exit below.`;
+      } else if (window.__piaiDailyMcpBreadth && Number.isFinite(window.__piaiDailyMcpBreadth.adRatio) && p.bias === "BULLISH" && window.__piaiDailyMcpBreadth.adRatio < 0.75) {
+        const b = window.__piaiDailyMcpBreadth;
+        state = "WAIT";
+        headlineTxt = `WAIT — BULL TRAP WARNING: ${p.idx} is green, but Official NSE Breadth is RED (A/D ${b.adRatio.toFixed(2)} · ${b.adv}▲/${b.dec}▼).`;
+        reasonTxt = "Hard Rule: Never sell a Bull Put Spread when NSE Breadth A/D is < 0.75. Deeply red breadth under a green index frequently rolls over sharply — wait for A/D ≥ 0.80 or skip.";
+      } else if (window.__piaiDailyMcpBreadth && Number.isFinite(window.__piaiDailyMcpBreadth.adRatio) && p.bias === "BEARISH" && window.__piaiDailyMcpBreadth.adRatio > 1.35) {
+        const b = window.__piaiDailyMcpBreadth;
+        state = "WAIT";
+        headlineTxt = `WAIT — BEAR TRAP WARNING: ${p.idx} is weak, but Official NSE Breadth is strongly GREEN (A/D ${b.adRatio.toFixed(2)} · ${b.adv}▲/${b.dec}▼).`;
+        reasonTxt = "Hard Rule: Never sell a Bear Call Spread when NSE Breadth A/D is > 1.35. Strong broader market breadth often sparks sharp short-covering rallies — wait for A/D ≤ 1.25 or skip.";
       } else {
         state = "GO";
         headlineTxt = `READY TO ENTER — ${p.idx} ${p.spot.toLocaleString("en-IN")} (${p.bias} · Live Verified).`;
         reasonTxt = lastLiveTrendNote || "Live trend aligned, noise-safe OTM strikes selected, and risk capped.";
       }
+      window.__lastDailyVerdictPayload = p;
 
       if (state === "GO") {
         card.style.borderColor = "#059669"; card.style.background = "#ecfdf5";
@@ -1001,6 +1013,17 @@
           vixPill.style.color = isDanger ? "#991b1b" : isLow ? "#b45309" : "#065f46";
           vixPill.style.borderColor = isDanger ? "#fca5a5" : isLow ? "#fde68a" : "#a7f3d0";
         }
+      }
+      const brPill = document.getElementById("verdict-breadth-pill");
+      if (brPill && window.__piaiDailyMcpBreadth && Number.isFinite(window.__piaiDailyMcpBreadth.adRatio)) {
+        const b = window.__piaiDailyMcpBreadth;
+        const isBullTrap = p.bias === "BULLISH" && b.adRatio < 0.75;
+        const isBearTrap = p.bias === "BEARISH" && b.adRatio > 1.35;
+        const isWarn = isBullTrap || isBearTrap;
+        brPill.textContent = `${isWarn ? "🔴" : "🟢"} A/D ${b.adRatio.toFixed(2)} (${b.adv}▲/${b.dec}▼)`;
+        brPill.style.background = isWarn ? "#fef2f2" : "#ecfdf5";
+        brPill.style.color = isWarn ? "#991b1b" : "#065f46";
+        brPill.style.borderColor = isWarn ? "#fca5a5" : "#a7f3d0";
       }
       if (fresh) {
         fresh.textContent = dailySpotManuallyEdited
@@ -1780,7 +1803,7 @@
     try {
       const [mood, breadth] = await Promise.all([
         mcpCall(w, "bhavcopy", "get_market_mood", {}),
-        mcpCall(w, "bhavcopy", "get_market_breadth", {})
+        mcpCall(w, "bhavcopy", "get_market_breadth", { date: "today" })
       ]);
       const parts = [];
       if (mood && typeof mood === "object") {
@@ -1796,7 +1819,14 @@
         const adv = Number(breadth.advances ?? breadth.adv ?? 0);
         const dec = Number(breadth.declines ?? breadth.dec ?? 0);
         const ad = breadth.ad_ratio ?? breadth.advance_decline_ratio ?? (dec > 0 ? adv / dec : null);
-        if (adv || dec) parts.push(`<strong>NSE Breadth:</strong> ${adv} Adv / ${dec} Dec${ad ? ` (A/D ${Number(ad).toFixed(2)})` : ""}`);
+        if (adv || dec) {
+          const adNum = ad != null ? Number(ad) : (dec > 0 ? adv / dec : NaN);
+          window.__piaiDailyMcpBreadth = { adv, dec, adRatio: adNum };
+          parts.push(`<strong>NSE Breadth:</strong> ${adv}▲ / ${dec}▼${Number.isFinite(adNum) ? ` (A/D ${adNum.toFixed(2)})` : ""}`);
+          if (typeof renderFoolproofVerdict === "function" && window.__lastDailyVerdictPayload) {
+            renderFoolproofVerdict(window.__lastDailyVerdictPayload);
+          }
+        }
       }
       el.innerHTML = parts.length ? parts.join(" &nbsp;·&nbsp; ") : "Official NSE MCP connected.";
     } catch (_) {

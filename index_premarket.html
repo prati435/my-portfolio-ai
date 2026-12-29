@@ -1543,7 +1543,7 @@ function navigateToModule(targetFile) {
     try {
       const [mood, breadth, movers] = await Promise.all([
         mcpCall(w, "bhavcopy", "get_market_mood", {}),
-        mcpCall(w, "bhavcopy", "get_market_breadth", {}),
+        mcpCall(w, "bhavcopy", "get_market_breadth", { date: "today" }),
         mcpCall(w, "cmmkt", "nse_get_market_movers", { indexName: "NIFTY 50", limit: 4 })
       ]);
       const parts = [];

@@ -8670,7 +8670,7 @@ dhan.place_order(security_id="${secId}", exchange_segment=dhan.NSE, transaction_
     try {
       const [mood, breadth] = await Promise.all([
         mcpCall(w, "bhavcopy", "get_market_mood", {}),
-        mcpCall(w, "bhavcopy", "get_market_breadth", {})
+        mcpCall(w, "bhavcopy", "get_market_breadth", { date: "today" })
       ]);
       const parts = [];
       if (mood && typeof mood === "object") {
