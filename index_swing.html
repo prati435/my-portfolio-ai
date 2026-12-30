@@ -863,6 +863,7 @@
         recQty = halfQty;
         tag = '🟠 BREADTH DIVERGENCE · HALF-SIZE';
         bg = '#fffbeb'; bd = '#fcd34d'; col = '#92400e';
+        if (tips.length) tips[0] = tips[0].replace(new RegExp(`\\b${fullQty} sh\\b`), `${halfQty} sh (half-size)`);
       }
     }
 

@@ -386,7 +386,7 @@
       <div class="form-grid">
         <div class="inp-group">
           <label for="in-cap">Capital Base for 2.5% Target (₹)</label>
-          <input type="number" id="in-cap" class="inp-field" value="100000" step="25000" min="25000" oninput="recalcDailyPlan()">
+          <input type="number" id="in-cap" class="inp-field" value="50000" step="25000" min="25000" oninput="try{localStorage.setItem('piai_daily_cap_v1',this.value);}catch(_){} recalcDailyPlan()">
         </div>
         <div class="inp-group">
           <label for="in-total-acct">Total Trading Account (₹)</label>
@@ -974,12 +974,12 @@
         state = "WAIT";
         headlineTxt = `ADJUST SL BEFORE ENTERING — Current SL is too tight (${p.slPctOfCredit.toFixed(0)}% of credit).`;
         reasonTxt = `A <28% SL gets tagged by normal intraday bounces. Widen SL to ~32% (-₹${p.noiseSafeSlRs.toLocaleString("en-IN")}) or switch to 1 Lot, or use Kotak's Spike-Proof Underlying Exit below.`;
-      } else if (window.__piaiDailyMcpBreadth && Number.isFinite(window.__piaiDailyMcpBreadth.adRatio) && p.bias === "BULLISH" && window.__piaiDailyMcpBreadth.adRatio < 0.75) {
+      } else if (window.__piaiDailyMcpBreadth && !window.__piaiDailyMcpBreadth.isPrevEod && Number.isFinite(window.__piaiDailyMcpBreadth.adRatio) && p.bias === "BULLISH" && window.__piaiDailyMcpBreadth.adRatio < 0.75) {
         const b = window.__piaiDailyMcpBreadth;
         state = "WAIT";
         headlineTxt = `WAIT — BULL TRAP WARNING: ${p.idx} is green, but Official NSE Breadth is RED (A/D ${b.adRatio.toFixed(2)} · ${b.adv}▲/${b.dec}▼).`;
         reasonTxt = "Hard Rule: Never sell a Bull Put Spread when NSE Breadth A/D is < 0.75. Deeply red breadth under a green index frequently rolls over sharply — wait for A/D ≥ 0.80 or skip.";
-      } else if (window.__piaiDailyMcpBreadth && Number.isFinite(window.__piaiDailyMcpBreadth.adRatio) && p.bias === "BEARISH" && window.__piaiDailyMcpBreadth.adRatio > 1.35) {
+      } else if (window.__piaiDailyMcpBreadth && !window.__piaiDailyMcpBreadth.isPrevEod && Number.isFinite(window.__piaiDailyMcpBreadth.adRatio) && p.bias === "BEARISH" && window.__piaiDailyMcpBreadth.adRatio > 1.35) {
         const b = window.__piaiDailyMcpBreadth;
         state = "WAIT";
         headlineTxt = `WAIT — BEAR TRAP WARNING: ${p.idx} is weak, but Official NSE Breadth is strongly GREEN (A/D ${b.adRatio.toFixed(2)} · ${b.adv}▲/${b.dec}▼).`;
@@ -1020,7 +1020,8 @@
         const isBullTrap = p.bias === "BULLISH" && b.adRatio < 0.75;
         const isBearTrap = p.bias === "BEARISH" && b.adRatio > 1.35;
         const isWarn = isBullTrap || isBearTrap;
-        brPill.textContent = `${isWarn ? "🔴" : "🟢"} A/D ${b.adRatio.toFixed(2)} (${b.adv}▲/${b.dec}▼)`;
+        const eodLbl = b.isPrevEod ? ` · Prev EOD` : "";
+        brPill.textContent = `${isWarn ? "🔴" : "🟢"} A/D ${b.adRatio.toFixed(2)} (${b.adv}▲/${b.dec}▼${eodLbl})`;
         brPill.style.background = isWarn ? "#fef2f2" : "#ecfdf5";
         brPill.style.color = isWarn ? "#991b1b" : "#065f46";
         brPill.style.borderColor = isWarn ? "#fca5a5" : "#a7f3d0";
@@ -1828,8 +1829,12 @@
         const ad = breadth.ad_ratio ?? breadth.advance_decline_ratio ?? (dec > 0 ? adv / dec : null);
         if (adv || dec) {
           const adNum = ad != null ? Number(ad) : (dec > 0 ? adv / dec : NaN);
-          window.__piaiDailyMcpBreadth = { adv, dec, adRatio: adNum };
-          parts.push(`<strong>NSE Breadth:</strong> ${adv}▲ / ${dec}▼${Number.isFinite(adNum) ? ` (A/D ${adNum.toFixed(2)})` : ""}`);
+          const bDate = String(breadth.date || breadth.trade_date || breadth.tradingDate || "").slice(0, 10);
+          const todayIst = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+          const isPrevEod = !!(bDate && bDate < todayIst);
+          const dateTag = isPrevEod ? ` EOD ${bDate.slice(5)}` : "";
+          window.__piaiDailyMcpBreadth = { adv, dec, adRatio: adNum, date: bDate, isPrevEod };
+          parts.push(`<strong>NSE Breadth${dateTag ? ` (${dateTag.trim()})` : ""}:</strong> ${adv}▲ / ${dec}▼${Number.isFinite(adNum) ? ` (A/D ${adNum.toFixed(2)})` : ""}`);
           if (typeof renderFoolproofVerdict === "function" && window.__lastDailyVerdictPayload) {
             renderFoolproofVerdict(window.__lastDailyVerdictPayload);
           }
@@ -1846,6 +1851,16 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(loadPulse, 450));
   else setTimeout(loadPulse, 450);
+})();
+</script>
+
+<script>
+(function(){
+  try {
+    const sc = localStorage.getItem("piai_daily_cap_v1");
+    const el = document.getElementById("in-cap");
+    if (el && sc && Number(sc) >= 25000) { el.value = sc; if (typeof recalcDailyPlan === "function") recalcDailyPlan(); }
+  } catch (_) {}
 })();
 </script>
 </body>
