@@ -8050,13 +8050,20 @@ print("Dhan F&O Order Response:", res)`;
 (function(){
   async function mcpCall(w, server, tool, args) {
     try {
-      const r = await fetch(`${w}/?piai_nse_mcp=1`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ server, action: "call", tool, args: args || {} })
-      });
+      const qs = new URLSearchParams({ piai_nse_mcp: "1", server, action: "call", tool });
+      if (args && Object.keys(args).length) qs.set("args", JSON.stringify(args));
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 8000);
+      const r = await fetch(`${w}/?${qs.toString()}`, { signal: ctrl.signal, cache: "no-store" });
+      clearTimeout(tid);
       if (!r.ok) return null;
       const j = await r.json();
-      return (j && j.ok) ? (j.parsed || j.text || null) : null;
+      if (!j || !j.ok) return null;
+      if (j.data && typeof j.data === "object") return j.data;
+      if (typeof j.contentText === "string") {
+        try { return JSON.parse(j.contentText); } catch (_) { return j.contentText; }
+      }
+      return j.parsed || j.text || null;
     } catch (_) { return null; }
   }
   async function loadPulse() {
