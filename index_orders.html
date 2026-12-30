@@ -1280,6 +1280,8 @@
     <span class="badge badge-amber" id="badge-vix" onclick="promptManualIndex('^INDIAVIX', 'INDIA VIX')" style="cursor:pointer;" title="Click to refresh or override">INDIA VIX: Syncing...</span>
 
     
+  
+    <span class="badge idx-pill" id="piai-strip-ad-pill" style="background:#f8fafc; color:#334155; border:1px solid #cbd5e1; font-weight:800; font-size:0.71rem; padding:3px 9px; border-radius:999px;">🏛️ A/D: --</span>
   </div>
 </div>
 
@@ -8743,6 +8745,43 @@
   }
 
   window.onload = initApp;
+</script>
+
+<script>
+(function(){
+  async function loadStripAd() {
+    const el = document.getElementById("piai-strip-ad-pill");
+    if (!el) return;
+    let w = "";
+    try { w = (localStorage.getItem("piai_cf_worker_v4") || "").trim().replace(/\?url=.*$/i, "").replace(/\/$/, ""); } catch (_) {}
+    if (!w) return;
+    try {
+      const qs = new URLSearchParams({ piai_nse_mcp: "1", server: "bhavcopy", action: "call", tool: "get_market_breadth", args: JSON.stringify({ date: "today" }) });
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 8000);
+      const r = await fetch(`${w}/?${qs.toString()}`, { signal: ctrl.signal, cache: "no-store" });
+      clearTimeout(tid);
+      if (!r.ok) return;
+      const j = await r.json();
+      if (!j || !j.ok) return;
+      let b = (j.data && typeof j.data === "object") ? j.data : null;
+      if (!b && typeof j.contentText === "string") { try { b = JSON.parse(j.contentText); } catch (_) {} }
+      if (!b) return;
+      const adv = Number(b.advances ?? b.adv ?? 0);
+      const dec = Number(b.declines ?? b.dec ?? 0);
+      const ad = Number(b.ad_ratio ?? b.advance_decline_ratio ?? (dec > 0 ? adv / dec : NaN));
+      if (!Number.isFinite(ad)) return;
+      const isWeak = ad < 0.75;
+      const isStrong = ad >= 1.25;
+      el.textContent = `${isWeak ? "🔴" : isStrong ? "🟢" : "🟡"} A/D ${ad.toFixed(2)} (${adv}▲/${dec}▼)`;
+      el.style.background = isWeak ? "#fef2f2" : isStrong ? "#ecfdf5" : "#fffbeb";
+      el.style.color = isWeak ? "#991b1b" : isStrong ? "#065f46" : "#92400e";
+      el.style.borderColor = isWeak ? "#fca5a5" : isStrong ? "#a7f3d0" : "#fde68a";
+    } catch (_) {}
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(loadStripAd, 350));
+  else setTimeout(loadStripAd, 350);
+})();
 </script>
 </body>
 </html>
