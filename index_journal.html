@@ -856,6 +856,107 @@
 
   // ── Discipline & Active Open Positions Logic (Private localStorage) ──
   const DISC_KEY = "piai_daily_discipline_v1";
+
+  function piaiNormCdf(x) {
+    const t = 1 / (1 + 0.2316419 * Math.abs(x));
+    const d = 0.3989422804 * Math.exp(-0.5 * x * x);
+    const p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+    return x > 0 ? 1 - p : p;
+  }
+  function piaiBsPrice(S, K, T, r, sigma, optType) {
+    if (!S || !K || S <= 0 || K <= 0) return 0;
+    if (T <= 0.0001) return optType === "CE" ? Math.max(0, S - K) : Math.max(0, K - S);
+    const sqT = Math.sqrt(T);
+    const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqT);
+    const d2 = d1 - sigma * sqT;
+    return optType === "CE"
+      ? (S * piaiNormCdf(d1) - K * Math.exp(-r * T) * piaiNormCdf(d2))
+      : (K * Math.exp(-r * T) * piaiNormCdf(-d2) - S * piaiNormCdf(-d1));
+  }
+  function piaiParseExpiryDte(txt) {
+    const m = String(txt || "").match(/(\d{1,2})\s+(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s+(\d{2,4})/i);
+    if (!m) return 4.0;
+    const months = { JAN:0, FEB:1, MAR:2, APR:3, MAY:4, JUN:5, JUL:6, AUG:7, SEP:8, OCT:9, NOV:10, DEC:11 };
+    const day = parseInt(m[1], 10);
+    const mon = months[m[2].toUpperCase()];
+    const yr = m[3].length === 2 ? 2000 + parseInt(m[3], 10) : parseInt(m[3], 10);
+    const expMs = Date.UTC(yr, mon, day, 10, 0, 0); // 15:30 IST = 10:00 UTC
+    const diffDays = (expMs - Date.now()) / 86400000;
+    return Math.max(0.05, Math.min(45, diffDays));
+  }
+  function piaiEstimateSpreadPnl(pos, spot, vix) {
+    if (!pos || !spot || spot <= 0 || !pos.strike || !pos.credit) return null;
+    const qty = Number(pos.qty) || 65;
+    const isBear = pos.type === "BEAR_CALL";
+    const optType = isBear ? "CE" : "PE";
+    const txt = `${pos.instrument || ""} ${pos.legs || ""}`;
+    let hedgeStrike = pos.hedgeStrike || null;
+    if (!hedgeStrike) {
+      const sm = txt.match(/(\d{5})\s*\/\s*(\d{5})/);
+      if (sm) {
+        const s1 = parseFloat(sm[1]), s2 = parseFloat(sm[2]);
+        hedgeStrike = (s1 === Number(pos.strike)) ? s2 : s1;
+      } else {
+        hedgeStrike = isBear ? Number(pos.strike) + 300 : Number(pos.strike) - 300;
+      }
+    }
+    const dte = piaiParseExpiryDte(txt);
+    const T = dte / 365.0;
+    const sigma = Math.max(0.07, ((Number(vix) > 0 ? Number(vix) : 13.5) * 0.82) / 100);
+    const pShort = piaiBsPrice(spot, Number(pos.strike), T, 0.065, sigma, optType);
+    const pLong = piaiBsPrice(spot, Number(hedgeStrike), T, 0.065, sigma, optType);
+    const estSpreadVal = Math.max(0, pShort - pLong);
+    const estPnl = Math.round((Number(pos.credit) - estSpreadVal) * qty);
+    const maxProfit = Math.round(Number(pos.credit) * qty);
+    return { estPnl, estSpreadVal: +estSpreadVal.toFixed(2), maxProfit, hedgeStrike };
+  }
+  function piaiAutoEvaluateDiscipline(todayIso, trades, activePos, existingRec) {
+    if (existingRec && existingRec.manualOverride) return existingRec;
+    const todayTrades = (trades || []).filter(t => String(t.date || "") === todayIso);
+    const allToday = [...todayTrades, ...(activePos || []).filter(p => !p.fromJournal)];
+    const istNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+    const nowMins = istNow.getHours() * 60 + istNow.getMinutes();
+
+    // 1) 9:45 Lockout: true if no trade started before 09:45 AM (and it's past 9:45 or a post-9:45 trade exists)
+    let enteredEarly = false;
+    todayTrades.forEach(t => {
+      const m = String(t.window || "").match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+      if (m) {
+        let h = parseInt(m[1], 10);
+        const mn = parseInt(m[2], 10);
+        const ap = m[3].toUpperCase();
+        if (ap === "PM" && h < 12) h += 12;
+        if (ap === "AM" && h === 12) h = 0;
+        if ((h * 60 + mn) < (9 * 60 + 45)) enteredEarly = true;
+      }
+    });
+    const lockout = !enteredEarly && (nowMins >= 585 || allToday.length > 0);
+
+    // 2) Followed PIAI verdict: true if no chase/WAIT violation in summary/learnings
+    const chaseViolation = todayTrades.some(t => /despite\s+piai\s+wait|chased|ignored\s+wait|broke\s+lockout/i.test(`${t.summary || ""} ${t.learnings || ""}`));
+    const verdict = !chaseViolation && (allToday.length > 0 || nowMins >= 585);
+
+    // 3) Defined risk (Hedge + SL): true if all today trades are spreads or have hedge/BUY+SELL legs
+    const hasDefinedRisk = allToday.length > 0
+      ? allToday.every(t => /spread|\d{5}\s*\/\s*\d{5}|hedge/i.test(`${t.strategy || ""} ${t.instrument || ""} ${t.legs || ""}`) || (/SELL/i.test(t.legs || "") && /BUY/i.test(t.legs || "")))
+      : (nowMins >= 585);
+
+    // 4) Zero revenge / <= 2 trades & not blown past daily SL
+    const realizedToday = todayTrades.reduce((a, t) => a + (Number(t.netPnl) || 0), 0);
+    const norevenge = todayTrades.length <= 2 && realizedToday > -1200;
+
+    const checks = { lockout, verdict, risk: hasDefinedRisk, norevenge };
+    const score = Object.values(checks).filter(Boolean).length;
+    return {
+      date: todayIso,
+      checks,
+      score,
+      auto: true,
+      note: (existingRec && existingRec.note) ? existingRec.note : "",
+      updatedAt: Date.now()
+    };
+  }
+
   const POS_KEY = "piai_active_positions_v1";
   const LEGACY_ACTIVE_KEY = "piai_active_booked_trade_v1";
 
@@ -962,6 +1063,7 @@
       date: today,
       checks,
       score,
+      manualOverride: true,
       note: ($("disc-note") ? $("disc-note").value.trim() : ""),
       updatedAt: Date.now()
     };
@@ -1053,8 +1155,14 @@
 
   function renderDisciplineAndPositions() {
     const today = getTodayIst();
+    const allTrades = loadTrades();
+    const posList = loadActivePositions();
     const map = loadDisciplineMap();
-    const rec = map[today] || { checks: { lockout: false, verdict: false, risk: false, norevenge: false }, score: 0, note: "" };
+    const rec = piaiAutoEvaluateDiscipline(today, allTrades, posList, map[today]);
+    if (!map[today] || (!map[today].manualOverride && map[today].score !== rec.score)) {
+      map[today] = rec;
+      try { localStorage.setItem(DISC_KEY, JSON.stringify(map)); } catch (_) {}
+    }
     if ($("disc-chk-lockout")) $("disc-chk-lockout").checked = !!rec.checks.lockout;
     if ($("disc-chk-verdict")) $("disc-chk-verdict").checked = !!rec.checks.verdict;
     if ($("disc-chk-risk")) $("disc-chk-risk").checked = !!rec.checks.risk;
@@ -1064,27 +1172,34 @@
     const score = rec.score || 0;
     const sb = $("jrn-disc-score-badge");
     if (sb) {
-      sb.textContent = `🛡️ Discipline: ${score}/4`;
+      sb.textContent = `🛡️ Discipline: ${score}/4${rec.auto ? " (Auto)" : ""}`;
       sb.className = "badge " + (score >= 4 ? "badge-green" : score >= 2 ? "badge-blue" : "badge-red");
     }
 
-    const allTrades = loadTrades();
+    const nf0 = window.__jrnLiveNifty;
+    const vx0 = window.__jrnLiveVix;
     const todayTrades = allTrades.filter(t => String(t.date || "") === today);
-    const todayPnl = todayTrades.reduce((a, t) => a + (Number(t.netPnl) || 0), 0);
-    const posList = loadActivePositions();
+    const todayRealized = todayTrades.reduce((a, t) => a + (Number(t.netPnl) || 0), 0);
+    let openEstTotal = 0;
+    let hasOpenEst = false;
+    posList.forEach(p => {
+      const est = piaiEstimateSpreadPnl(p, nf0 ? nf0.ltp : null, vx0 ? vx0.ltp : 13.5);
+      if (est) { openEstTotal += est.estPnl; hasOpenEst = true; }
+    });
+    const todayPnl = todayRealized + openEstTotal;
     const gb = $("jrn-disc-guard-badge");
     if (gb) {
-      if (todayPnl <= -1000) {
-        gb.textContent = `🔴 SL Hit Today (${fmtINR(todayPnl)}) — Stop Trading`;
+      if (todayRealized <= -1000) {
+        gb.textContent = `🔴 SL Hit Today (${fmtINR(todayRealized)}) — Stop Trading`;
         gb.className = "badge badge-red";
       } else if (posList.length > 0) {
-        gb.textContent = `📌 ${posList.length} Open · Today ${fmtINR(todayPnl)}`;
-        gb.className = "badge badge-blue";
-      } else if (todayPnl >= 1250) {
-        gb.textContent = `🟢 Target Hit (${fmtINR(todayPnl)})`;
+        gb.textContent = `📌 ${posList.length} Open · ${hasOpenEst ? "Est. P&L " + fmtINR(todayPnl) : "Today " + fmtINR(todayRealized)}`;
+        gb.className = "badge " + (todayPnl >= 0 ? "badge-green" : "badge-red");
+      } else if (todayRealized >= 1250) {
+        gb.textContent = `🟢 Target Hit (${fmtINR(todayRealized)})`;
         gb.className = "badge badge-green";
       } else {
-        gb.textContent = `Today: ${fmtINR(todayPnl)} (${todayTrades.length}/2 trades)`;
+        gb.textContent = `Today: ${fmtINR(todayRealized)} (${todayTrades.length}/2 trades)`;
         gb.className = "badge";
       }
     }
@@ -1123,12 +1238,15 @@
         bufferLine = `Spot Exit Line: ${p.exitLine}`;
       }
       const maxProf = (p.credit && p.qty) ? Math.round(p.credit * p.qty) : null;
+      const estObj = piaiEstimateSpreadPnl(p, spot, vx ? vx.ltp : 13.5);
+      const estPill = estObj ? `<span class="badge ${estObj.estPnl >= 0 ? "badge-green" : "badge-red"}">Est. Live P&amp;L: ${fmtINR(estObj.estPnl)}</span>` : "";
       return `<div style="padding:9px 11px; border-radius:10px; background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:7px;">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
           <div>
             <div style="font-size:0.82rem; font-weight:800; color:#0f172a;">📌 ${escHtml(p.instrument)}</div>
             <div style="margin-top:3px; display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
               ${statusBadge}
+              ${estPill}
               ${p.credit ? `<span class="badge badge-blue">Credit ₹${p.credit}${maxProf ? ` (Max +₹${maxProf.toLocaleString("en-IN")})` : ""}</span>` : ""}
               ${p.oco ? `<span class="badge">${escHtml(p.oco)}</span>` : ""}
             </div>
