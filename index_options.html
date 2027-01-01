@@ -6873,10 +6873,24 @@
     let rsiFilterBlocked = false;
     let rsiFilterReason = "";
 
+    const nPct = (liveSpotMap.NIFTY && !liveSpotMap.NIFTY.disconnected) ? Number(liveSpotMap.NIFTY.pct || 0) : 0;
+    const bnPct = (liveSpotMap.BANKNIFTY && !liveSpotMap.BANKNIFTY.disconnected) ? Number(liveSpotMap.BANKNIFTY.pct || 0) : 0;
+    const sPct = (liveSpotMap.SENSEX && !liveSpotMap.SENSEX.disconnected) ? Number(liveSpotMap.SENSEX.pct || 0) : 0;
+    const liveIdxReady = liveSpotMap.NIFTY && !liveSpotMap.NIFTY.disconnected && liveSpotMap.BANKNIFTY && !liveSpotMap.BANKNIFTY.disconnected && liveSpotMap.SENSEX && !liveSpotMap.SENSEX.disconnected;
+    const bullIndexBlocked = liveIdxReady && (rawSpotObj.pct < -0.05 || (bnPct < -0.05 && sPct < -0.05));
+    const bearIndexBlocked = liveIdxReady && (rawSpotObj.pct > 0.05 || (bnPct > 0.05 && sPct > 0.05));
+    const idxSummary = `NIFTY ${rawSpotObj.pct >= 0 ? "+" : ""}${rawSpotObj.pct.toFixed(2)}% · BN ${bnPct >= 0 ? "+" : ""}${bnPct.toFixed(2)}% · SNX ${sPct >= 0 ? "+" : ""}${sPct.toFixed(2)}%`;
+
     if (rawBullTrend) {
       if (callRsiOk) {
-        signalState = "BUY_CE";
-        rsiFilterReason = `✅ RSI(14) = ${rsiVal} is inside BUY CALL window (${rsiCallMin}–${rsiCallMax})`;
+        if (stratMode === "BUY_OPT" && bullIndexBlocked) {
+          rsiFilterBlocked = true;
+          signalState = "WAIT_CONFLUENCE";
+          rsiFilterReason = `⛔ BLOCKED THETA TRAP (${idxSummary}) — Don't buy Calls while indices are red; favor Bull Put Spread or cash`;
+        } else {
+          signalState = "BUY_CE";
+          rsiFilterReason = `✅ RSI(14) = ${rsiVal} is inside BUY CALL window (${rsiCallMin}–${rsiCallMax})`;
+        }
       } else {
         rsiFilterBlocked = true;
         signalState = "WAIT_RSI_FILTER";
@@ -6886,8 +6900,14 @@
       }
     } else if (rawBearTrend) {
       if (putRsiOk) {
-        signalState = "BUY_PE";
-        rsiFilterReason = `✅ RSI(14) = ${rsiVal} is inside BUY PUT window (${rsiPutMin}–${rsiPutMax})`;
+        if (stratMode === "BUY_OPT" && bearIndexBlocked) {
+          rsiFilterBlocked = true;
+          signalState = "WAIT_CONFLUENCE";
+          rsiFilterReason = `⛔ BLOCKED THETA TRAP (${idxSummary}) — Don't buy Puts while indices are green; favor Bear Call Spread or cash`;
+        } else {
+          signalState = "BUY_PE";
+          rsiFilterReason = `✅ RSI(14) = ${rsiVal} is inside BUY PUT window (${rsiPutMin}–${rsiPutMax})`;
+        }
       } else {
         rsiFilterBlocked = true;
         signalState = "WAIT_RSI_FILTER";
@@ -6929,7 +6949,7 @@
     const tp1Prem = recSide === "BUY" ? +(entryPrem + optAtrMove * 1.5).toFixed(1) : Math.max(1, +(entryPrem - optAtrMove * 1.5).toFixed(1));
     const tp2Prem = recSide === "BUY" ? +(entryPrem + optAtrMove * 2.5).toFixed(1) : Math.max(1, +(entryPrem - optAtrMove * 2.5).toFixed(1));
 
-    let conf = signalState === "WAIT_RSI_FILTER" ? 42 : 74;
+    let conf = (signalState === "WAIT_RSI_FILTER" || signalState === "WAIT_CONFLUENCE") ? 42 : 74;
     if (!rsiFilterBlocked) conf += 12;
     if (volSurge >= 1.1) conf += 6;
     if (Math.abs(fastNow - slowNow) > atrNow * 0.15) conf += 5;
@@ -6974,6 +6994,10 @@
     } else if (signalState === "BUY_PE") {
       kpiSig.textContent = "🔴 BUY PUT (PE)";
       kpiSig.className = "kpi-val neg";
+    } else if (signalState === "WAIT_CONFLUENCE") {
+      kpiSig.textContent = "🟡 WAIT (Index Divergence)";
+      kpiSig.className = "kpi-val";
+      kpiSig.style.color = "var(--amber)";
     } else {
       kpiSig.textContent = "🟡 WAIT (RSI Filter)";
       kpiSig.className = "kpi-val";
@@ -7012,6 +7036,9 @@
     } else if (signalState === "BUY_PE") {
       hdrSig.textContent = `🔴 BUY PUT (RSI ${rsiVal} ✅)`;
       hdrSig.className = "header-signal-pill badge-red";
+    } else if (signalState === "WAIT_CONFLUENCE") {
+      hdrSig.textContent = `🟡 WAIT — Index Divergence / Theta Trap`;
+      hdrSig.className = "header-signal-pill badge-amber";
     } else {
       hdrSig.textContent = `🟡 WAIT — RSI(${rsiVal}) Filter Blocked`;
       hdrSig.className = "header-signal-pill badge-amber";

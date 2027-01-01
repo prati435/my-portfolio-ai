@@ -973,7 +973,7 @@
       } else if (p.isSell && p.slPctOfCredit < 28) {
         state = "WAIT";
         headlineTxt = `ADJUST SL BEFORE ENTERING — Current SL is too tight (${p.slPctOfCredit.toFixed(0)}% of credit).`;
-        reasonTxt = `A <28% SL gets tagged by normal intraday bounces. Widen SL to ~32% (-₹${p.noiseSafeSlRs.toLocaleString("en-IN")}) or switch to 1 Lot, or use Kotak's Spike-Proof Underlying Exit below.`;
+        reasonTxt = `A <28% SL gets tagged by normal intraday bounces. Widen SL to ~32–37% (-₹${p.noiseSafeSlRs.toLocaleString("en-IN")}, roughly +₹20 on the short leg for 1 Lot), or use an OTM spread (~180+ pts away) with Kotak's Spike-Proof Underlying Exit below.`;
       } else if (window.__piaiDailyMcpBreadth && !window.__piaiDailyMcpBreadth.isPrevEod && Number.isFinite(window.__piaiDailyMcpBreadth.adRatio) && p.bias === "BULLISH" && window.__piaiDailyMcpBreadth.adRatio < 0.75) {
         const b = window.__piaiDailyMcpBreadth;
         state = "WAIT";
