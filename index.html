@@ -1314,6 +1314,30 @@
 
   <!-- ════ TAB 1: OVERVIEW DASHBOARD ════ -->
   <div id="view-dashboard" class="tab-view">
+    <!-- 📌 LIVE OPEN POSITIONS & TODAY'S DISCIPLINE (SYNCED WITH JOURNAL · AUTO-REFRESHES DURING MARKET OPEN) -->
+    <section id="piai-main-positions-card" class="card" style="margin-bottom:12px; border:1.5px solid #93c5fd; background:var(--bg-card); border-radius:12px; padding:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+        <div style="min-width:0;">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <strong style="font-size:0.9rem; color:var(--text-main);">📌 Live Open Positions &amp; Today's Discipline</strong>
+            <span id="main-disc-score-pill" style="font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:999px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">🛡️ 0/4</span>
+            <span id="main-today-pnl-pill" style="font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:999px; background:#f8fafc; color:#334155; border:1px solid #cbd5e1;">📒 Today: ₹0</span>
+          </div>
+          <div id="main-pos-live-meta" style="font-size:0.7rem; color:var(--text-muted); margin-top:3px;">Syncs live NIFTY &amp; VIX every 30s during market hours · Private localStorage</div>
+        </div>
+        <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+          <button type="button" onclick="window.__refreshMainPositionsLive(true)" style="border:1px solid var(--border); background:var(--bg-card); color:var(--text-main); border-radius:8px; padding:4px 8px; font-size:0.7rem; font-weight:700; cursor:pointer;">🔄 Sync</button>
+          <button type="button" onclick="navigateToModule('index_journal.html')" style="border:1px solid #93c5fd; background:#eff6ff; color:#1d4ed8; border-radius:8px; padding:4px 8px; font-size:0.7rem; font-weight:700; cursor:pointer;">📒 Journal</button>
+        </div>
+      </div>
+      <div id="main-disc-quick-row" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+        <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.71rem; padding:3px 8px; border-radius:999px; background:#f8fafc; border:1px solid #e2e8f0; cursor:pointer;"><input type="checkbox" id="m-disc-lockout" onchange="window.__toggleMainDisc()"> 9:45 Lockout</label>
+        <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.71rem; padding:3px 8px; border-radius:999px; background:#f8fafc; border:1px solid #e2e8f0; cursor:pointer;"><input type="checkbox" id="m-disc-verdict" onchange="window.__toggleMainDisc()"> PIAI Verdict</label>
+        <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.71rem; padding:3px 8px; border-radius:999px; background:#f8fafc; border:1px solid #e2e8f0; cursor:pointer;"><input type="checkbox" id="m-disc-risk" onchange="window.__toggleMainDisc()"> Hedge+SL</label>
+        <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.71rem; padding:3px 8px; border-radius:999px; background:#f8fafc; border:1px solid #e2e8f0; cursor:pointer;"><input type="checkbox" id="m-disc-norevenge" onchange="window.__toggleMainDisc()"> ≤2 Trades</label>
+      </div>
+      <div id="main-open-positions-body" style="display:flex; flex-direction:column; gap:7px;"></div>
+    </section>
     <!-- ⚡ TIME-AWARE ACTIONABLE INSIGHTS COMMAND CENTER -->
     <section id="piai-actionable-now" class="card" style="margin-bottom:12px; border:1.5px solid #bfdbfe; background:var(--bg-card); border-radius:12px; padding:12px;">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
@@ -9918,5 +9942,204 @@
   else setTimeout(loadStripAd, 350);
 })();
 </script>
+
+<script>
+(function(){
+  const DISC_KEY = "piai_daily_discipline_v1";
+  const POS_KEY = "piai_active_positions_v1";
+  const LEGACY_KEY = "piai_active_booked_trade_v1";
+  const JRN_KEY = "piai_pnl_journal_v1";
+  const WORKER_KEY = "piai_cf_worker_v4";
+  let liveNifty = null;
+  let liveVix = null;
+
+  function todayIst() { return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }); }
+  function isMarketOpenIst() {
+    const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+    const d = ist.getDay(), m = ist.getHours() * 60 + ist.getMinutes();
+    return d >= 1 && d <= 5 && m >= 555 && m <= 930;
+  }
+  function esc(s) { return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+  function fmtINR(v) {
+    const n = Number(v) || 0;
+    return (n < 0 ? "-" : (n > 0 ? "+" : "")) + "₹" + Math.abs(Math.round(n)).toLocaleString("en-IN");
+  }
+  function loadPositions() {
+    let arr = [];
+    try { const a = JSON.parse(localStorage.getItem(POS_KEY) || "[]"); if (Array.isArray(a)) arr = a; } catch (_) {}
+    try {
+      const leg = JSON.parse(localStorage.getItem(LEGACY_KEY) || "null");
+      if (leg && leg.instrument && !arr.some(p => p.instrument === leg.instrument)) {
+        arr.push({ id: "pos_legacy", instrument: leg.instrument, type: "BULL_PUT", qty: 65, strike: null, credit: leg.credit || null, exitLine: null, oco: "", legs: leg.notes || "", date: leg.date || todayIst() });
+      }
+    } catch (_) {}
+    return arr;
+  }
+  function savePositions(arr) {
+    try {
+      localStorage.setItem(POS_KEY, JSON.stringify(arr));
+      if (arr.length) {
+        const p0 = arr[0];
+        localStorage.setItem(LEGACY_KEY, JSON.stringify({ instrument: p0.instrument, strategy: "Options Spread", credit: p0.credit, notes: p0.legs || p0.oco || "", date: p0.date || todayIst(), ts: Date.now() }));
+      } else localStorage.removeItem(LEGACY_KEY);
+    } catch (_) {}
+  }
+  function loadDiscMap() {
+    try { const o = JSON.parse(localStorage.getItem(DISC_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; } catch (_) { return {}; }
+  }
+
+  window.__toggleMainDisc = function() {
+    const t = todayIst();
+    const map = loadDiscMap();
+    const prev = map[t] || {};
+    const checks = {
+      lockout: !!(document.getElementById("m-disc-lockout") && document.getElementById("m-disc-lockout").checked),
+      verdict: !!(document.getElementById("m-disc-verdict") && document.getElementById("m-disc-verdict").checked),
+      risk: !!(document.getElementById("m-disc-risk") && document.getElementById("m-disc-risk").checked),
+      norevenge: !!(document.getElementById("m-disc-norevenge") && document.getElementById("m-disc-norevenge").checked)
+    };
+    map[t] = { date: t, checks, score: Object.values(checks).filter(Boolean).length, note: prev.note || "", updatedAt: Date.now() };
+    try { localStorage.setItem(DISC_KEY, JSON.stringify(map)); } catch (_) {}
+    renderMainPositionsCard();
+  };
+
+  window.__closeMainPosToJournal = function(posId) {
+    const arr = loadPositions();
+    const pos = arr.find(p => p.id === posId);
+    if (!pos) return;
+    const raw = prompt(`Realized Net P&L (₹) for "${pos.instrument}" (use - for loss):`, "");
+    if (raw === null) return;
+    const pnl = parseFloat(raw);
+    if (!Number.isFinite(pnl)) return;
+    const t = todayIst();
+    const disc = loadDiscMap()[t];
+    let trades = [];
+    try { trades = JSON.parse(localStorage.getItem(JRN_KEY) || "[]"); if (!Array.isArray(trades)) trades = []; } catch (_) {}
+    trades.push({
+      id: "tr_" + Date.now(),
+      date: t,
+      strategy: pos.type === "BULL_PUT" || pos.type === "BEAR_CALL" ? "Options Spread" : "Options Buy",
+      instrument: pos.instrument,
+      netPnl: pnl,
+      margin: 50000,
+      broker: "Kotak Neo · NRML",
+      window: new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }),
+      legs: pos.legs || pos.oco || "",
+      summary: `Closed from Main Page (${pos.credit ? "Credit ₹" + pos.credit : "open pos"}${disc ? " · Discipline " + disc.score + "/4" : ""}).`,
+      learnings: disc && disc.note ? `- ${disc.note}` : ""
+    });
+    try { localStorage.setItem(JRN_KEY, JSON.stringify(trades)); } catch (_) {}
+    savePositions(arr.filter(p => p.id !== posId));
+    renderMainPositionsCard();
+  };
+
+  function renderMainPositionsCard() {
+    const t = todayIst();
+    const rec = loadDiscMap()[t] || { checks: {}, score: 0 };
+    const ch = rec.checks || {};
+    if (document.getElementById("m-disc-lockout")) document.getElementById("m-disc-lockout").checked = !!ch.lockout;
+    if (document.getElementById("m-disc-verdict")) document.getElementById("m-disc-verdict").checked = !!ch.verdict;
+    if (document.getElementById("m-disc-risk")) document.getElementById("m-disc-risk").checked = !!ch.risk;
+    if (document.getElementById("m-disc-norevenge")) document.getElementById("m-disc-norevenge").checked = !!ch.norevenge;
+
+    const sc = rec.score || 0;
+    const sp = document.getElementById("main-disc-score-pill");
+    if (sp) {
+      sp.textContent = `🛡️ Discipline ${sc}/4`;
+      sp.style.background = sc >= 4 ? "#ecfdf5" : sc >= 2 ? "#eff6ff" : "#fef2f2";
+      sp.style.color = sc >= 4 ? "#065f46" : sc >= 2 ? "#1d4ed8" : "#991b1b";
+      sp.style.borderColor = sc >= 4 ? "#a7f3d0" : sc >= 2 ? "#bfdbfe" : "#fca5a5";
+    }
+
+    let trades = [];
+    try { trades = JSON.parse(localStorage.getItem(JRN_KEY) || "[]"); if (!Array.isArray(trades)) trades = []; } catch (_) {}
+    const todayTrades = trades.filter(x => String(x.date || "") === t);
+    const todayPnl = todayTrades.reduce((a, x) => a + (Number(x.netPnl) || 0), 0);
+    const pp = document.getElementById("main-today-pnl-pill");
+    if (pp) {
+      pp.textContent = `📒 Today: ${fmtINR(todayPnl)} (${todayTrades.length}/2)`;
+      pp.style.background = todayPnl <= -1000 ? "#fef2f2" : todayPnl >= 1250 ? "#ecfdf5" : "#f8fafc";
+      pp.style.color = todayPnl <= -1000 ? "#991b1b" : todayPnl >= 1250 ? "#065f46" : "#334155";
+      pp.style.borderColor = todayPnl <= -1000 ? "#fca5a5" : todayPnl >= 1250 ? "#a7f3d0" : "#cbd5e1";
+    }
+
+    const meta = document.getElementById("main-pos-live-meta");
+    if (meta) {
+      const mkt = isMarketOpenIst() ? "🟢 Auto-refreshing every 30s" : "⏸️ Market closed";
+      const nfTxt = liveNifty ? ` · NIFTY ${liveNifty.ltp.toLocaleString("en-IN", { maximumFractionDigits: 1 })} (${liveNifty.pct >= 0 ? "+" : ""}${liveNifty.pct.toFixed(2)}%)` : "";
+      const vxTxt = liveVix ? ` · VIX ${liveVix.ltp.toFixed(2)}` : "";
+      meta.textContent = `${mkt}${nfTxt}${vxTxt}`;
+    }
+
+    const body = document.getElementById("main-open-positions-body");
+    if (!body) return;
+    const pos = loadPositions();
+    if (!pos.length) {
+      body.innerHTML = `<div style="font-size:0.74rem; color:#64748b; padding:6px 8px; border-radius:8px; background:#f8fafc; border:1px dashed #cbd5e1;">No active F&amp;O / swing positions open. Log one in <strong>📒 Journal</strong> or <strong>⚡ 2.5% Daily</strong> and it appears live right here.</div>`;
+      return;
+    }
+    body.innerHTML = pos.map(p => {
+      const spot = liveNifty ? liveNifty.ltp : null;
+      let pillHtml = `<span style="font-size:0.68rem;font-weight:800;padding:2px 7px;border-radius:999px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;">⏳ Syncing Spot...</span>`;
+      let subLine = p.exitLine ? `Spot Exit Line: ${p.exitLine}` : "";
+      if (spot && p.strike) {
+        const isBear = p.type === "BEAR_CALL";
+        const dist = isBear ? (p.strike - spot) : (spot - p.strike);
+        const be = p.credit ? (isBear ? p.strike + p.credit : p.strike - p.credit) : null;
+        const breached = p.exitLine && (isBear ? spot >= p.exitLine : spot <= p.exitLine);
+        const near = p.exitLine && !breached && Math.abs(spot - p.exitLine) <= 35;
+        if (breached) pillHtml = `<span style="font-size:0.68rem;font-weight:800;padding:2px 7px;border-radius:999px;background:#fef2f2;color:#991b1b;border:1px solid #fca5a5;">🔴 EXIT LINE BREACHED (${p.exitLine})</span>`;
+        else if (near || dist < 60) pillHtml = `<span style="font-size:0.68rem;font-weight:800;padding:2px 7px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;">🟡 WATCH · ${Math.round(dist)} pts buffer</span>`;
+        else pillHtml = `<span style="font-size:0.68rem;font-weight:800;padding:2px 7px;border-radius:999px;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;">🟢 SAFE · +${Math.round(dist)} pts to ${p.strike}</span>`;
+        subLine = `Spot ${spot.toLocaleString("en-IN", { maximumFractionDigits: 1 })}${be ? ` · BE ${be.toFixed(1)}` : ""}${p.exitLine ? ` · Exit Line ${p.exitLine}` : ""}`;
+      }
+      return `<div style="padding:8px 10px; border-radius:9px; background:#f8fafc; border:1px solid #cbd5e1;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+          <div>
+            <div style="font-size:0.8rem; font-weight:800; color:#0f172a;">${esc(p.instrument)}</div>
+            <div style="margin-top:3px; display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
+              ${pillHtml}
+              ${p.credit ? `<span style="font-size:0.68rem;font-weight:800;padding:2px 7px;border-radius:999px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">Credit ₹${p.credit}</span>` : ""}
+              ${p.oco ? `<span style="font-size:0.68rem;font-weight:700;padding:2px 7px;border-radius:999px;background:#fff;color:#334155;border:1px solid #cbd5e1;">${esc(p.oco)}</span>` : ""}
+            </div>
+          </div>
+          <button type="button" onclick="window.__closeMainPosToJournal('${esc(p.id)}')" style="border:1px solid #059669; background:#ecfdf5; color:#065f46; border-radius:8px; padding:4px 8px; font-size:0.69rem; font-weight:800; cursor:pointer;">✕ Close → Journal</button>
+        </div>
+        ${subLine ? `<div style="margin-top:4px; font-size:0.71rem; font-weight:700; color:#334155;">${esc(subLine)}</div>` : ""}
+        ${p.legs ? `<div style="margin-top:2px; font-size:0.7rem; color:#475569;">${esc(p.legs)}</div>` : ""}
+      </div>`;
+    }).join("");
+  }
+
+  async function syncLiveNiftyForMain() {
+    let w = "";
+    try { w = (localStorage.getItem(WORKER_KEY) || "").trim().replace(/\?url=.*$/i, "").replace(/\/$/, ""); } catch (_) {}
+    if (!w) { renderMainPositionsCard(); return; }
+    const pull = async (sym) => {
+      try {
+        const r = await fetch(`${w}/?url=${encodeURIComponent(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=5d`)}`, { cache: "no-store" });
+        if (!r.ok) return null;
+        const j = await r.json();
+        const res = j?.chart?.result?.[0];
+        const cl = (res?.indicators?.quote?.[0]?.close || []).filter(x => typeof x === "number" && x > 0);
+        const ltp = Number(res?.meta?.regularMarketPrice || cl[cl.length - 1] || 0);
+        const prev = Number(cl.length >= 2 ? cl[cl.length - 2] : ltp);
+        return ltp > 0 ? { ltp, pct: prev > 0 ? ((ltp - prev) / prev) * 100 : 0 } : null;
+      } catch (_) { return null; }
+    };
+    const [nf, vx] = await Promise.all([pull("^NSEI"), pull("^INDIAVIX")]);
+    if (nf) liveNifty = nf;
+    if (vx) liveVix = vx;
+    renderMainPositionsCard();
+  }
+
+  window.__refreshMainPositionsLive = function() { syncLiveNiftyForMain(); };
+  window.addEventListener("storage", renderMainPositionsCard);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { renderMainPositionsCard(); syncLiveNiftyForMain(); });
+  else { renderMainPositionsCard(); syncLiveNiftyForMain(); }
+  setInterval(() => { if (isMarketOpenIst()) syncLiveNiftyForMain(); }, 30000);
+})();
+</script>
+
 </body>
 </html>

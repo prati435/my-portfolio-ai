@@ -1948,8 +1948,21 @@
 
   function loadActiveBookedTrade() {
     try {
+      const arr = JSON.parse(localStorage.getItem("piai_active_positions_v1") || "[]");
+      if (Array.isArray(arr) && arr.length && arr[0] && arr[0].instrument) {
+        return { instrument: arr[0].instrument, strategy: arr[0].type || "Options Spread", credit: arr[0].credit || null, notes: arr[0].legs || arr[0].oco || "", date: arr[0].date || todayIstIso() };
+      }
+    } catch (_) {}
+    try {
       const obj = JSON.parse(localStorage.getItem(PIAI_ACTIVE_TRADE_KEY) || "null");
       return obj && obj.instrument ? obj : null;
+    } catch (_) { return null; }
+  }
+  function loadTodayDisciplineScore() {
+    try {
+      const m = JSON.parse(localStorage.getItem("piai_daily_discipline_v1") || "{}");
+      const rec = m && m[todayIstIso()];
+      return rec && typeof rec.score === "number" ? rec.score : null;
     } catch (_) { return null; }
   }
 
@@ -1986,7 +1999,8 @@
     if (jp) {
       const s = jg.todayPnl < 0 ? "-" : (jg.todayPnl > 0 ? "+" : "");
       const absToday = Math.abs(Math.round(jg.todayPnl)).toLocaleString("en-IN");
-      jp.textContent = `📒 Today: ${s}₹${absToday} (${jg.todayCount} trade${jg.todayCount === 1 ? "" : "s"})${jg.lossStreak >= 2 ? " · " + jg.lossStreak + "L" : ""}`;
+      const dSc = loadTodayDisciplineScore();
+      jp.textContent = `📒 Today: ${s}₹${absToday} (${jg.todayCount})${dSc !== null ? " · 🛡️ " + dSc + "/4" : ""}${jg.lossStreak >= 2 ? " · " + jg.lossStreak + "L" : ""}`;
       if (jg.todayPnl <= -Math.abs(jg.dailySlRs || 1000)) {
         jp.style.background = "#fef2f2"; jp.style.color = "#991b1b"; jp.style.borderColor = "#fca5a5";
       } else if (jg.todayPnl >= Math.abs(jg.dailyTargetRs || 1250)) {

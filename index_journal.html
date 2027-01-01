@@ -218,6 +218,96 @@
       🔒 <strong>100% Private Local Storage:</strong> Your date-wise P&amp;L and trade notes stay strictly on this device (<code>piai_pnl_journal_v1</code>) — never uploaded to public GitHub. Use <strong>Export CSV</strong> anytime to open in Google Sheets or Excel.
     </div>
 
+    <!-- Today's Discipline & Active Open Positions (Auto-Refreshes During Market Open) -->
+    <div class="card" id="jrn-live-discipline-card" style="border:1.5px solid #93c5fd;">
+      <div class="card-hdr">
+        <div>
+          <div class="card-title">🧭 Today's Discipline &amp; Active Positions</div>
+          <div class="sub-txt" id="jrn-disc-live-meta">Auto-refreshes every 30s during market hours (09:15–15:30 IST)</div>
+        </div>
+        <div class="btn-row">
+          <span class="badge badge-blue" id="jrn-disc-score-badge">🛡️ Discipline: 0/4</span>
+          <span class="badge" id="jrn-disc-guard-badge">Checking...</span>
+          <button type="button" class="btn btn-sm" onclick="window.__refreshJournalLive(true)">🔄 Sync</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="window.__togglePosForm()">➕ Add Open Position</button>
+        </div>
+      </div>
+
+      <!-- 4-Point Daily Discipline Checklist -->
+      <div id="jrn-disc-checklist" style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-bottom:9px;">
+        <label style="display:flex; align-items:center; gap:6px; font-size:0.74rem; padding:6px 8px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; cursor:pointer;">
+          <input type="checkbox" id="disc-chk-lockout" onchange="window.__saveDisciplineState()">
+          <span>9:15–9:45 AM lockout obeyed</span>
+        </label>
+        <label style="display:flex; align-items:center; gap:6px; font-size:0.74rem; padding:6px 8px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; cursor:pointer;">
+          <input type="checkbox" id="disc-chk-verdict" onchange="window.__saveDisciplineState()">
+          <span>Followed PIAI verdict (no chasing)</span>
+        </label>
+        <label style="display:flex; align-items:center; gap:6px; font-size:0.74rem; padding:6px 8px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; cursor:pointer;">
+          <input type="checkbox" id="disc-chk-risk" onchange="window.__saveDisciplineState()">
+          <span>Defined risk (1 Lot · Hedge · OCO SL)</span>
+        </label>
+        <label style="display:flex; align-items:center; gap:6px; font-size:0.74rem; padding:6px 8px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; cursor:pointer;">
+          <input type="checkbox" id="disc-chk-norevenge" onchange="window.__saveDisciplineState()">
+          <span>Zero revenge / ≤ 2 trades today</span>
+        </label>
+      </div>
+      <div style="display:flex; gap:6px; margin-bottom:10px;">
+        <input type="text" id="disc-note" style="flex:1; padding:6px 9px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.75rem;" placeholder="Today's discipline note (auto-saved privately on this device)..." onchange="window.__saveDisciplineState()">
+        <button type="button" class="btn btn-sm" onclick="window.__saveDisciplineState(true)">💾 Save</button>
+      </div>
+
+      <!-- Collapsible Add Open Position Form -->
+      <div id="jrn-pos-form-wrap" style="display:none; padding:10px; border-radius:10px; background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:10px;">
+        <div class="form-grid" style="margin-bottom:8px;">
+          <div class="field full">
+            <label for="pos-inst">Instrument / Spread Name</label>
+            <input type="text" id="pos-inst" placeholder="e.g. NIFTY 05 JAN 27 25100/24800 PE Bull Put Spread">
+          </div>
+          <div class="field">
+            <label for="pos-type">Bias / Type</label>
+            <select id="pos-type">
+              <option value="BULL_PUT">Bull Put Spread (Credit)</option>
+              <option value="BEAR_CALL">Bear Call Spread (Credit)</option>
+              <option value="LONG">Long Option / Equity</option>
+              <option value="SHORT">Short Option / Equity</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pos-qty">Qty (e.g. 65)</label>
+            <input type="number" id="pos-qty" value="65" step="1">
+          </div>
+          <div class="field">
+            <label for="pos-strike">Short / Key Strike</label>
+            <input type="number" id="pos-strike" placeholder="e.g. 25100" step="50">
+          </div>
+          <div class="field">
+            <label for="pos-credit">Net Credit / Entry (₹/sh)</label>
+            <input type="number" id="pos-credit" placeholder="e.g. 43.75" step="0.05">
+          </div>
+          <div class="field">
+            <label for="pos-exit-line">Spot Exit Line (Invalidation)</label>
+            <input type="number" id="pos-exit-line" placeholder="e.g. 25156" step="1">
+          </div>
+          <div class="field">
+            <label for="pos-oco">OCO Target / SL (Short Leg)</label>
+            <input type="text" id="pos-oco" placeholder="e.g. Tgt 32.50 / SL 74.00">
+          </div>
+          <div class="field full">
+            <label for="pos-legs">Legs / Notes</label>
+            <input type="text" id="pos-legs" placeholder="e.g. SELL 65x 25100 PE @54.05 | BUY 65x 24800 PE @10.30">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.__saveOpenPosition()">💾 Save Active Position</button>
+          <button type="button" class="btn btn-sm" onclick="window.__togglePosForm(false)">Cancel</button>
+        </div>
+      </div>
+
+      <!-- Active Open Positions Live List -->
+      <div id="jrn-open-positions-list"></div>
+    </div>
+
     <!-- KPI Summary -->
     <div class="card">
       <div class="card-hdr">
@@ -759,10 +849,266 @@
     setPill("jrn-idx-sensex", "SENSEX", sx, false);
     setPill("jrn-idx-banknifty", "BANK NIFTY", bn, false);
     setPill("jrn-idx-vix", "INDIA VIX", vx, true);
+    if (nf && nf.ltp > 0) window.__jrnLiveNifty = nf;
+    if (vx && vx.ltp > 0) window.__jrnLiveVix = vx;
+    renderDisciplineAndPositions();
   }
 
+  // ── Discipline & Active Open Positions Logic (Private localStorage) ──
+  const DISC_KEY = "piai_daily_discipline_v1";
+  const POS_KEY = "piai_active_positions_v1";
+  const LEGACY_ACTIVE_KEY = "piai_active_booked_trade_v1";
+
+  function getTodayIst() {
+    return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  }
+  function isMarketOpenNowIst() {
+    const now = new Date();
+    const ist = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+    const d = ist.getDay();
+    const mins = ist.getHours() * 60 + ist.getMinutes();
+    return d >= 1 && d <= 5 && mins >= (9 * 60 + 15) && mins <= (15 * 60 + 30);
+  }
+  function loadDisciplineMap() {
+    try { const o = JSON.parse(localStorage.getItem(DISC_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; } catch (_) { return {}; }
+  }
+  function loadActivePositions() {
+    let arr = [];
+    try { const a = JSON.parse(localStorage.getItem(POS_KEY) || "[]"); if (Array.isArray(a)) arr = a; } catch (_) {}
+    // Merge legacy single active trade if not already in array
+    try {
+      const leg = JSON.parse(localStorage.getItem(LEGACY_ACTIVE_KEY) || "null");
+      if (leg && leg.instrument && !arr.some(p => p.instrument === leg.instrument)) {
+        arr.push({
+          id: "pos_legacy",
+          instrument: leg.instrument,
+          type: "BULL_PUT",
+          qty: 65,
+          strike: null,
+          credit: leg.credit || null,
+          exitLine: null,
+          oco: "",
+          legs: leg.notes || "",
+          date: leg.date || getTodayIst()
+        });
+      }
+    } catch (_) {}
+    return arr;
+  }
+  function saveActivePositions(arr) {
+    try {
+      localStorage.setItem(POS_KEY, JSON.stringify(arr));
+      if (arr.length > 0) {
+        const p0 = arr[0];
+        localStorage.setItem(LEGACY_ACTIVE_KEY, JSON.stringify({
+          instrument: p0.instrument,
+          strategy: "Options Spread",
+          credit: p0.credit,
+          notes: p0.legs || p0.oco || "",
+          date: p0.date || getTodayIst(),
+          ts: Date.now()
+        }));
+      } else {
+        localStorage.removeItem(LEGACY_ACTIVE_KEY);
+      }
+    } catch (_) {}
+  }
+
+  window.__saveDisciplineState = function(showMsg) {
+    const today = getTodayIst();
+    const map = loadDisciplineMap();
+    const checks = {
+      lockout: !!($("disc-chk-lockout") && $("disc-chk-lockout").checked),
+      verdict: !!($("disc-chk-verdict") && $("disc-chk-verdict").checked),
+      risk: !!($("disc-chk-risk") && $("disc-chk-risk").checked),
+      norevenge: !!($("disc-chk-norevenge") && $("disc-chk-norevenge").checked)
+    };
+    const score = Object.values(checks).filter(Boolean).length;
+    map[today] = {
+      date: today,
+      checks,
+      score,
+      note: ($("disc-note") ? $("disc-note").value.trim() : ""),
+      updatedAt: Date.now()
+    };
+    try { localStorage.setItem(DISC_KEY, JSON.stringify(map)); } catch (_) {}
+    renderDisciplineAndPositions();
+    if (showMsg) showToast(`Saved Today's Discipline (${score}/4)`);
+  };
+
+  window.__togglePosForm = function(force) {
+    const w = $("jrn-pos-form-wrap");
+    if (!w) return;
+    const show = typeof force === "boolean" ? force : (w.style.display === "none");
+    w.style.display = show ? "block" : "none";
+  };
+
+  window.__saveOpenPosition = function() {
+    const inst = ($("pos-inst") ? $("pos-inst").value.trim() : "");
+    if (!inst) { showToast("Enter instrument / spread name"); return; }
+    const arr = loadActivePositions();
+    arr.unshift({
+      id: "pos_" + Date.now(),
+      instrument: inst,
+      type: ($("pos-type") ? $("pos-type").value : "BULL_PUT"),
+      qty: parseInt(($("pos-qty") ? $("pos-qty").value : "65"), 10) || 65,
+      strike: parseFloat(($("pos-strike") ? $("pos-strike").value : "")) || null,
+      credit: parseFloat(($("pos-credit") ? $("pos-credit").value : "")) || null,
+      exitLine: parseFloat(($("pos-exit-line") ? $("pos-exit-line").value : "")) || null,
+      oco: ($("pos-oco") ? $("pos-oco").value.trim() : ""),
+      legs: ($("pos-legs") ? $("pos-legs").value.trim() : ""),
+      date: getTodayIst()
+    });
+    saveActivePositions(arr);
+    ["pos-inst", "pos-strike", "pos-credit", "pos-exit-line", "pos-oco", "pos-legs"].forEach(id => { if ($(id)) $(id).value = ""; });
+    window.__togglePosForm(false);
+    renderDisciplineAndPositions();
+    showToast("Active position saved — synced to Main Page & Daily Desk");
+  };
+
+  window.__closeOpenPosToJournal = function(posId) {
+    const arr = loadActivePositions();
+    const pos = arr.find(p => p.id === posId);
+    if (!pos) return;
+    const raw = prompt(`Realized Net P&L (₹) for "${pos.instrument}" (use - for loss):`, "");
+    if (raw === null) return;
+    const pnl = parseFloat(raw);
+    if (!Number.isFinite(pnl)) { showToast("Enter a valid number"); return; }
+    const today = getTodayIst();
+    const disc = loadDisciplineMap()[today];
+    const discTag = disc ? `Discipline ${disc.score}/4` : "Discipline unlogged";
+    const trades = loadTrades();
+    trades.push({
+      id: "tr_" + Date.now(),
+      date: today,
+      strategy: pos.type === "BULL_PUT" || pos.type === "BEAR_CALL" ? "Options Spread" : "Options Buy",
+      instrument: pos.instrument,
+      netPnl: pnl,
+      margin: 50000,
+      broker: "Kotak Neo · NRML",
+      window: new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }),
+      legs: pos.legs || pos.oco || "",
+      summary: `Closed active position (${pos.credit ? "Credit ₹" + pos.credit : "no credit"} · ${discTag}).`,
+      learnings: disc && disc.note ? `- ${disc.note}` : ""
+    });
+    saveTrades(trades);
+    saveActivePositions(arr.filter(p => p.id !== posId));
+    renderAll();
+    renderDisciplineAndPositions();
+    showToast(`Closed & logged ${fmtINR(pnl)} to Journal`);
+  };
+
+  window.__removeOpenPos = function(posId) {
+    const arr = loadActivePositions().filter(p => p.id !== posId);
+    saveActivePositions(arr);
+    renderDisciplineAndPositions();
+    showToast("Removed active position");
+  };
+
+  function renderDisciplineAndPositions() {
+    const today = getTodayIst();
+    const map = loadDisciplineMap();
+    const rec = map[today] || { checks: { lockout: false, verdict: false, risk: false, norevenge: false }, score: 0, note: "" };
+    if ($("disc-chk-lockout")) $("disc-chk-lockout").checked = !!rec.checks.lockout;
+    if ($("disc-chk-verdict")) $("disc-chk-verdict").checked = !!rec.checks.verdict;
+    if ($("disc-chk-risk")) $("disc-chk-risk").checked = !!rec.checks.risk;
+    if ($("disc-chk-norevenge")) $("disc-chk-norevenge").checked = !!rec.checks.norevenge;
+    if ($("disc-note") && document.activeElement !== $("disc-note")) $("disc-note").value = rec.note || "";
+
+    const score = rec.score || 0;
+    const sb = $("jrn-disc-score-badge");
+    if (sb) {
+      sb.textContent = `🛡️ Discipline: ${score}/4`;
+      sb.className = "badge " + (score >= 4 ? "badge-green" : score >= 2 ? "badge-blue" : "badge-red");
+    }
+
+    const allTrades = loadTrades();
+    const todayTrades = allTrades.filter(t => String(t.date || "") === today);
+    const todayPnl = todayTrades.reduce((a, t) => a + (Number(t.netPnl) || 0), 0);
+    const posList = loadActivePositions();
+    const gb = $("jrn-disc-guard-badge");
+    if (gb) {
+      if (todayPnl <= -1000) {
+        gb.textContent = `🔴 SL Hit Today (${fmtINR(todayPnl)}) — Stop Trading`;
+        gb.className = "badge badge-red";
+      } else if (posList.length > 0) {
+        gb.textContent = `📌 ${posList.length} Open · Today ${fmtINR(todayPnl)}`;
+        gb.className = "badge badge-blue";
+      } else if (todayPnl >= 1250) {
+        gb.textContent = `🟢 Target Hit (${fmtINR(todayPnl)})`;
+        gb.className = "badge badge-green";
+      } else {
+        gb.textContent = `Today: ${fmtINR(todayPnl)} (${todayTrades.length}/2 trades)`;
+        gb.className = "badge";
+      }
+    }
+
+    const nf = window.__jrnLiveNifty;
+    const vx = window.__jrnLiveVix;
+    const meta = $("jrn-disc-live-meta");
+    if (meta) {
+      const mktTxt = isMarketOpenNowIst() ? "🟢 Live Auto-Refresh (30s)" : "⏸️ Market Closed";
+      const spotTxt = nf ? ` · NIFTY ${nf.ltp.toLocaleString("en-IN", { maximumFractionDigits: 1 })} (${nf.pct >= 0 ? "+" : ""}${nf.pct.toFixed(2)}%)` : "";
+      const vixTxt = vx ? ` · VIX ${vx.ltp.toFixed(2)}` : "";
+      meta.textContent = `${mktTxt}${spotTxt}${vixTxt}`;
+    }
+
+    const wrap = $("jrn-open-positions-list");
+    if (!wrap) return;
+    if (!posList.length) {
+      wrap.innerHTML = `<div style="font-size:0.74rem; color:#64748b; padding:6px 2px;">No active open positions logged. Tap <strong>➕ Add Open Position</strong> to track live spot buffers here and on the Main Page.</div>`;
+      return;
+    }
+    wrap.innerHTML = posList.map(p => {
+      const spot = nf ? nf.ltp : null;
+      let statusBadge = `<span class="badge">⏳ Syncing Spot...</span>`;
+      let bufferLine = "";
+      if (spot && p.strike) {
+        const isBear = p.type === "BEAR_CALL";
+        const dist = isBear ? (p.strike - spot) : (spot - p.strike);
+        const be = p.credit ? (isBear ? p.strike + p.credit : p.strike - p.credit) : null;
+        const exitBreached = p.exitLine && (isBear ? spot >= p.exitLine : spot <= p.exitLine);
+        const nearExit = p.exitLine && !exitBreached && Math.abs(spot - p.exitLine) <= 35;
+        if (exitBreached) statusBadge = `<span class="badge badge-red">🔴 EXIT LINE BREACHED (${p.exitLine})</span>`;
+        else if (nearExit || dist < 60) statusBadge = `<span class="badge" style="background:#fef3c7;color:#92400e;border-color:#fcd34d;">🟡 WATCH — Buffer ${Math.round(dist)} pts</span>`;
+        else statusBadge = `<span class="badge badge-green">🟢 SAFE — +${Math.round(dist)} pts to ${p.strike}</span>`;
+        bufferLine = `Spot ${spot.toLocaleString("en-IN", { maximumFractionDigits: 1 })}${be ? ` · Breakeven ${be.toFixed(1)}` : ""}${p.exitLine ? ` · Exit Line ${p.exitLine}` : ""}`;
+      } else if (p.exitLine) {
+        bufferLine = `Spot Exit Line: ${p.exitLine}`;
+      }
+      const maxProf = (p.credit && p.qty) ? Math.round(p.credit * p.qty) : null;
+      return `<div style="padding:9px 11px; border-radius:10px; background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:7px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+          <div>
+            <div style="font-size:0.82rem; font-weight:800; color:#0f172a;">📌 ${escHtml(p.instrument)}</div>
+            <div style="margin-top:3px; display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
+              ${statusBadge}
+              ${p.credit ? `<span class="badge badge-blue">Credit ₹${p.credit}${maxProf ? ` (Max +₹${maxProf.toLocaleString("en-IN")})` : ""}</span>` : ""}
+              ${p.oco ? `<span class="badge">${escHtml(p.oco)}</span>` : ""}
+            </div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm btn-green" onclick="window.__closeOpenPosToJournal('${escHtml(p.id)}')">✕ Close → Log P&amp;L</button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="window.__removeOpenPos('${escHtml(p.id)}')">🗑️</button>
+          </div>
+        </div>
+        ${bufferLine ? `<div style="margin-top:5px; font-size:0.72rem; font-weight:700; color:#334155;">${escHtml(bufferLine)}</div>` : ""}
+        ${p.legs ? `<div style="margin-top:3px; font-size:0.71rem; color:#475569;">${escHtml(p.legs)}</div>` : ""}
+      </div>`;
+    }).join("");
+  }
+
+  window.__refreshJournalLive = function(manual) {
+    loadIndices();
+    if (manual) showToast("Refreshed live NIFTY, VIX & Discipline");
+  };
+
   renderAll();
+  renderDisciplineAndPositions();
   loadIndices();
+  setInterval(() => {
+    if (isMarketOpenNowIst()) loadIndices();
+  }, 30000);
 })();
 </script>
 
