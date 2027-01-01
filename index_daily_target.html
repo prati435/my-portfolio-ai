@@ -339,12 +339,57 @@
           <span id="verdict-freshness" style="font-size:0.74rem; font-weight:700; color:#991b1b;">Waiting for live Cloudflare Worker feed</span>
           <span id="verdict-vix-pill" style="font-size:0.72rem; font-weight:800; padding:3px 9px; border-radius:999px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;">VIX: Syncing...</span>
           <span id="verdict-breadth-pill" style="font-size:0.72rem; font-weight:800; padding:3px 9px; border-radius:999px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;">🏛️ A/D: Syncing...</span>
+          <span id="verdict-journal-pill" onclick="toggleJournalDrawer()" style="cursor:pointer; font-size:0.72rem; font-weight:800; padding:3px 9px; border-radius:999px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">📒 Journal: --</span>
+          <span id="verdict-active-pill" onclick="toggleJournalDrawer()" style="display:none; cursor:pointer; font-size:0.72rem; font-weight:800; padding:3px 9px; border-radius:999px; background:#fef3c7; color:#92400e; border:1px solid #fcd34d;">📌 Open: --</span>
         </div>
         <button type="button" class="btn btn-primary" style="padding:5px 11px; font-size:0.74rem;" onclick="syncDailyLiveSpot(true)">🔄 Sync Live Now</button>
       </div>
       <div id="verdict-headline" style="font-size:0.88rem; font-weight:800; color:#0f172a; margin-bottom:4px;">Execution locked until live index spot is verified.</div>
       <div id="verdict-reason" style="font-size:0.76rem; color:#334155; line-height:1.45;"></div>
       <div id="foolproof-steps-box" style="margin-top:10px; padding:10px 12px; border-radius:10px; background:#ffffff; border:1px solid #cbd5e1; font-size:0.76rem; color:#0f172a; line-height:1.55;"></div>
+      <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <button type="button" class="btn" style="padding:4px 10px; font-size:0.72rem; background:#ffffff; border:1px solid #cbd5e1; color:#0f172a;" onclick="toggleJournalDrawer()">📝 Book / Log Trade (Adjusts Verdict)</button>
+        <a href="index_journal.html" style="font-size:0.72rem; font-weight:700; color:#2563eb; text-decoration:none;">Open Full Journal →</a>
+      </div>
+      <div id="daily-journal-drawer" style="display:none; margin-top:8px; padding:10px 12px; border-radius:10px; background:#f8fafc; border:1px solid #cbd5e1;">
+        <div id="daily-active-trade-box" style="display:none; margin-bottom:8px; padding:8px 10px; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; font-size:0.74rem; color:#78350f;"></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+          <div>
+            <label style="display:block; font-size:0.68rem; font-weight:700; color:#475569; margin-bottom:2px;">Entry Type</label>
+            <select id="jd-mode" class="inp-field" style="padding:6px 8px; font-size:0.74rem;" onchange="updateJournalDrawerLabels()">
+              <option value="OPEN">📌 Active Open Trade (Still Running)</option>
+              <option value="CLOSED">✅ Closed / Booked Realized P&amp;L</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block; font-size:0.68rem; font-weight:700; color:#475569; margin-bottom:2px;">Strategy</label>
+            <select id="jd-strategy" class="inp-field" style="padding:6px 8px; font-size:0.74rem;">
+              <option value="Options Spread">Options Spread</option>
+              <option value="Options Buy">Options Buy</option>
+              <option value="Options Sell">Options Sell</option>
+              <option value="Equity Swing">Equity Swing</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:8px; margin-bottom:8px;">
+          <div>
+            <label style="display:block; font-size:0.68rem; font-weight:700; color:#475569; margin-bottom:2px;">Instrument / Strikes</label>
+            <input type="text" id="jd-inst" class="inp-field" style="padding:6px 8px; font-size:0.74rem;" placeholder="e.g. NIFTY 05 JAN 25100/24800 PE">
+          </div>
+          <div>
+            <label id="jd-val-lbl" style="display:block; font-size:0.68rem; font-weight:700; color:#475569; margin-bottom:2px;">Net Credit (₹/sh)</label>
+            <input type="number" id="jd-val" class="inp-field" style="padding:6px 8px; font-size:0.74rem;" step="0.05" placeholder="e.g. 43.75">
+          </div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <label style="display:block; font-size:0.68rem; font-weight:700; color:#475569; margin-bottom:2px;">Notes / Legs (optional)</label>
+          <input type="text" id="jd-notes" class="inp-field" style="padding:6px 8px; font-size:0.74rem;" placeholder="e.g. SELL 65x 25100 PE @54.05 | BUY 65x 24800 PE @10.30">
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" style="padding:5px 11px; font-size:0.73rem;" onclick="saveQuickJournalEntry()">💾 Save &amp; Refresh Verdict</button>
+          <button type="button" class="btn" style="padding:5px 10px; font-size:0.73rem;" onclick="toggleJournalDrawer()">Close</button>
+        </div>
+      </div>
     </section>
 
     <div id="risk-reality-banner" class="alert-strip" style="background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46;"></div>
@@ -989,6 +1034,29 @@
         headlineTxt = `READY TO ENTER — ${p.idx} ${p.spot.toLocaleString("en-IN")} (${p.bias} · Live Verified).`;
         reasonTxt = lastLiveTrendNote || "Live trend aligned, noise-safe OTM strikes selected, and risk capped.";
       }
+
+      // ── Journal-Aware Conscious Verdict Override ──
+      const jg = getPiaiJournalGuard(p.netTargetRs, p.netSlRs);
+      if (jg.activeTrade) {
+        if (state === "GO") state = "WAIT";
+        headlineTxt = `ACTIVE POSITION OPEN — ${jg.activeTrade.instrument}${jg.activeTrade.credit ? " (Credit ₹" + jg.activeTrade.credit + ")" : ""}.`;
+        reasonTxt = `Manage your open trade first instead of stacking a second spread. ${jg.activeTrade.notes || ""} ${reasonTxt ? "· Market: " + reasonTxt : ""}`.trim();
+      } else if (jg.todayPnl <= -Math.abs(p.netSlRs)) {
+        state = "NO_TRADE";
+        headlineTxt = `JOURNAL LOCK — Daily SL Hit Today (${jg.todayPnl < 0 ? "-" : "+"}₹${Math.abs(jg.todayPnl).toLocaleString("en-IN")}).`;
+        reasonTxt = `You already hit your hard stop (-₹${Math.abs(p.netSlRs).toLocaleString("en-IN")}) across ${jg.todayCount} booked trade${jg.todayCount === 1 ? "" : "s"} today. Close the broker app — no revenge trading.`;
+      } else if (jg.todayPnl >= Math.abs(p.netTargetRs)) {
+        state = "WAIT";
+        headlineTxt = `DAILY TARGET HIT — Protect +₹${Math.round(jg.todayPnl).toLocaleString("en-IN")} Booked Today.`;
+        reasonTxt = `You already hit your daily target (+₹${Math.abs(p.netTargetRs).toLocaleString("en-IN")}). Lock in the green day and step away unless a rare A+ setup appears.`;
+      } else if (jg.todayCount >= 2) {
+        if (state === "GO") state = "WAIT";
+        headlineTxt = `OVERTRADING GUARD — ${jg.todayCount} trades already booked today (Net ${jg.todayPnl < 0 ? "-" : "+"}₹${Math.abs(Math.round(jg.todayPnl)).toLocaleString("en-IN")}).`;
+        reasonTxt = "Hard cap of 2 trades per day prevents midday chop bleed. Protect your capital and review your Journal tomorrow.";
+      } else if (jg.lossStreak >= 2 && reasonTxt && !reasonTxt.includes("Journal:")) {
+        reasonTxt += ` · 📒 Journal: ${jg.lossStreak}L streak — stick strictly to 1 Lot and wait for A+ confirmation.`;
+      }
+      updateJournalPillsUI(jg);
       window.__lastDailyVerdictPayload = p;
 
       if (state === "GO") {
@@ -1862,6 +1930,177 @@
     if (el && sc && Number(sc) >= 25000) { el.value = sc; if (typeof recalcDailyPlan === "function") recalcDailyPlan(); }
   } catch (_) {}
 })();
+
+  // ── Journal-Aware Conscious Verdict Helpers (100% Private localStorage) ──
+  const PIAI_JOURNAL_KEY = "piai_pnl_journal_v1";
+  const PIAI_ACTIVE_TRADE_KEY = "piai_active_booked_trade_v1";
+
+  function todayIstIso() {
+    return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  }
+
+  function loadJournalTradesSafe() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(PIAI_JOURNAL_KEY) || "[]");
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+
+  function loadActiveBookedTrade() {
+    try {
+      const obj = JSON.parse(localStorage.getItem(PIAI_ACTIVE_TRADE_KEY) || "null");
+      return obj && obj.instrument ? obj : null;
+    } catch (_) { return null; }
+  }
+
+  function getPiaiJournalGuard(dailyTargetRs, dailySlRs) {
+    const trades = loadJournalTradesSafe();
+    const today = todayIstIso();
+    const todayTrades = trades.filter(t => String(t.date || "") === today);
+    const todayPnl = todayTrades.reduce((a, t) => a + (Number(t.netPnl) || 0), 0);
+    const todayCount = todayTrades.length;
+
+    const sortedDesc = [...trades].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    let lossStreak = 0;
+    for (const t of sortedDesc) {
+      const pnl = Number(t.netPnl) || 0;
+      if (pnl < 0) lossStreak++;
+      else if (pnl > 0) break;
+    }
+    const ym = today.slice(0, 7);
+    const mtdPnl = trades.filter(t => String(t.date || "").startsWith(ym)).reduce((a, t) => a + (Number(t.netPnl) || 0), 0);
+    return {
+      today,
+      todayCount,
+      todayPnl: Math.round(todayPnl * 100) / 100,
+      mtdPnl: Math.round(mtdPnl * 100) / 100,
+      lossStreak,
+      dailyTargetRs,
+      dailySlRs,
+      activeTrade: loadActiveBookedTrade()
+    };
+  }
+
+  function updateJournalPillsUI(jg) {
+    const jp = document.getElementById("verdict-journal-pill");
+    if (jp) {
+      const s = jg.todayPnl < 0 ? "-" : (jg.todayPnl > 0 ? "+" : "");
+      const absToday = Math.abs(Math.round(jg.todayPnl)).toLocaleString("en-IN");
+      jp.textContent = `📒 Today: ${s}₹${absToday} (${jg.todayCount} trade${jg.todayCount === 1 ? "" : "s"})${jg.lossStreak >= 2 ? " · " + jg.lossStreak + "L" : ""}`;
+      if (jg.todayPnl <= -Math.abs(jg.dailySlRs || 1000)) {
+        jp.style.background = "#fef2f2"; jp.style.color = "#991b1b"; jp.style.borderColor = "#fca5a5";
+      } else if (jg.todayPnl >= Math.abs(jg.dailyTargetRs || 1250)) {
+        jp.style.background = "#ecfdf5"; jp.style.color = "#065f46"; jp.style.borderColor = "#a7f3d0";
+      } else {
+        jp.style.background = "#eff6ff"; jp.style.color = "#1d4ed8"; jp.style.borderColor = "#bfdbfe";
+      }
+    }
+    const ap = document.getElementById("verdict-active-pill");
+    const abox = document.getElementById("daily-active-trade-box");
+    if (jg.activeTrade) {
+      if (ap) {
+        ap.style.display = "inline-block";
+        ap.textContent = `📌 Open: ${jg.activeTrade.instrument.slice(0, 26)}`;
+      }
+      if (abox) {
+        abox.style.display = "block";
+        abox.innerHTML = `<strong>📌 Active Booked Trade:</strong> ${jg.activeTrade.instrument}${jg.activeTrade.credit ? ` · Net Credit ₹${jg.activeTrade.credit}` : ""}${jg.activeTrade.notes ? ` · ${jg.activeTrade.notes}` : ""} <button type="button" class="btn" style="padding:2px 8px; font-size:0.69rem; margin-left:6px; background:#fff; border:1px solid #d97706; color:#92400e;" onclick="closeActiveTradeToJournal()">✕ Close → Log P&amp;L</button>`;
+      }
+    } else {
+      if (ap) ap.style.display = "none";
+      if (abox) abox.style.display = "none";
+    }
+  }
+
+  window.toggleJournalDrawer = function() {
+    const d = document.getElementById("daily-journal-drawer");
+    if (!d) return;
+    d.style.display = d.style.display === "none" ? "block" : "none";
+    if (d.style.display === "block") updateJournalDrawerLabels();
+  };
+
+  window.updateJournalDrawerLabels = function() {
+    const mode = (document.getElementById("jd-mode") || {}).value || "OPEN";
+    const lbl = document.getElementById("jd-val-lbl");
+    const inp = document.getElementById("jd-val");
+    if (lbl) lbl.textContent = mode === "OPEN" ? "Net Credit / Entry (₹/sh)" : "Realized Net P&L (₹)";
+    if (inp) inp.placeholder = mode === "OPEN" ? "e.g. 43.75" : "e.g. 604.50 or -1066";
+  };
+
+  window.saveQuickJournalEntry = function() {
+    const mode = (document.getElementById("jd-mode") || {}).value || "OPEN";
+    const strategy = (document.getElementById("jd-strategy") || {}).value || "Options Spread";
+    const instrument = ((document.getElementById("jd-inst") || {}).value || "").trim();
+    const val = parseFloat((document.getElementById("jd-val") || {}).value);
+    const notes = ((document.getElementById("jd-notes") || {}).value || "").trim();
+    if (!instrument) { alert("Enter the instrument / strikes first."); return; }
+
+    if (mode === "OPEN") {
+      try {
+        localStorage.setItem(PIAI_ACTIVE_TRADE_KEY, JSON.stringify({
+          instrument,
+          strategy,
+          credit: Number.isFinite(val) ? val : null,
+          notes,
+          date: todayIstIso(),
+          ts: Date.now()
+        }));
+      } catch (_) {}
+    } else {
+      if (!Number.isFinite(val)) { alert("Enter the realized net P&L amount (use - for loss)."); return; }
+      const all = loadJournalTradesSafe();
+      all.push({
+        id: "tr_" + Date.now(),
+        date: todayIstIso(),
+        strategy,
+        instrument,
+        netPnl: val,
+        margin: parseFloat((document.getElementById("in-cap") || {}).value) || 50000,
+        broker: "Kotak Neo · NRML",
+        window: new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }),
+        legs: notes,
+        summary: notes || "Booked from PIAI 2.5% Daily Desk.",
+        learnings: ""
+      });
+      try {
+        localStorage.setItem(PIAI_JOURNAL_KEY, JSON.stringify(all));
+        localStorage.removeItem(PIAI_ACTIVE_TRADE_KEY);
+      } catch (_) {}
+    }
+    if (document.getElementById("jd-inst")) document.getElementById("jd-inst").value = "";
+    if (document.getElementById("jd-val")) document.getElementById("jd-val").value = "";
+    if (document.getElementById("jd-notes")) document.getElementById("jd-notes").value = "";
+    if (typeof recalcDailyPlan === "function") recalcDailyPlan();
+  };
+
+  window.closeActiveTradeToJournal = function() {
+    const act = loadActiveBookedTrade();
+    if (!act) return;
+    const raw = prompt(`Realized Net P&L (₹) for "${act.instrument}" (use - for loss, e.g. 604.5 or -1000):`, "");
+    if (raw === null) return;
+    const pnl = parseFloat(raw);
+    if (!Number.isFinite(pnl)) { alert("Please enter a valid number."); return; }
+    const all = loadJournalTradesSafe();
+    all.push({
+      id: "tr_" + Date.now(),
+      date: todayIstIso(),
+      strategy: act.strategy || "Options Spread",
+      instrument: act.instrument,
+      netPnl: pnl,
+      margin: parseFloat((document.getElementById("in-cap") || {}).value) || 50000,
+      broker: "Kotak Neo · NRML",
+      window: "Closed via Daily Desk",
+      legs: act.notes || "",
+      summary: `Closed active position (${act.credit ? "Credit ₹" + act.credit : "no credit logged"}).`,
+      learnings: ""
+    });
+    try {
+      localStorage.setItem(PIAI_JOURNAL_KEY, JSON.stringify(all));
+      localStorage.removeItem(PIAI_ACTIVE_TRADE_KEY);
+    } catch (_) {}
+    if (typeof recalcDailyPlan === "function") recalcDailyPlan();
+  };
+
 </script>
 </body>
 </html>

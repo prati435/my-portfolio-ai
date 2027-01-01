@@ -6921,6 +6921,22 @@
       rsiFilterReason = `⏸️ EMA(${fastLen}) & Supertrend are mixed (RSI(14) = ${rsiVal}) — waiting for trend alignment`;
     }
 
+    // ── Journal-Aware Conscious Guard (reads private localStorage) ──
+    try {
+      const todayIso = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+      const jList = JSON.parse(localStorage.getItem("piai_pnl_journal_v1") || "[]");
+      const todayTrades = Array.isArray(jList) ? jList.filter(t => String(t.date || "") === todayIso) : [];
+      const todayPnl = todayTrades.reduce((a, t) => a + (Number(t.netPnl) || 0), 0);
+      const activeBooked = JSON.parse(localStorage.getItem("piai_active_booked_trade_v1") || "null");
+      if (todayPnl <= -1000) {
+        rsiFilterBlocked = true;
+        signalState = "LOCK_JOURNAL_SL";
+        rsiFilterReason = `🔴 JOURNAL LOCK: Today's booked P&L is -₹${Math.abs(Math.round(todayPnl)).toLocaleString("en-IN")} (Daily SL hit) — step away`;
+      } else if (activeBooked && activeBooked.instrument) {
+        rsiFilterReason += ` · 📌 Active booked trade open: ${activeBooked.instrument}`;
+      }
+    } catch (_) {}
+
     const rsiBadge = document.getElementById("lbl-rsi-filter-status");
     if (rsiBadge) {
       rsiBadge.textContent = rsiFilterReason;
@@ -6994,6 +7010,9 @@
     } else if (signalState === "BUY_PE") {
       kpiSig.textContent = "🔴 BUY PUT (PE)";
       kpiSig.className = "kpi-val neg";
+    } else if (signalState === "LOCK_JOURNAL_SL") {
+      kpiSig.textContent = "🔴 LOCKED (Journal SL Hit)";
+      kpiSig.className = "kpi-val neg";
     } else if (signalState === "WAIT_CONFLUENCE") {
       kpiSig.textContent = "🟡 WAIT (Index Divergence)";
       kpiSig.className = "kpi-val";
@@ -7035,6 +7054,9 @@
       hdrSig.className = "header-signal-pill badge-emerald";
     } else if (signalState === "BUY_PE") {
       hdrSig.textContent = `🔴 BUY PUT (RSI ${rsiVal} ✅)`;
+      hdrSig.className = "header-signal-pill badge-red";
+    } else if (signalState === "LOCK_JOURNAL_SL") {
+      hdrSig.textContent = `🔴 LOCKED — Daily SL Hit (Journal)`;
       hdrSig.className = "header-signal-pill badge-red";
     } else if (signalState === "WAIT_CONFLUENCE") {
       hdrSig.textContent = `🟡 WAIT — Index Divergence / Theta Trap`;
