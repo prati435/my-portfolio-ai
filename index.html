@@ -9973,6 +9973,40 @@
         arr.push({ id: "pos_legacy", instrument: leg.instrument, type: "BULL_PUT", qty: 65, strike: null, credit: leg.credit || null, exitLine: null, oco: "", legs: leg.notes || "", date: leg.date || todayIst() });
       }
     } catch (_) {}
+    // Auto-detect today's open trades imported directly into piai_pnl_journal_v1 (e.g. netPnl === 0 or window has __:__ / OPEN)
+    try {
+      const jArr = JSON.parse(localStorage.getItem(JRN_KEY) || "[]");
+      const todayStr = todayIst();
+      if (Array.isArray(jArr)) {
+        jArr.forEach(t => {
+          if (!t || !t.instrument) return;
+          const isToday = String(t.date || "") === todayStr;
+          const winStr = String(t.window || "").toLowerCase();
+          const looksOpen = (Number(t.netPnl) === 0 && isToday) || winStr.includes("__") || winStr.includes("open") || winStr.includes("running");
+          if (!looksOpen) return;
+          if (arr.some(p => p.id === ("jrn_" + t.id) || p.instrument === t.instrument)) return;
+          const txt = `${t.instrument} ${t.legs || ""} ${t.summary || ""}`;
+          const isBear = /bear\s*call|\bCE\b/i.test(txt) && !/bull\s*put|\bPE\b/i.test(t.instrument);
+          const strikeM = txt.match(/(\d{5})\s*\/\s*\d{5}/) || txt.match(/SELL\s+\d+x?\s+(\d{5})/i);
+          const creditM = txt.match(/₹\s*(\d+(?:\.\d+)?)\s*net\s*credit/i);
+          const qtyM = txt.match(/(\d+)x/i);
+          arr.push({
+            id: "jrn_" + (t.id || Date.now()),
+            journalId: t.id || "",
+            fromJournal: true,
+            instrument: t.instrument,
+            type: isBear ? "BEAR_CALL" : "BULL_PUT",
+            qty: qtyM ? parseInt(qtyM[1], 10) : 65,
+            strike: strikeM ? parseFloat(strikeM[1]) : null,
+            credit: creditM ? parseFloat(creditM[1]) : null,
+            exitLine: null,
+            oco: "",
+            legs: t.legs || "",
+            date: t.date || todayStr
+          });
+        });
+      }
+    } catch (_) {}
     return arr;
   }
   function savePositions(arr) {
@@ -10015,21 +10049,30 @@
     const disc = loadDiscMap()[t];
     let trades = [];
     try { trades = JSON.parse(localStorage.getItem(JRN_KEY) || "[]"); if (!Array.isArray(trades)) trades = []; } catch (_) {}
-    trades.push({
-      id: "tr_" + Date.now(),
-      date: t,
-      strategy: pos.type === "BULL_PUT" || pos.type === "BEAR_CALL" ? "Options Spread" : "Options Buy",
-      instrument: pos.instrument,
-      netPnl: pnl,
-      margin: 50000,
-      broker: "Kotak Neo · NRML",
-      window: new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }),
-      legs: pos.legs || pos.oco || "",
-      summary: `Closed from Main Page (${pos.credit ? "Credit ₹" + pos.credit : "open pos"}${disc ? " · Discipline " + disc.score + "/4" : ""}).`,
-      learnings: disc && disc.note ? `- ${disc.note}` : ""
-    });
+    const closeTime = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
+    if (pos.fromJournal && pos.journalId) {
+      const ji = trades.findIndex(x => x.id === pos.journalId);
+      if (ji !== -1) {
+        trades[ji].netPnl = pnl;
+        trades[ji].window = String(trades[ji].window || "").replace(/__:__\s*(?:AM|PM)?/i, closeTime);
+      }
+    } else {
+      trades.push({
+        id: "tr_" + Date.now(),
+        date: t,
+        strategy: pos.type === "BULL_PUT" || pos.type === "BEAR_CALL" ? "Options Spread" : "Options Buy",
+        instrument: pos.instrument,
+        netPnl: pnl,
+        margin: 50000,
+        broker: "Kotak Neo · NRML",
+        window: closeTime,
+        legs: pos.legs || pos.oco || "",
+        summary: `Closed from Main Page (${pos.credit ? "Credit ₹" + pos.credit : "open pos"}${disc ? " · Discipline " + disc.score + "/4" : ""}).`,
+        learnings: disc && disc.note ? `- ${disc.note}` : ""
+      });
+    }
     try { localStorage.setItem(JRN_KEY, JSON.stringify(trades)); } catch (_) {}
-    savePositions(arr.filter(p => p.id !== posId));
+    savePositions(arr.filter(p => p.id !== posId && !p.fromJournal));
     renderMainPositionsCard();
   };
 

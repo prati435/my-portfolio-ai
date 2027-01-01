@@ -893,6 +893,40 @@
         });
       }
     } catch (_) {}
+    // Auto-detect today's open trades imported directly into piai_pnl_journal_v1 (e.g. netPnl === 0 or window has __:__ / OPEN)
+    try {
+      const jArr = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      const todayStr = getTodayIst();
+      if (Array.isArray(jArr)) {
+        jArr.forEach(t => {
+          if (!t || !t.instrument) return;
+          const isToday = String(t.date || "") === todayStr;
+          const winStr = String(t.window || "").toLowerCase();
+          const looksOpen = (Number(t.netPnl) === 0 && isToday) || winStr.includes("__") || winStr.includes("open") || winStr.includes("running");
+          if (!looksOpen) return;
+          if (arr.some(p => p.id === ("jrn_" + t.id) || p.instrument === t.instrument)) return;
+          const txt = `${t.instrument} ${t.legs || ""} ${t.summary || ""}`;
+          const isBear = /bear\s*call|\bCE\b/i.test(txt) && !/bull\s*put|\bPE\b/i.test(t.instrument);
+          const strikeM = txt.match(/(\d{5})\s*\/\s*\d{5}/) || txt.match(/SELL\s+\d+x?\s+(\d{5})/i);
+          const creditM = txt.match(/₹\s*(\d+(?:\.\d+)?)\s*net\s*credit/i);
+          const qtyM = txt.match(/(\d+)x/i);
+          arr.push({
+            id: "jrn_" + (t.id || Date.now()),
+            journalId: t.id || "",
+            fromJournal: true,
+            instrument: t.instrument,
+            type: isBear ? "BEAR_CALL" : "BULL_PUT",
+            qty: qtyM ? parseInt(qtyM[1], 10) : 65,
+            strike: strikeM ? parseFloat(strikeM[1]) : null,
+            credit: creditM ? parseFloat(creditM[1]) : null,
+            exitLine: null,
+            oco: "",
+            legs: t.legs || "",
+            date: t.date || todayStr
+          });
+        });
+      }
+    } catch (_) {}
     return arr;
   }
   function saveActivePositions(arr) {
@@ -978,21 +1012,33 @@
     const disc = loadDisciplineMap()[today];
     const discTag = disc ? `Discipline ${disc.score}/4` : "Discipline unlogged";
     const trades = loadTrades();
-    trades.push({
-      id: "tr_" + Date.now(),
-      date: today,
-      strategy: pos.type === "BULL_PUT" || pos.type === "BEAR_CALL" ? "Options Spread" : "Options Buy",
-      instrument: pos.instrument,
-      netPnl: pnl,
-      margin: 50000,
-      broker: "Kotak Neo · NRML",
-      window: new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }),
-      legs: pos.legs || pos.oco || "",
-      summary: `Closed active position (${pos.credit ? "Credit ₹" + pos.credit : "no credit"} · ${discTag}).`,
-      learnings: disc && disc.note ? `- ${disc.note}` : ""
-    });
+    const closeTime = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
+    if (pos.fromJournal && pos.journalId) {
+      const idx = trades.findIndex(t => t.id === pos.journalId);
+      if (idx !== -1) {
+        trades[idx].netPnl = pnl;
+        trades[idx].window = String(trades[idx].window || "").replace(/__:__\s*(?:AM|PM)?/i, closeTime);
+        if (disc && disc.note && !String(trades[idx].learnings || "").includes(disc.note)) {
+          trades[idx].learnings = (trades[idx].learnings ? trades[idx].learnings + "\n" : "") + "- " + disc.note;
+        }
+      }
+    } else {
+      trades.push({
+        id: "tr_" + Date.now(),
+        date: today,
+        strategy: pos.type === "BULL_PUT" || pos.type === "BEAR_CALL" ? "Options Spread" : "Options Buy",
+        instrument: pos.instrument,
+        netPnl: pnl,
+        margin: 50000,
+        broker: "Kotak Neo · NRML",
+        window: closeTime,
+        legs: pos.legs || pos.oco || "",
+        summary: `Closed active position (${pos.credit ? "Credit ₹" + pos.credit : "no credit"} · ${discTag}).`,
+        learnings: disc && disc.note ? `- ${disc.note}` : ""
+      });
+    }
     saveTrades(trades);
-    saveActivePositions(arr.filter(p => p.id !== posId));
+    saveActivePositions(arr.filter(p => p.id !== posId && !p.fromJournal));
     renderAll();
     renderDisciplineAndPositions();
     showToast(`Closed & logged ${fmtINR(pnl)} to Journal`);

@@ -1955,8 +1955,18 @@
     } catch (_) {}
     try {
       const obj = JSON.parse(localStorage.getItem(PIAI_ACTIVE_TRADE_KEY) || "null");
-      return obj && obj.instrument ? obj : null;
-    } catch (_) { return null; }
+      if (obj && obj.instrument) return obj;
+    } catch (_) {}
+    try {
+      const jArr = loadJournalTradesSafe();
+      const todayStr = todayIstIso();
+      const openJ = jArr.find(t => t && t.instrument && ((String(t.date || "") === todayStr && Number(t.netPnl) === 0) || /__|open|running/i.test(String(t.window || ""))));
+      if (openJ) {
+        const cm = `${openJ.summary || ""} ${openJ.legs || ""}`.match(/₹\s*(\d+(?:\.\d+)?)\s*net\s*credit/i);
+        return { instrument: openJ.instrument, strategy: openJ.strategy || "Options Spread", credit: cm ? parseFloat(cm[1]) : null, notes: openJ.legs || "", date: openJ.date || todayStr };
+      }
+    } catch (_) {}
+    return null;
   }
   function loadTodayDisciplineScore() {
     try {
